@@ -1,0 +1,53 @@
+name: Security & Compliance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-audit:
+    name: Dependency Vulnerability Audit (SCA)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Run Dependency Audit
+        run: npm audit --audit-level=high
+
+  test-and-verify:
+    name: Unit Tests & Build Verification
+    runs-on: ubuntu-latest
+    env:
+      AUTH_SECRET: 'ci-secret-value-for-testing-only-replace-in-production-1234567890'
+      NEXT_PUBLIC_APP_URL: 'https://emailkit.online'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest Security & Unit Tests
+        run: npm test
+
+      - name: Verify Next.js Build
+        run: npm run build

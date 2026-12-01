@@ -1,0 +1,298 @@
+/*
+ * Tailwind 3 emits unlayered CSS, so its reset would override ui-sdk's styles. It sits in a
+ * sub-layer of ui-sdk instead: rules directly in a layer beat its sub-layers, so ui-sdk always
+ * wins over the reset, whatever order the stylesheets load in (ui-sdk injects its own styles
+ * at the top of <head>). Tailwind utilities and the app's own CSS stay unlayered and win over both.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+
+@layer ui-sdk.tw-reset {
+  @tailwind base;
+}
+@tailwind components;
+@tailwind utilities;
+
+/* The app is light only; ui-sdk would otherwise follow the visitor's dark mode. */
+:root {
+  color-scheme: light;
+
+  /* ui-sdk brand tokens. Lime stays on call-to-action buttons; it is too light for state fills (WCAG 3:1). */
+  --ui-background: #ffffff;
+  --ui-foreground: #111111;
+  --ui-muted: #f7f7f2;
+  --ui-muted-foreground: #5f5f58;
+  --ui-border: #e5e5df;
+  --ui-input: #8f8f87;
+  --ui-primary: #111111;
+  --ui-primary-foreground: #ffffff;
+  --ui-destructive: #e11d48;
+  --ui-ring: rgba(93, 154, 0, 0.35);
+  --ui-ring-border: #4d7f00;
+  --ui-overlay: rgba(17, 17, 17, 0.45);
+  --ui-radius: 0.75rem;
+  --ui-font-sans: var(--font-montserrat);
+  --ui-font-size: 0.8125rem;
+}
+
+/*
+ * web.css also styles bare a, hr, code and kbd page-wide, above Tailwind's reset. Put back
+ * what the app had for elements that aren't ui-sdk parts.
+ */
+a:not([data-slot]) {
+  color: inherit;
+  text-decoration: inherit;
+}
+hr:not([data-slot]) {
+  align-self: auto;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #e5e7eb;
+  background: none;
+}
+code:not([data-slot]),
+kbd:not([data-slot]) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 1em;
+}
+
+/* Toasts: one icon per type, tinted by type. */
+[data-slot='toast'] > [data-show] {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+[data-slot='toast']:not([data-type='success']) > [data-show='success'],
+[data-slot='toast']:not([data-type='info']) > [data-show='info'],
+[data-slot='toast']:not([data-type='warning']) > [data-show='warning'],
+[data-slot='toast']:not([data-type='error']) > [data-show='error'],
+[data-slot='toast']:not([data-type='loading']) > [data-show='loading'] {
+  display: none;
+}
+[data-slot='toast'] > [data-show='success'] { color: #3d7a00; }
+[data-slot='toast'] > [data-show='info'] { color: #2563eb; }
+[data-slot='toast'] > [data-show='warning'] { color: #b45309; }
+[data-slot='toast'] > [data-show='error'] { color: #e11d48; }
+[data-slot='toast'] > [data-show='loading'] { animation: spin 1s linear infinite; }
+[data-slot='toast'] { font-family: var(--font-montserrat); }
+[data-slot='toast'][data-type='success'] { border-color: rgba(139, 230, 0, 0.6); }
+[data-slot='toast'][data-type='warning'] { border-color: #fcd34d; }
+
+/* Confirm dialog from askConfirm(). */
+[data-slot='alert-dialog-content'][data-tone='app'] {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 0;
+  overflow: hidden;
+  border-color: #e5e5df;
+  border-radius: 1rem;
+  font-family: var(--font-montserrat);
+}
+[data-slot='confirm-body'] {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1.5rem;
+}
+[data-slot='confirm-icon'] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 1px solid #e5e5df;
+  background: #f7f7f2;
+  color: #3f3f3a;
+}
+[data-slot='confirm-icon'][data-danger] {
+  border-color: #ffe4e6;
+  background: #fff1f2;
+  color: #e11d48;
+}
+[data-slot='confirm-icon'] svg { width: 1.25rem; height: 1.25rem; }
+[data-slot='alert-dialog-content'][data-tone='app'] [data-slot='alert-dialog-title'] {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111111;
+}
+[data-slot='alert-dialog-content'][data-tone='app'] [data-slot='alert-dialog-description'] {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: #52524c;
+}
+[data-slot='confirm-actions'] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #f0f0ea;
+  background: #fbfbf8;
+}
+[data-slot='confirm-actions'] [data-slot='alert-dialog-close'] {
+  height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+[data-slot='confirm-actions'] [data-slot='alert-dialog-close'][data-danger] {
+  border-color: #e11d48;
+  background: #e11d48;
+  color: #ffffff;
+  font-weight: 700;
+}
+[data-slot='confirm-actions'] [data-slot='alert-dialog-close'][data-danger]:hover {
+  background: #be123c;
+  border-color: #be123c;
+}
+
+:root {
+  --font-montserrat: 'Montserrat', system-ui, sans-serif;
+  --foreground-rgb: 17, 17, 17;
+  --background-start-rgb: 247, 247, 242;
+  --background-end-rgb: 255, 255, 255;
+}
+
+body {
+  color: #111111;
+  background-color: #F7F7F2;
+  min-height: 100vh;
+  font-family: var(--font-montserrat), 'Montserrat', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d6d6ce;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a89f;
+}
+
+/* Confirm dialog entrance */
+@keyframes confirm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.confirm-dialog-panel {
+  animation: confirm-dialog-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog-panel {
+    animation: none;
+  }
+}
+
+/* Modal (components/ui/Modal.tsx) on ui-sdk's dialog. */
+[data-slot='dialog-backdrop'][data-tone='app'],
+[data-slot='alert-dialog-backdrop'][data-tone='app'] {
+  backdrop-filter: blur(4px);
+}
+[data-slot='dialog-content'][data-tone='app'] {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  width: calc(100% - 2rem);
+  max-width: 32rem;
+  max-height: calc(100dvh - 2rem);
+  border-color: #e5e5df;
+  border-radius: 1rem;
+  font-family: var(--font-montserrat);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+[data-slot='dialog-content'][data-tone='app'][data-size='sm'] { max-width: 24rem; }
+[data-slot='dialog-content'][data-tone='app'][data-size='lg'] { max-width: 42rem; }
+[data-slot='dialog-content'][data-tone='app'][data-size='xl'] { max-width: 48rem; }
+[data-slot='dialog-content'][data-tone='app'][data-size='2xl'] { max-width: 56rem; }
+[data-slot='dialog-content'][data-tone='app'][data-size='4xl'] { max-width: 64rem; }
+[data-slot='dialog-content'][data-tone='app'][data-size='6xl'] { max-width: 76rem; }
+[data-slot='modal-header'] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: none;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e5e5df;
+}
+[data-slot='modal-icon'] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(139, 230, 0, 0.4);
+  background: rgba(139, 230, 0, 0.15);
+  color: #3d6b00;
+}
+[data-slot='modal-icon'] svg { width: 1rem; height: 1rem; }
+[data-slot='dialog-content'][data-tone='app'] [data-slot='dialog-title'] {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #111111;
+}
+[data-slot='dialog-content'][data-tone='app'] [data-slot='dialog-description'] {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  color: #5f5f58;
+}
+[data-slot-variant='modal-close'] {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #73736c;
+}
+[data-slot-variant='modal-close']:hover { background: #f1f1ec; color: #111111; }
+[data-slot-variant='modal-close'] svg { width: 1.25rem; height: 1.25rem; }
+[data-slot='modal-body'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem;
+}
+[data-slot='modal-footer'] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex: none;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e5e5df;
+  background: rgba(247, 247, 242, 0.6);
+}
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}

@@ -1,0 +1,168 @@
+import { db } from '@/lib/db';
+import { suppress } from '@/lib/contacts/suppression';
+
+/**
+ * Bounce and spam-complaint handling: turns what Brevo, Amazon SES (via SNS) and
+ * Resend report into one shape, then updates the contact, the suppression list
+ * and the email it relates to.
+ */
+
+export type DeliveryProblemKind = 'hard_bounce' | 'soft_bounce' | 'complaint';
+
+export interface DeliveryProblem {
+  email: string;
+  kind: DeliveryProblemKind;
+  reason: string;
+  messageId?: string;
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const address = (value: unknown): string => text(value).toLowerCase();
+
+/** Brevo transactional webhook. https://developers.brevo.com/docs/transactional-webhooks */
+export function parseBrevoEvent(body: any): DeliveryProblem[] {
+  const events = Array.isArray(body) ? body : [body];
+  const problems: DeliveryProblem[] = [];
+  for (const event of events) {
+    const email = address(event?.email);
+    if (!email) continue;
+    const name = text(event?.event).toLowerCase();
+    const kind: DeliveryProblemKind | null =
+      name === 'hard_bounce' || name === 'invalid_email' || name === 'blocked'
+        ? 'hard_bounce'
+        : name === 'soft_bounce' || name === 'deferred'
+          ? 'soft_bounce'
+          : name === 'spam' || name === 'complaint'
+            ? 'complaint'
+            : null;
+    if (!kind) continue;
+    problems.push({
+      email,
+      kind,
+      reason: text(event?.reason) || name,
+      messageId: text(event?.['message-id']) || undefined,
+    });
+  }
+  return problems;
+}
+
+/** The SES event carried inside an SNS notification (classic notifications and event publishing). */
+export function parseSesEvent(message: any): DeliveryProblem[] {
+  const type = text(message?.notificationType || message?.eventType).toLowerCase();
+  const messageId = text(message?.mail?.messageId) || undefined;
+
+  if (type === 'bounce') {
+    const permanent = text(message?.bounce?.bounceType).toLowerCase() === 'permanent';
+    return (message?.bounce?.bouncedRecipients || [])
+      .map((r: any) => ({
+        email: address(r?.emailAddress),
+        kind: (permanent ? 'hard_bounce' : 'soft_bounce') as DeliveryProblemKind,
+        reason: text(r?.diagnosticCode) || text(message?.bounce?.bounceSubType) || 'Bounced',
+        messageId,
+      }))
+      .filter((p: DeliveryProblem) => p.email);
+  }
+  if (type === 'complaint') {
+    return (message?.complaint?.complainedRecipients || [])
+      .map((r: any) => ({
+        email: address(r?.emailAddress),
+        kind: 'complaint' as DeliveryProblemKind,
+        reason: text(message?.complaint?.complaintFeedbackType) || 'Marked as spam',
+        messageId,
+      }))
+      .filter((p: DeliveryProblem) => p.email);
+  }
+  return [];
+}
+
+/** Resend webhook. https://resend.com/docs/dashboard/webhooks/event-types */
+export function parseResendEvent(body: any): DeliveryProblem[] {
+  const type = text(body?.type).toLowerCase();
+  const kind: DeliveryProblemKind | null =
+    type === 'email.bounced' ? 'hard_bounce' : type === 'email.complained' ? 'complaint' : null;
+  if (!kind) return [];
+  const to = body?.data?.to;
+  const recipients: unknown[] = Array.isArray(to) ? to : [to];
+  return recipients
+    .map((value) => ({
+      email: address(value),
+      kind,
+      reason: text(body?.data?.bounce?.message) || (kind === 'complaint' ? 'Marked as spam' : 'Bounced'),
+      messageId: text(body?.data?.email_id) || undefined,
+    }))
+    .filter((p) => p.email);
+}
+
+/** Only genuine Amazon SNS addresses are ever fetched to confirm a subscription. */
+export function isSnsUrl(value: unknown): boolean {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === 'https:' && /^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Applies one reported problem.
+ * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
+ * - Complaint: the contact is unsubscribed and the address suppressed for good.
+ * - Soft bounce: noted on the email only; the mailbox may work next time.
+ */
+export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<void> {
+  const { email, kind, reason } = problem;
+
+  if (kind === 'hard_bounce') {
+    await db.contact.updateMany({ where: { email, status: { not: 'BOUNCED' } }, data: { status: 'BOUNCED' } });
+    await suppress(email, 'BOUNCED');
+  } else if (kind === 'complaint') {
+    await db.contact.updateMany({
+      where: { email, status: { notIn: ['UNSUBSCRIBED', 'BOUNCED'] } },
+      data: { status: 'UNSUBSCRIBED' },
+    });
+    await suppress(email, 'COMPLAINT');
+  }
+
+  // The email this is about: by the provider's message id, else the latest one sent to the address.
+  const log =
+    (problem.messageId
+      ? await db.emailLog.findFirst({
+          where: { messageId: problem.messageId, toEmail: email },
+          select: { id: true, origin: true, originId: true, bouncedAt: true },
+        })
+      : null) ??
+    (await db.emailLog.findFirst({
+      where: { toEmail: email, createdAt: { gte: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, origin: true, originId: true, bouncedAt: true },
+    }));
+  if (!log || log.bouncedAt) return;
+
+  const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : 'Soft bounce'}: ${reason}`.slice(0, 500);
+  if (kind === 'soft_bounce') {
+    await db.emailLog.update({ where: { id: log.id }, data: { error: note } });
+    return;
+  }
+
+  const claimed = await db.emailLog.updateMany({
+    where: { id: log.id, bouncedAt: null },
+    data: { bouncedAt: new Date(), status: kind === 'complaint' ? 'COMPLAINED' : 'BOUNCED', error: note },
+  });
+  if (claimed.count === 0) return;
+
+  if (log.origin === 'CAMPAIGN' && log.originId) {
+    const recipient = await db.broadcastRecipient.findUnique({
+      where: { id: log.originId },
+      select: { id: true, broadcastId: true },
+    });
+    if (recipient) {
+      if (kind === 'hard_bounce') {
+        await db.broadcastRecipient.update({ where: { id: recipient.id }, data: { status: 'BOUNCED', error: note } });
+      }
+      await db.broadcast.update({
+        where: { id: recipient.broadcastId },
+        data: kind === 'complaint' ? { complaintCount: { increment: 1 } } : { bouncedCount: { increment: 1 } },
+      });
+    }
+  }
+}

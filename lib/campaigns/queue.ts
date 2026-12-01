@@ -1,0 +1,266 @@
+import type { Broadcast, Prisma } from '@prisma/client';
+import { db } from '@/lib/db';
+import { getEmailSettings } from '@/lib/email/delivery';
+import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
+import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition } from '@/lib/segments/audience';
+
+/**
+ * Campaign queue: sends a campaign in batches instead of inside one web request.
+ *
+ * A campaign in SENDING is worked through a batch at a time, by the request that
+ * queued it (first batch) and then by the one-minute tick. Progress is the recipient
+ * rows themselves: contacts are taken in id order and the last recipient row marks
+ * where to carry on, so a crash or a platform limit never restarts or double-sends.
+ */
+
+export const DEFAULT_BATCH_SIZE = 40;
+const LOCK_MS = 5 * 60 * 1000;
+const CONTACT_FIELDS = { id: true, email: true, firstName: true, lastName: true, phone: true, customFields: true } as const;
+
+export interface BatchBudget {
+  /** Emails this run may still send. Reduced as it goes. */
+  remaining: number;
+  /** Stop starting new sends after this time (ms since epoch). */
+  deadline: number;
+}
+
+export interface BatchResult {
+  sent: number;
+  failed: number;
+  finished: boolean;
+}
+
+export function audienceOf(broadcast: Pick<Broadcast, 'audienceType' | 'targetTags' | 'segmentId' | 'filterConfig'>): AudienceDefinition {
+  let targetTags: string[] = [];
+  try {
+    const parsed = JSON.parse(broadcast.targetTags || '[]');
+    if (Array.isArray(parsed)) targetTags = parsed;
+  } catch {
+    // an unreadable tag list means no tags
+  }
+  return {
+    audienceType: broadcast.audienceType,
+    targetTags,
+    segmentId: broadcast.segmentId,
+    filterConfig: (broadcast.filterConfig as Record<string, any>) || null,
+  };
+}
+
+/** Who a "resend to unopens" goes to: delivered the original, never opened it, still subscribed. */
+export function unopenedWhere(parentBroadcastId: string): Prisma.ContactWhereInput {
+  return {
+    ...SENDABLE_CONTACT,
+    broadcastRecipients: {
+      some: { broadcastId: parentBroadcastId, openedAt: null, status: { in: ['DELIVERED'] } },
+    },
+  };
+}
+
+async function recipientsWhere(broadcast: Broadcast): Promise<Prisma.ContactWhereInput> {
+  if (broadcast.isResend && broadcast.resendParentId) return unopenedWhere(broadcast.resendParentId);
+  return audienceWhere(audienceOf(broadcast));
+}
+
+export async function configuredBatchSize(): Promise<number> {
+  const settings = await getEmailSettings();
+  const size = Number(settings.sendBatchSize);
+  return Number.isFinite(size) && size >= 1 ? Math.min(Math.floor(size), 500) : DEFAULT_BATCH_SIZE;
+}
+
+async function finish(broadcast: Broadcast, status: 'SENT' | 'FAILED', extra: Prisma.BroadcastUpdateInput = {}) {
+  await db.broadcast.update({
+    where: { id: broadcast.id },
+    data: { status, sentAt: new Date(), lockedUntil: null, ...extra },
+  });
+}
+
+/**
+ * Sends the next batch of one campaign. Safe to call from anywhere: only one caller
+ * at a time gets the campaign's lock, the rest return without doing anything.
+ */
+export async function processCampaign(broadcastId: string, budget: BatchBudget, outboxArg?: Outbox): Promise<BatchResult> {
+  const idle: BatchResult = { sent: 0, failed: 0, finished: false };
+  if (budget.remaining <= 0) return idle;
+
+  const now = new Date();
+  const claimed = await db.broadcast.updateMany({
+    where: { id: broadcastId, status: 'SENDING', OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
+    data: { lockedUntil: new Date(now.getTime() + LOCK_MS) },
+  });
+  if (claimed.count === 0) return idle;
+
+  const broadcast = await db.broadcast.findUnique({ where: { id: broadcastId } });
+  if (!broadcast) return idle;
+
+  let where: Prisma.ContactWhereInput;
+  try {
+    where = await recipientsWhere(broadcast);
+  } catch (error) {
+    if (error instanceof AudienceError) {
+      await finish(broadcast, 'FAILED');
+      return { sent: 0, failed: 0, finished: true };
+    }
+    await db.broadcast.update({ where: { id: broadcastId }, data: { lockedUntil: null } });
+    throw error;
+  }
+
+  const outbox = outboxArg ?? (await openOutbox());
+  const message = {
+    subject: broadcast.subject,
+    html: broadcast.htmlContent,
+    fromName: broadcast.senderName,
+    fromEmail: broadcast.senderEmail,
+  };
+  let sent = 0;
+  let failed = 0;
+  let finished = false;
+
+  const deliverTo = async (recipientId: string, contact: Parameters<typeof recipientFromContact>[0]) => {
+    const result = await outbox.deliver(recipientFromContact(contact), message, {
+      kind: 'CAMPAIGN',
+      broadcastRecipientId: recipientId,
+    });
+    if (result.ok) {
+      sent++;
+      await db.broadcastRecipient.update({
+        where: { id: recipientId },
+        data: { status: 'DELIVERED', deliveredAt: new Date() },
+      });
+    } else {
+      failed++;
+      await db.broadcastRecipient.update({
+        where: { id: recipientId },
+        data: { status: 'FAILED', error: (result.error || 'Delivery failed').slice(0, 500) },
+      });
+    }
+    budget.remaining--;
+  };
+
+  try {
+    // 1. Recipients left half-done by an interrupted run.
+    const stranded = await db.broadcastRecipient.findMany({
+      where: { broadcastId, status: 'PENDING' },
+      include: { contact: { select: CONTACT_FIELDS } },
+      take: 25,
+    });
+    for (const row of stranded) {
+      const attempted = await db.emailLog.findFirst({
+        where: { origin: 'CAMPAIGN', originId: row.id },
+        select: { id: true },
+      });
+      if (attempted || !row.contact) {
+        // It may already have gone out; sending again risks a duplicate.
+        failed++;
+        await db.broadcastRecipient.update({
+          where: { id: row.id },
+          data: { status: 'FAILED', error: 'Interrupted while sending; delivery could not be confirmed.' },
+        });
+      } else if (budget.remaining > 0 && Date.now() < budget.deadline) {
+        await deliverTo(row.id, row.contact);
+      }
+    }
+
+    // 2. Carry on from the last contact this campaign reached.
+    const last = await db.broadcastRecipient.findFirst({
+      where: { broadcastId, contactId: { not: null } },
+      orderBy: { contactId: 'desc' },
+      select: { contactId: true },
+    });
+    let cursor = last?.contactId ?? null;
+
+    while (budget.remaining > 0 && Date.now() < budget.deadline) {
+      const take = Math.min(budget.remaining, 25);
+      const contacts = await db.contact.findMany({
+        where: cursor ? { AND: [where, { id: { gt: cursor } }] } : where,
+        orderBy: { id: 'asc' },
+        take,
+        select: CONTACT_FIELDS,
+      });
+
+      for (const contact of contacts) {
+        if (budget.remaining <= 0 || Date.now() >= budget.deadline) break;
+        const row = await db.broadcastRecipient.create({
+          data: {
+            broadcastId,
+            contactId: contact.id,
+            email: contact.email,
+            name: contact.firstName ? `${contact.firstName} ${contact.lastName || ''}`.trim() : null,
+            status: 'PENDING',
+          },
+          select: { id: true },
+        });
+        cursor = contact.id;
+        await deliverTo(row.id, contact);
+      }
+
+      if (contacts.length < take) {
+        finished = true;
+        break;
+      }
+    }
+  } finally {
+    const counters = { deliveredCount: { increment: sent }, failedCount: { increment: failed } };
+    if (finished) {
+      const totals = await db.broadcast.findUnique({
+        where: { id: broadcastId },
+        select: { deliveredCount: true, failedCount: true, status: true },
+      });
+      const delivered = (totals?.deliveredCount ?? 0) + sent;
+      const failures = (totals?.failedCount ?? 0) + failed;
+      // A campaign cancelled mid-batch stays cancelled.
+      const status = totals?.status === 'SENDING' ? (delivered > 0 ? 'SENT' : 'FAILED') : totals?.status;
+      await db.broadcast.update({
+        where: { id: broadcastId },
+        data: { ...counters, status, sentAt: new Date(), lockedUntil: null, recipientsCount: delivered + failures },
+      });
+    } else {
+      await db.broadcast.update({ where: { id: broadcastId }, data: { ...counters, lockedUntil: null } });
+    }
+  }
+
+  return { sent, failed, finished };
+}
+
+/** The tick's share of the work: start campaigns whose time has come, then send batches. */
+export async function processDueCampaigns(now: Date = new Date(), maxMs = 40_000) {
+  const started = await db.broadcast.updateMany({
+    where: { status: 'SCHEDULED', scheduledAt: { lte: now } },
+    data: { status: 'SENDING' },
+  });
+
+  const sending = await db.broadcast.findMany({
+    where: { status: 'SENDING' },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+    take: 10,
+  });
+  if (sending.length === 0) return { started: started.count, campaigns: 0, sent: 0, failed: 0 };
+
+  const budget: BatchBudget = { remaining: await configuredBatchSize(), deadline: Date.now() + maxMs };
+  const outbox = await openOutbox();
+  let sent = 0;
+  let failed = 0;
+  for (const { id } of sending) {
+    if (budget.remaining <= 0 || Date.now() >= budget.deadline) break;
+    try {
+      const result = await processCampaign(id, budget, outbox);
+      sent += result.sent;
+      failed += result.failed;
+    } catch (error) {
+      console.error(`Campaign batch failed [${id}]:`, error);
+    }
+  }
+  return { started: started.count, campaigns: sending.length, sent, failed };
+}
+
+/** Parses the "send at" a composer submits. Null means "now"; throws on a time that is not usable. */
+export function parseScheduledAt(value: unknown, now: Date = new Date()): Date | null {
+  if (value === undefined || value === null || value === '') return null;
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) throw new AudienceError('The scheduled time is not a valid date.');
+  if (date.getTime() <= now.getTime() + 30_000) return null; // already due: send now
+  if (date.getTime() > now.getTime() + 366 * 24 * 60 * 60 * 1000) {
+    throw new AudienceError('Campaigns can be scheduled up to one year ahead.');
+  }
+  return date;
+}

@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { audienceWhere, AudienceError } from '@/lib/segments/audience';
+import { configuredBatchSize, parseScheduledAt, processCampaign } from '@/lib/campaigns/queue';
+import { route } from '@/lib/http/route';
+
+/**
+ * Queues a campaign. The first batch goes out in this request, so a small list is
+ * sent before the page moves on; the one-minute tick sends the rest. With
+ * `scheduledAt` in the future nothing is sent until then.
+ */
+async function handlePOST(req: NextRequest) {
+  const body = await req.json();
+  const {
+    title,
+    subject,
+    previewText,
+    designJson,
+    htmlContent,
+    senderName,
+    senderEmail,
+    audienceType = 'ALL',
+    targetTags = [],
+    segmentId,
+    filterConfig,
+  } = body;
+
+  if (!subject || !htmlContent) {
+    return NextResponse.json({ success: false, error: 'Subject and HTML content are required' }, { status: 400 });
+  }
+
+  // Same resolution as the composer's recipient count
+  let recipientsCount: number;
+  let scheduledAt: Date | null;
+  try {
+    scheduledAt = parseScheduledAt(body.scheduledAt);
+    recipientsCount = await db.contact.count({
+      where: await audienceWhere({ audienceType, targetTags, segmentId, filterConfig }),
+    });
+  } catch (err) {
+    if (err instanceof AudienceError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: 400 });
+    }
+    throw err;
+  }
+
+  if (recipientsCount === 0) {
+    return NextResponse.json(
+      { success: false, error: 'No active subscribed contacts matched the chosen audience criteria.' },
+      { status: 404 }
+    );
+  }
+
+  const broadcast = await db.broadcast.create({
+    data: {
+      title: title || subject,
+      subject,
+      previewText: previewText || null,
+      designJson: designJson || null,
+      htmlContent,
+      senderName: senderName || null,
+      senderEmail: senderEmail || null,
+      audienceType,
+      targetTags: Array.isArray(targetTags) ? JSON.stringify(targetTags) : typeof targetTags === 'string' ? targetTags : '[]',
+      segmentId: segmentId || null,
+      filterConfig: filterConfig || null,
+      status: scheduledAt ? 'SCHEDULED' : 'SENDING',
+      scheduledAt,
+      recipientsCount,
+    },
+  });
+
+  let deliveredCount = 0;
+  let status = broadcast.status;
+  if (!scheduledAt) {
+    try {
+      const result = await processCampaign(broadcast.id, {
+        remaining: await configuredBatchSize(),
+        deadline: Date.now() + 20_000,
+      });
+      deliveredCount = result.sent;
+      if (result.finished) status = result.sent > 0 ? 'SENT' : 'FAILED';
+    } catch (error) {
+      // The campaign stays queued; the tick picks it up.
+      console.error('First campaign batch failed:', error);
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    broadcastId: broadcast.id,
+    recipientsCount,
+    deliveredCount,
+    status,
+    scheduledAt: scheduledAt?.toISOString() ?? null,
+  });
+}
+
+export const POST = route('campaigns:send', handlePOST);

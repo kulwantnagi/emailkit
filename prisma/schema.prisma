@@ -1,0 +1,497 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+  binaryTargets   = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?
+  role          String    @default("editor") // super_admin, admin, editor, viewer
+  image         String?
+  emailVerified DateTime?
+  banned        Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions      Session[]
+  accounts      Account[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  type              String   @default("credentials")
+  provider          String
+  providerAccountId String
+  password          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Contact {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  firstName       String?
+  lastName        String?
+  phone           String?
+  status          String       @default("SUBSCRIBED") // SUBSCRIBED, UNSUBSCRIBED, BOUNCED, PENDING (awaiting double opt-in)
+  pendingFormId   String? // form to finish processing once a PENDING contact confirms
+  customFields    Json?        @default("{}")
+  engagementScore Int          @default(3) // 1 to 5 stars
+  lastEngagedAt   DateTime?
+  source          String? // where the contact came from: "Encharge import", "Form", "API", an origin label...
+  externalId      String? // the contact's id in the system it was imported from
+  country         String? // ISO 3166-1 alpha-2, e.g. IN
+  region          String?
+  city            String?
+  timezone        String? // IANA name, e.g. Asia/Kolkata
+  emailValidation String       @default("UNCHECKED") // VALID, RISKY, INVALID, UNCHECKED. INVALID is never emailed.
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tags                  ContactTag[]
+  broadcastRecipients   BroadcastRecipient[]
+  workflowRuns          WorkflowRun[]
+  sequenceSubscriptions SequenceSubscriber[]
+  unsubscribeFeedback   UnsubscribeFeedback?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([country])
+  @@index([source])
+  @@index([lastEngagedAt])
+}
+
+// Answers a contact gave on the unsubscribe page. One row per contact; a later answer replaces it.
+model UnsubscribeFeedback {
+  id                 String   @id @default(cuid())
+  contactId          String   @unique
+  contact            Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  reason             String // key from UNSUBSCRIBE_REASONS
+  preferredFrequency String? // key from PREFERRED_FREQUENCIES
+  comment            String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([reason])
+  @@index([createdAt])
+}
+
+model Tag {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  color     String       @default("#6366f1")
+  createdAt DateTime     @default(now())
+
+  contacts ContactTag[]
+}
+
+model ContactTag {
+  contactId String
+  tagId     String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([contactId, tagId])
+  @@index([tagId])
+  @@index([contactId])
+}
+
+model AudienceSegment {
+  id           String      @id @default(cuid())
+  name         String
+  description  String?
+  filterConfig Json        @default("{}")
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  broadcasts Broadcast[]
+}
+
+model Broadcast {
+  id              String               @id @default(cuid())
+  title           String
+  subject         String
+  previewText     String?
+  designJson      Json?
+  htmlContent     String
+  senderName      String?
+  senderEmail     String?
+  audienceType    String               @default("ALL") // ALL, TAGS, SEGMENT, CUSTOM_FILTER
+  targetTags      String?              @default("[]")
+  segmentId       String?
+  segment         AudienceSegment?     @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  filterConfig    Json?
+  status          String               @default("DRAFT") // DRAFT, SCHEDULED, SENDING, SENT, FAILED, CANCELLED
+  scheduledAt     DateTime? // when a SCHEDULED campaign starts sending
+  lockedUntil     DateTime? // held by the tick that is currently sending a batch
+  recipientsCount Int                  @default(0)
+  deliveredCount  Int                  @default(0)
+  openedCount     Int                  @default(0)
+  clickedCount    Int                  @default(0)
+  failedCount       Int                @default(0)
+  bouncedCount      Int                @default(0)
+  complaintCount    Int                @default(0)
+  unsubscribedCount Int                @default(0)
+  sentAt          DateTime?
+  resendParentId  String?
+  isResend        Boolean              @default(false)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  recipients BroadcastRecipient[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BroadcastRecipient {
+  id          String    @id @default(cuid())
+  broadcastId String
+  broadcast   Broadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  contactId   String?
+  contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  email       String
+  name        String?
+  status      String    @default("PENDING") // PENDING, DELIVERED, OPENED, CLICKED, FAILED
+  error       String?
+  deliveredAt DateTime?
+  openedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([broadcastId, status])
+  @@index([broadcastId, contactId])
+  @@index([email])
+}
+
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  subject     String
+  designJson  Json?
+  htmlContent String
+  category    String   @default("marketing")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Workflow {
+  id            String         @id @default(cuid())
+  name          String
+  description   String?
+  status        String         @default("DRAFT") // DRAFT, ACTIVE, PAUSED
+  triggerType   String         @default("WEBHOOK") // WEBHOOK, SUBSCRIBER_CREATED, TAG_ADDED, MANUAL
+  triggerConfig Json?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  steps WorkflowStep[]
+  runs  WorkflowRun[]
+
+  @@index([status])
+  @@index([triggerType])
+}
+
+model WorkflowStep {
+  id         String   @id @default(cuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  stepNumber Int
+  stepType   String   // TRIGGER, ACTION, DELAY
+  actionType String   // SEND_EMAIL, ASSIGN_TAG, REMOVE_TAG, HTTP_REQUEST, DELAY_DURATION, DELAY_UNTIL
+  config     Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  logs WorkflowLog[]
+
+  @@unique([workflowId, stepNumber])
+  @@index([workflowId])
+}
+
+model WorkflowRun {
+  id                String        @id @default(cuid())
+  workflowId        String
+  workflow          Workflow      @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  contactId         String?
+  contact           Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  status            String        @default("PENDING") // PENDING, RUNNING, PAUSED_DELAY, COMPLETED, FAILED
+  currentStepNumber Int           @default(1)
+  triggerPayload    Json?
+  currentPayload    Json?
+  resumeAt          DateTime?
+  startedAt         DateTime      @default(now())
+  completedAt       DateTime?
+  error             String?
+
+  logs WorkflowLog[]
+
+  @@index([workflowId, status])
+  @@index([status, resumeAt])
+}
+
+model WorkflowLog {
+  id         String        @id @default(cuid())
+  runId      String
+  run        WorkflowRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stepId     String?
+  step       WorkflowStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  stepNumber Int
+  status     String        // SUCCESS, FAILED, SKIPPED, WAITING
+  input      Json?
+  output     Json?
+  error      String?
+  durationMs Int?
+  createdAt  DateTime      @default(now())
+
+  @@index([runId, stepNumber])
+}
+
+model EmailSetting {
+  id             String   @id @default("default")
+  provider       String   @default("SMTP") // SMTP, RESEND, BREVO, SENDGRID, SES
+  fromName       String   @default("AI Growth Skool")
+  fromEmail      String   @default("mail@emailkit.online")
+  replyTo        String?
+  smtpHost       String?
+  smtpPort       Int?     @default(587)
+  smtpUser       String?
+  smtpPass       String?
+  smtpSecure     Boolean  @default(false)
+  resendApiKey   String?
+  resendWebhookSecret String? // signing secret of the Resend webhook endpoint (whsec_…)
+  brevoApiKey    String?
+  sendgridApiKey String?
+  sesAccessKeyId      String?
+  sesSecretAccessKey  String?
+  sesRegion           String?
+  sesConfigurationSet String?
+  companyName    String? // shown with the postal address at the bottom of every email
+  companyAddress String? // postal address; anti-spam laws require one in marketing email
+  sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick
+  trackOpens     Boolean  @default(true)
+  trackClicks    Boolean  @default(true)
+  optInTemplateId String?
+  optInSubject   String?
+  optInHeading   String?
+  optInMessage   String?
+  optInButtonText String?
+  updatedAt      DateTime @updatedAt
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  toEmail   String
+  subject   String
+  template  String?
+  status    String   @default("SENT") // PENDING, SENT, FAILED
+  error     String?
+  contactId String?
+  origin    String?  // CAMPAIGN, SEQUENCE, WORKFLOW
+  originId  String?  // BroadcastRecipient.id, SequenceEmail.id or WorkflowRun.id
+  messageId String?
+  openedAt  DateTime?
+  clickedAt DateTime? // first click on a tracked link
+  bouncedAt DateTime?
+  unsubscribedAt DateTime? // the reader unsubscribed from this email
+  createdAt DateTime @default(now())
+
+  @@index([toEmail])
+  @@index([createdAt])
+  @@index([contactId, openedAt])
+  @@index([messageId])
+}
+
+// One row per click on a tracked link, for the per-link report.
+model EmailClick {
+  id              String   @id @default(cuid())
+  emailLogId      String
+  url             String
+  broadcastId     String?
+  sequenceEmailId String?
+  createdAt       DateTime @default(now())
+
+  @@index([broadcastId])
+  @@index([sequenceEmailId])
+  @@index([emailLogId])
+}
+
+// Addresses that must never be emailed or re-added by an import, even after the contact is deleted.
+model Suppression {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  reason    String // UNSUBSCRIBED, BOUNCED, COMPLAINT, MANUAL
+  createdAt DateTime @default(now())
+
+  @@index([reason])
+}
+
+// Fixed-window counters for rate limiting public endpoints.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int      @default(0)
+}
+
+model LinkTrigger {
+  id          String    @id @default(cuid())
+  name        String
+  targetUrl   String
+  actionType  String    @default("ADD_TAG") // ADD_TAG, REMOVE_TAG
+  targetTagId String?
+  clickCount  Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdAt])
+}
+
+model Form {
+  id               String           @id @default(cuid())
+  name             String
+  type             String           @default("INLINE") // INLINE, MODAL, SLIDE_IN
+  title            String           @default("Subscribe to our newsletter")
+  description      String?
+  buttonText       String           @default("Subscribe")
+  successMessage   String           @default("Thank you for subscribing!")
+  redirectUrl      String?
+  tagId            String?
+  doubleOptIn      Boolean          @default(false)
+  optInTemplateId  String?
+  optInSubject     String?
+  optInHeading     String?
+  optInMessage     String?
+  optInButtonText  String?
+  viewsCount       Int              @default(0)
+  submissionsCount Int              @default(0)
+  status           String           @default("ACTIVE")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  submissions      FormSubmission[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model FormSubmission {
+  id        String   @id @default(cuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([formId])
+  @@index([email])
+}
+
+model Sequence {
+  id          String               @id @default(cuid())
+  name        String
+  description String?
+  status      String               @default("ACTIVE") // ACTIVE, PAUSED
+  emails      SequenceEmail[]
+  subscribers SequenceSubscriber[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SequenceEmail {
+  id          String   @id @default(cuid())
+  sequenceId  String
+  sequence    Sequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  order       Int
+  delayDays   Int      @default(0)
+  delayHours  Int      @default(0)
+  subject     String
+  previewText String?
+  htmlContent String
+  status      String   @default("ACTIVE")
+  sentCount   Int      @default(0)
+  openedCount Int      @default(0)
+  clickedCount Int     @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([sequenceId, order])
+  @@index([sequenceId])
+}
+
+model SequenceSubscriber {
+  id          String    @id @default(cuid())
+  sequenceId  String
+  sequence    Sequence  @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  contactId   String
+  contact     Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  currentStep Int       @default(0)
+  status      String    @default("ACTIVE") // ACTIVE, COMPLETED, UNSUBSCRIBED
+  nextSendAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([sequenceId, contactId])
+  @@index([sequenceId, status])
+  @@index([contactId])
+  @@index([status, nextSendAt])
+}
+
+model AutomationRule {
+  id            String   @id @default(cuid())
+  name          String
+  triggerType   String   // FORM_SUBMITTED, TAG_ADDED, LINK_CLICKED, SEQUENCE_COMPLETED, CONTACT_SUBSCRIBED
+  triggerConfig Json     @default("{}")
+  actionType    String   // ADD_TAG, REMOVE_TAG, SUBSCRIBE_SEQUENCE, UNSUBSCRIBE
+  actionConfig  Json     @default("{}")
+  isActive      Boolean  @default(true)
+  runsCount     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([triggerType, isActive])
+}
+
+model TeamInvitation {
+  id           String    @id @default(cuid())
+  email        String
+  name         String?
+  role         String    @default("editor") // super_admin, admin, editor, viewer
+  permissions  Json?     @default("{}")
+  token        String    @unique
+  status       String    @default("PENDING") // PENDING, ACCEPTED, EXPIRED, REVOKED
+  inviterId    String
+  inviterEmail String
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([email])
+  @@index([status])
+}

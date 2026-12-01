@@ -1,0 +1,280 @@
+import nodemailer from 'nodemailer';
+import { db } from '@/lib/db';
+import { sendViaSes } from './ses';
+import { decryptSecret } from '@/lib/crypto/vault';
+import { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME } from '@/lib/config/app';
+
+export interface SendEmailOptions {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  fromName?: string;
+  fromEmail?: string;
+  replyTo?: string;
+}
+
+export interface SendEmailResult {
+  ok: boolean;
+  provider: string;
+  messageId?: string;
+  error?: string;
+}
+
+export async function getEmailSettings() {
+  let settings = await db.emailSetting.findUnique({
+    where: { id: 'default' },
+  });
+
+  if (!settings) {
+    settings = await db.emailSetting.create({
+      data: {
+        id: 'default',
+        provider: 'SMTP',
+        fromName: DEFAULT_FROM_NAME,
+        fromEmail: DEFAULT_FROM_EMAIL,
+        smtpHost: process.env.SMTP_HOST || 'smtp.hostinger.com',
+        smtpPort: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587,
+        smtpUser: process.env.SMTP_USER || '',
+        smtpPass: process.env.SMTP_PASS || '',
+        smtpSecure: false,
+      },
+    });
+  }
+
+  return {
+    ...settings,
+    resendApiKey: settings.resendApiKey ? decryptSecret(settings.resendApiKey) : settings.resendApiKey,
+    resendWebhookSecret: settings.resendWebhookSecret ? decryptSecret(settings.resendWebhookSecret) : settings.resendWebhookSecret,
+    brevoApiKey: settings.brevoApiKey ? decryptSecret(settings.brevoApiKey) : settings.brevoApiKey,
+    sesSecretAccessKey: settings.sesSecretAccessKey ? decryptSecret(settings.sesSecretAccessKey) : settings.sesSecretAccessKey,
+    smtpPass: settings.smtpPass ? decryptSecret(settings.smtpPass) : settings.smtpPass,
+    sendgridApiKey: settings.sendgridApiKey ? decryptSecret(settings.sendgridApiKey) : settings.sendgridApiKey,
+  };
+}
+
+export interface Envelope {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  fromName?: string | null;
+  fromEmail?: string | null;
+  replyTo?: string | null;
+  /** Extra message headers, e.g. List-Unsubscribe. */
+  headers?: Record<string, string>;
+}
+
+/**
+ * The seam between outbound mail and the provider that carries it.
+ * Production adapters are built from EmailSetting; tests pass an in-memory one.
+ */
+export interface Transport {
+  provider: string;
+  send(envelope: Envelope): Promise<SendEmailResult>;
+}
+
+type EmailSettings = Awaited<ReturnType<typeof getEmailSettings>>;
+
+export function createTransport(settings: EmailSettings): Transport {
+  const provider = settings.provider || 'SMTP';
+
+  const resolveFrom = (envelope: Envelope) => {
+    const fromName = envelope.fromName || settings.fromName || DEFAULT_FROM_NAME;
+    const fromEmail = envelope.fromEmail || settings.fromEmail || DEFAULT_FROM_EMAIL;
+    const replyTo = envelope.replyTo || settings.replyTo || undefined;
+    return { fromName, fromEmail, formattedFrom: `"${fromName}" <${fromEmail}>`, replyTo };
+  };
+
+  const guard = (fn: (envelope: Envelope) => Promise<SendEmailResult>): Transport => ({
+    provider,
+    async send(envelope) {
+      try {
+        return await fn(envelope);
+      } catch (error: any) {
+        console.error('Email delivery error:', error);
+        return { ok: false, provider, error: error.message || 'Failed to send email' };
+      }
+    },
+  });
+
+  switch (provider) {
+    case 'RESEND':
+      return guard(async (envelope) => {
+        if (!settings.resendApiKey) {
+          return { ok: false, provider, error: 'Resend API key is not configured in settings.' };
+        }
+        const { formattedFrom, replyTo } = resolveFrom(envelope);
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${settings.resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: formattedFrom,
+            to: [envelope.to],
+            subject: envelope.subject,
+            html: envelope.html,
+            text: envelope.text,
+            reply_to: replyTo,
+            headers: envelope.headers,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Resend delivery failed');
+        return { ok: true, provider, messageId: data.id };
+      });
+
+    case 'BREVO':
+      return guard(async (envelope) => {
+        if (!settings.brevoApiKey) {
+          return { ok: false, provider, error: 'Brevo API key is not configured.' };
+        }
+        const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
+        const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': settings.brevoApiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sender: { name: fromName, email: fromEmail },
+            to: [{ email: envelope.to }],
+            subject: envelope.subject,
+            htmlContent: envelope.html,
+            textContent: envelope.text,
+            replyTo: replyTo ? { email: replyTo } : undefined,
+            headers: envelope.headers,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Brevo delivery failed');
+        return { ok: true, provider, messageId: data.messageId };
+      });
+
+    case 'SENDGRID':
+      return guard(async (envelope) => {
+        if (!settings.sendgridApiKey) {
+          return { ok: false, provider, error: 'SendGrid API key is not configured.' };
+        }
+        const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
+        const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${settings.sendgridApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            personalizations: [{ to: [{ email: envelope.to }] }],
+            from: { email: fromEmail, name: fromName },
+            subject: envelope.subject,
+            content: [
+              { type: 'text/html', value: envelope.html },
+              ...(envelope.text ? [{ type: 'text/plain', value: envelope.text }] : []),
+            ],
+            ...(replyTo ? { reply_to: { email: replyTo } } : {}),
+            ...(envelope.headers ? { headers: envelope.headers } : {}),
+          }),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || 'SendGrid delivery failed');
+        }
+        return { ok: true, provider };
+      });
+
+    case 'SES':
+      return guard(async (envelope) => {
+        if (!settings.sesAccessKeyId || !settings.sesSecretAccessKey || !settings.sesRegion) {
+          return { ok: false, provider, error: 'Amazon SES access key, secret key and region are not all configured.' };
+        }
+        const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
+        const result = await sendViaSes(
+          {
+            accessKeyId: settings.sesAccessKeyId,
+            secretAccessKey: settings.sesSecretAccessKey,
+            region: settings.sesRegion,
+            configurationSet: settings.sesConfigurationSet,
+          },
+          {
+            fromName,
+            fromEmail,
+            to: envelope.to,
+            subject: envelope.subject,
+            html: envelope.html,
+            text: envelope.text,
+            replyTo,
+            headers: envelope.headers,
+          }
+        );
+        return { ...result, provider };
+      });
+
+    case 'SMTP':
+    default: {
+      // One transporter per Transport, so a broadcast loop reuses the connection.
+      const transporter = settings.smtpHost
+        ? nodemailer.createTransport({
+            host: settings.smtpHost,
+            port: settings.smtpPort || 587,
+            secure: Boolean(settings.smtpSecure),
+            auth:
+              settings.smtpUser && settings.smtpPass
+                ? { user: settings.smtpUser, pass: settings.smtpPass }
+                : undefined,
+            tls: {
+              rejectUnauthorized: false,
+            },
+          })
+        : null;
+
+      return guard(async (envelope) => {
+          if (!transporter) {
+            return { ok: false, provider: 'SMTP', error: 'SMTP host is not configured in settings.' };
+          }
+          const { formattedFrom, replyTo } = resolveFrom(envelope);
+          const info = await transporter.sendMail({
+            from: formattedFrom,
+            to: envelope.to,
+            subject: envelope.subject,
+            html: envelope.html,
+            text: envelope.text,
+            replyTo,
+            headers: envelope.headers,
+          });
+          return { ok: true, provider: 'SMTP', messageId: info.messageId };
+        });
+    }
+  }
+}
+
+export async function loadTransport(): Promise<Transport> {
+  return createTransport(await getEmailSettings());
+}
+
+/**
+ * One-off send with logging (used for the settings test email).
+ * Subscriber-facing mail goes through lib/email/outbound.ts instead.
+ */
+export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
+  const transport = await loadTransport();
+  const result = await transport.send(options);
+  await recordEmailLog(options.to, options.subject, result.ok ? 'SENT' : 'FAILED', result.error);
+  return result;
+}
+
+async function recordEmailLog(toEmail: string, subject: string, status: string, error?: string) {
+  try {
+    await db.emailLog.create({
+      data: {
+        toEmail,
+        subject,
+        status,
+        error: error || null,
+      },
+    });
+  } catch (e) {
+    console.error('Failed to write email log:', e);
+  }
+}

@@ -1,0 +1,81 @@
+'use client';
+
+import React, { useState } from 'react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, RefreshCw } from 'lucide-react';
+
+interface Check {
+  key: string;
+  label: string;
+  state: 'pass' | 'fail' | 'unknown';
+  detail: string;
+}
+
+/** SPF, DKIM and DMARC status for the domain emails are sent from. Runs when asked, not on page load. */
+export function SenderDomainCard() {
+  const [loading, setLoading] = useState(false);
+  const [domain, setDomain] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/settings/email/domain-check');
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'The check could not be run.');
+      setDomain(data.domain);
+      setChecks(data.checks);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The check could not be run.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={run}
+        disabled={loading}
+        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-800 bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] rounded-xl transition-colors disabled:opacity-50"
+      >
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+        {checks ? 'Check again' : 'Check my domain'}
+      </button>
+
+      {error && <p className="mt-3 text-xs text-rose-700">{error}</p>}
+
+      {checks && (
+        <ul className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-2xl">
+          {checks.map((check) => (
+            <li key={check.key} className="p-4 flex items-start gap-3">
+              {check.state === 'pass' ? (
+                <CheckCircle2 className="w-[18px] h-[18px] text-emerald-600 shrink-0 mt-0.5" />
+              ) : check.state === 'fail' ? (
+                <AlertTriangle className="w-[18px] h-[18px] text-rose-600 shrink-0 mt-0.5" />
+              ) : (
+                <HelpCircle className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5" />
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900">
+                  {check.label}{' '}
+                  <span
+                    className={`ml-1 text-xs font-semibold ${
+                      check.state === 'pass' ? 'text-emerald-700' : check.state === 'fail' ? 'text-rose-700' : 'text-slate-500'
+                    }`}
+                  >
+                    {check.state === 'pass' ? 'Found' : check.state === 'fail' ? 'Needs attention' : 'Could not check'}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 leading-relaxed break-words">{check.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {domain && <p className="mt-2 text-[11px] text-slate-400">Checked {domain} through public DNS.</p>}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "emailkit",
+  // Wraps .open-next/worker.js and adds the cron handler
+  "main": "cloudflare-worker.mjs",
+  "compatibility_date": "2026-03-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  // Every minute: sequence drips and delayed automation steps (needs the CRON_SECRET worker secret)
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  // Uncomment and replace with your own Cloudflare zone/domain
+  // "routes": [
+  //   {
+  //     "pattern": "emailkit.online/*",
+  //     "zone_name": "emailkit.online"
+  //   }
+  // ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "emailkit-d1",
+      "database_id": "YOUR_D1_DATABASE_ID"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ASSETS_BUCKET",
+      "bucket_name": "emailkit-assets"
+    },
+    {
+      "binding": "NEXT_CACHE_WORKERS_KV",
+      "bucket_name": "emailkit-opennext-cache"
+    }
+  ]
+}
