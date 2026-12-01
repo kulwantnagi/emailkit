@@ -14,6 +14,25 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 
 ---
 
+## Screenshots
+
+### Campaign Builder & Slash Editor
+![EmailKit Campaign Builder](./docs/screenshots/campaign-builder.png)
+
+### Template Library & Builder
+![EmailKit Template Library](./docs/screenshots/template-library.jpg)
+
+### Subscribers, Segments & Cold Pruning
+![EmailKit Subscribers](./docs/screenshots/subscribers.jpg)
+
+### Embeddable Forms & Double Opt-In
+![EmailKit Forms and Double Opt-In](./docs/screenshots/forms-optin.jpg)
+
+### Multi-Provider Vault (Amazon SES, Resend, Brevo)
+![EmailKit Delivery Provider Settings](./docs/screenshots/settings-providers.png)
+
+---
+
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router) + React 19 + Tailwind CSS
