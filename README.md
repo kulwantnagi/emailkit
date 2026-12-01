@@ -1,3 +1,5 @@
+![EmailKit Banner](./docs/screenshots/banner.svg)
+
 # EmailKit
 
 Self-hosted email marketing, broadcast campaigns, visual automations, drip sequences, and audience management — built for **Next.js 16**, **Prisma (SQLite / Cloudflare D1)**, and **Cloudflare Workers**.

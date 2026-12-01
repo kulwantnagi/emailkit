@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" fill="none">
+  <defs>
+    <radialGradient id="glowTR" cx="85%" cy="12%" r="55%">
+      <stop offset="0%" stop-color="#8BE600" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#8BE600" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBL" cx="12%" cy="92%" r="48%">
+      <stop offset="0%" stop-color="#8BE600" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#8BE600" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8BE600" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#8BE600" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#111111" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="640" rx="24" fill="#F7F7F2"/>
+  <rect width="1280" height="640" rx="24" fill="url(#glowTR)"/>
+  <rect width="1280" height="640" rx="24" fill="url(#glowBL)"/>
+
+  <!-- Subtle dot grid -->
+  <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1.2" fill="#D6D6CE" opacity="0.55"/>
+  </pattern>
+  <rect width="1280" height="640" rx="24" fill="url(#dots)"/>
+
+  <!-- Left Column: Brand & Pitch -->
+  <g transform="translate(76, 118)">
+    <!-- Logo mark -->
+    <rect x="0" y="0" width="64" height="64" rx="16" fill="#8BE600" stroke="#111111" stroke-opacity="0.1"/>
+    <rect x="16" y="20" width="32" height="24" rx="4" stroke="#111111" stroke-width="3"/>
+    <path d="M18 22L32 34L46 22" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Open Source Pill -->
+    <rect x="82" y="16" width="164" height="32" rx="16" fill="#F3FDE0" stroke="#8BE600" stroke-opacity="0.55"/>
+    <circle cx="100" cy="32" r="4.5" fill="#8BE600"/>
+    <text x="114" y="36.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="800" fill="#1B3600" letter-spacing="0.4">MIT OPEN SOURCE</text>
+
+    <!-- Title -->
+    <text x="0" y="140" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="68" font-weight="900" fill="#111111" letter-spacing="-2.5">EmailKit</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="192" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="23" font-weight="600" fill="#475569">Self-hosted email marketing, campaigns,</text>
+    <text x="0" y="224" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="23" font-weight="600" fill="#475569">automations &amp; double opt-in.</text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 266)">
+      <rect x="0" y="0" width="142" height="36" rx="10" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <text x="16" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#111111">Next.js 16 + D1</text>
+
+      <rect x="154" y="0" width="164" height="36" rx="10" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <text x="170" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#111111">Cloudflare Workers</text>
+
+      <rect x="330" y="0" width="176" height="36" rx="10" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <text x="346" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#111111">SES &#8226; Resend &#8226; Brevo</text>
+    </g>
+
+    <!-- CTA Pill -->
+    <g transform="translate(0, 330)">
+      <rect x="0" y="0" width="192" height="46" rx="12" fill="#8BE600"/>
+      <text x="24" y="29" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="#0B0B0B">emailkit.online &#8594;</text>
+
+      <rect x="206" y="0" width="166" height="46" rx="12" fill="#111111"/>
+      <text x="230" y="29" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">$0/mo Software</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Stylized UI Cards -->
+  <g transform="translate(658, 72)">
+    <!-- Main Campaign Card -->
+    <g filter="url(#cardShadow)">
+      <rect x="0" y="0" width="546" height="306" rx="22" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <rect x="0" y="0" width="546" height="44" rx="22" fill="#FDFDFB"/>
+      <line x1="0" y1="44" x2="546" y2="44" stroke="#E5E5DF"/>
+      <circle cx="24" cy="22" r="5" fill="#E2E8F0"/>
+      <circle cx="40" cy="22" r="5" fill="#E2E8F0"/>
+      <circle cx="56" cy="22" r="5" fill="#E2E8F0"/>
+      <text x="76" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#64748B">Campaign Builder &amp; Slash Editor</text>
+      <rect x="404" y="10" width="124" height="24" rx="8" fill="#8BE600"/>
+      <text x="418" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="800" fill="#0B0B0B">Send Broadcast</text>
+
+      <!-- Subject field -->
+      <text x="24" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#64748B">SUBJECT LINE</text>
+      <rect x="24" y="82" width="498" height="38" rx="10" fill="#FDFDFB" stroke="#E5E5DF"/>
+      <text x="38" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600" fill="#111111">Welcome to EmailKit, {{firstName}}!</text>
+
+      <!-- Editor body -->
+      <rect x="24" y="134" width="498" height="148" rx="12" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <rect x="38" y="148" width="84" height="22" rx="6" fill="#EEF2FF"/>
+      <text x="48" y="163" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#4338CA">Personalize</text>
+      <rect x="130" y="148" width="80" height="22" rx="6" fill="#F1F5F9"/>
+      <text x="140" y="163" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#475569">/ commands</text>
+
+      <text x="38" y="196" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#334155">Hi {{firstName}},</text>
+      <text x="38" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#475569">Type / to insert buttons, callouts, or switch to HTML.</text>
+
+      <rect x="38" y="236" width="168" height="32" rx="9" fill="#8BE600"/>
+      <text x="56" y="256" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="800" fill="#0B0B0B">Confirm Subscription &#8594;</text>
+    </g>
+
+    <!-- Bottom Left Card: Analytics -->
+    <g transform="translate(0, 326)" filter="url(#cardShadow)">
+      <rect x="0" y="0" width="262" height="172" rx="20" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="800" fill="#64748B" letter-spacing="0.6">DELIVERY HEALTH</text>
+      <text x="20" y="60" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="28" font-weight="900" fill="#111111">99.4%</text>
+      <rect x="120" y="38" width="84" height="22" rx="11" fill="#F3FDE0" stroke="#8BE600" stroke-opacity="0.5"/>
+      <text x="132" y="53" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="800" fill="#1B3600">42.8% Open</text>
+
+      <!-- Sparkline -->
+      <path d="M20 132 C 55 124, 78 104, 112 108 C 146 112, 174 84, 242 82 L 242 146 L 20 146 Z" fill="url(#sparkFill)"/>
+      <path d="M20 132 C 55 124, 78 104, 112 108 C 146 112, 174 84, 242 82" stroke="#65A30D" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Bottom Right Card: Automation Flow -->
+    <g transform="translate(284, 326)" filter="url(#cardShadow)">
+      <rect x="0" y="0" width="262" height="172" rx="20" fill="#FFFFFF" stroke="#E5E5DF"/>
+      <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="800" fill="#64748B" letter-spacing="0.6">VISUAL AUTOMATIONS</text>
+
+      <rect x="20" y="44" width="222" height="32" rx="9" fill="#F3FDE0" stroke="#8BE600" stroke-opacity="0.5"/>
+      <text x="32" y="64" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="800" fill="#1B3600">&#9889; Trigger: Double Opt-In</text>
+
+      <line x1="131" y1="76" x2="131" y2="88" stroke="#CBD5E1" stroke-width="2"/>
+
+      <rect x="20" y="88" width="222" height="32" rx="9" fill="#FDFDFB" stroke="#E5E5DF"/>
+      <text x="32" y="108" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#111111">&#9993; Send Welcome Series</text>
+
+      <line x1="131" y1="120" x2="131" y2="130" stroke="#CBD5E1" stroke-width="2"/>
+
+      <rect x="20" y="130" width="222" height="28" rx="8" fill="#FDFDFB" stroke="#E5E5DF"/>
+      <text x="32" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#475569">&#127991; Tag: Onboarded</text>
+    </g>
+  </g>
+</svg>
