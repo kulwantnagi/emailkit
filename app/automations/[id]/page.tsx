@@ -441,20 +441,14 @@ export default function AutomationCanvasBuilderPage() {
       }
 
       if (draggedNodeId && dragStartRef.current) {
-        const dx = (e.clientX - dragStartRef.current.mouseX) / zoom;
-        const dy = (e.clientY - dragStartRef.current.mouseY) / zoom;
+        // Work out the position now, while the drag is live. The setNodes updater
+        // runs later; on a fast drag mouseup clears dragStartRef before it does,
+        // so reading the ref inside the updater threw and crashed the page.
+        const start = dragStartRef.current;
+        const x = Math.round(start.nodeX + (e.clientX - start.mouseX) / zoom);
+        const y = Math.round(start.nodeY + (e.clientY - start.mouseY) / zoom);
 
-        setNodes((prev) =>
-          prev.map((n) =>
-            n.id === draggedNodeId
-              ? {
-                  ...n,
-                  x: Math.round(dragStartRef.current!.nodeX + dx),
-                  y: Math.round(dragStartRef.current!.nodeY + dy),
-                }
-              : n
-          )
-        );
+        setNodes((prev) => prev.map((n) => (n.id === draggedNodeId ? { ...n, x, y } : n)));
         setIsDirty(true);
       } else if (isPanning && panStartRef.current) {
         const dx = e.clientX - panStartRef.current.mouseX;
