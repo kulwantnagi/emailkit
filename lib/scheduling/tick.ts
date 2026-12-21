@@ -15,6 +15,12 @@ export async function runScheduledWork(now: Date = new Date()) {
   if (now.getMinutes() === 0) {
     const { pruneRateLimits } = await import('@/lib/http/rate-limit');
     await pruneRateLimits(now);
+    try {
+      const { pruneOldSendLogs } = await import('@/lib/email/retention');
+      await pruneOldSendLogs(now);
+    } catch (error) {
+      console.error('Could not prune old send logs:', error);
+    }
   }
   return { at: now.toISOString(), sequences, workflows, campaigns };
 }

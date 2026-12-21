@@ -147,6 +147,7 @@ Every campaign with its status, audience and results.
 | `AUTH_SECRET` | Session & token signing secret | *Required* |
 | `CRON_SECRET` | Bearer secret for `/api/cron/tick` | *Required* |
 | `VAULT_KEY` | Encryption key for stored provider API keys | *Required* |
+| `LOG_RETENTION_MONTHS` | Delete send logs, link clicks and finished campaigns' recipient rows older than this many months (campaign totals are kept). `0` keeps everything | `24` |
 
 ---
 
