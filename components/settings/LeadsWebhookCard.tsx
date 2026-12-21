@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Copy, Webhook } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, CheckCircle2, Copy, Webhook } from 'lucide-react';
 import { toast } from '@/lib/ui/feedback';
 
 const INPUT =
@@ -114,7 +115,15 @@ export function LeadsWebhookCard({ url }: { url: string }) {
       </div>
 
       <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3.5 text-xs text-stone-600 space-y-2">
-        <p className="font-semibold text-stone-800">How to connect Zapier, Pabbly Connect, Make, or n8n:</p>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <p className="font-semibold text-stone-800">How to connect Zapier, Pabbly Connect, Make, or n8n:</p>
+          <Link
+            href="/webhooks"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1A1A1A] hover:underline"
+          >
+            Open full data mapping guide <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
         <ol className="list-decimal pl-4 space-y-1">
           <li>Add a <strong>Webhook / HTTP Request</strong> action with method <code className="bg-stone-200/70 px-1 rounded">POST</code> and paste the URL above.</li>
           <li>Set payload type to <strong>JSON</strong> or <strong>Form-Encoded</strong> and include <code className="bg-stone-200/70 px-1 rounded">email</code> (required).</li>
