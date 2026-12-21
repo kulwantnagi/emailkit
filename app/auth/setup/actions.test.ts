@@ -18,7 +18,7 @@ vi.mock('@/lib/auth/password', () => ({ hashPassword: vi.fn().mockResolvedValue(
 vi.mock('@/lib/auth/server-session', () => ({ issueSession: vi.fn() }));
 vi.mock('@/lib/http/rate-limit', () => ({
   clientAddress: () => '1.1.1.1',
-  LIMITS: { signInIp: {}, ownerSetup: {} },
+  LIMITS: { signInIp: {} },
   rateLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
@@ -91,13 +91,6 @@ describe('setupOwnerAction', () => {
     });
     process.env.CRON_SECRET = 'short-key';
     expect(await setupOwnerAction(null, form({ setupKey: 'short-key' }))).toEqual({ error: expect.stringContaining('placeholder') });
-    expect(db.user.create).not.toHaveBeenCalled();
-  });
-
-  it('stops after the overall setup limit, whatever the IP', async () => {
-    const { rateLimit } = await import('@/lib/http/rate-limit');
-    vi.mocked(rateLimit).mockResolvedValueOnce({ allowed: true } as any).mockResolvedValueOnce({ allowed: false } as any);
-    expect(await setupOwnerAction(null, form({}))).toEqual({ error: expect.stringContaining('Too many setup attempts') });
     expect(db.user.create).not.toHaveBeenCalled();
   });
 

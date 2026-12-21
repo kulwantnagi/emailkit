@@ -18,15 +18,13 @@ export async function setupOwnerAction(_prevState: { error?: string } | null, fo
   const confirmPassword = formData.get('confirmPassword') as string;
 
   try {
-    // The setup key is a secret, so guessing it is rate limited like a password.
+    // Per-IP limit against casual guessing. The real protection is the key itself:
+    // owner-setup refuses any CRON_SECRET shorter than 24 characters, which can't be
+    // guessed. No site-wide limit, so strangers can't lock the real owner out.
     const ip = clientAddress(await headers());
     const limit = await rateLimit(LIMITS.signInIp, ip);
     if (!limit.allowed) {
       return { error: 'Too many attempts from this network. Please wait a few minutes and try again.' };
-    }
-    const overall = await rateLimit(LIMITS.ownerSetup, 'all');
-    if (!overall.allowed) {
-      return { error: 'Too many setup attempts. Please wait an hour and try again.' };
     }
 
     const check = checkOwnerSetup({ userCount: await db.user.count(), email, key });
