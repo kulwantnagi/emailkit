@@ -18,7 +18,7 @@ vi.mock('@/lib/auth/password', () => ({ hashPassword: vi.fn().mockResolvedValue(
 vi.mock('@/lib/auth/server-session', () => ({ issueSession: vi.fn() }));
 vi.mock('@/lib/http/rate-limit', () => ({
   clientAddress: () => '1.1.1.1',
-  LIMITS: { signInIp: {} },
+  LIMITS: { signInIp: {}, ownerSetup: {} },
   rateLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
@@ -26,7 +26,7 @@ vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
 import { db } from '@/lib/db';
 import { setupOwnerAction } from './actions';
 
-const KEY = 'server-cron-secret';
+const KEY = 'server-cron-secret-0123456789abcdef';
 
 function form(fields: Record<string, string>) {
   const f = new FormData();
@@ -82,6 +82,23 @@ describe('setupOwnerAction', () => {
   it('is unavailable when the server has no CRON_SECRET', async () => {
     process.env.CRON_SECRET = '';
     expect(await setupOwnerAction(null, form({ setupKey: '' }))).toEqual({ error: expect.stringContaining('CRON_SECRET') });
+  });
+
+  it('refuses a placeholder or short CRON_SECRET as the key', async () => {
+    process.env.CRON_SECRET = 'replace-with-a-long-random-cron-secret';
+    expect(await setupOwnerAction(null, form({ setupKey: 'replace-with-a-long-random-cron-secret' }))).toEqual({
+      error: expect.stringContaining('placeholder'),
+    });
+    process.env.CRON_SECRET = 'short-key';
+    expect(await setupOwnerAction(null, form({ setupKey: 'short-key' }))).toEqual({ error: expect.stringContaining('placeholder') });
+    expect(db.user.create).not.toHaveBeenCalled();
+  });
+
+  it('stops after the overall setup limit, whatever the IP', async () => {
+    const { rateLimit } = await import('@/lib/http/rate-limit');
+    vi.mocked(rateLimit).mockResolvedValueOnce({ allowed: true } as any).mockResolvedValueOnce({ allowed: false } as any);
+    expect(await setupOwnerAction(null, form({}))).toEqual({ error: expect.stringContaining('Too many setup attempts') });
+    expect(db.user.create).not.toHaveBeenCalled();
   });
 
   it('applies the password rules', async () => {

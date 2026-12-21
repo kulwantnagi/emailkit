@@ -117,6 +117,8 @@ export const LIMITS = {
   signIn: { name: 'sign-in', limit: 10, windowSeconds: 600 },
   signInAccount: { name: 'sign-in-account', limit: 25, windowSeconds: 600 },
   signInIp: { name: 'sign-in-ip', limit: 30, windowSeconds: 600 },
+  // Owner setup, counted across every caller: the IP header can be forged off Cloudflare.
+  ownerSetup: { name: 'owner-setup', limit: 20, windowSeconds: 3600 },
   passwordReset: { name: 'password-reset', limit: 3, windowSeconds: 900 },
   passwordResetAccount: { name: 'password-reset-account', limit: 5, windowSeconds: 900 },
   automationsWebhook: { name: 'automations-webhook', limit: 60, windowSeconds: 60 },

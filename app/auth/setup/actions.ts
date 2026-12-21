@@ -24,6 +24,10 @@ export async function setupOwnerAction(_prevState: { error?: string } | null, fo
     if (!limit.allowed) {
       return { error: 'Too many attempts from this network. Please wait a few minutes and try again.' };
     }
+    const overall = await rateLimit(LIMITS.ownerSetup, 'all');
+    if (!overall.allowed) {
+      return { error: 'Too many setup attempts. Please wait an hour and try again.' };
+    }
 
     const check = checkOwnerSetup({ userCount: await db.user.count(), email, key });
     if (!check.ok) return { error: check.error };

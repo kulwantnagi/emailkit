@@ -9,8 +9,13 @@ import { isPrimaryOwner } from '@/lib/auth/roles';
  * the public bundle, so the key is what proves the person has the server's settings.
  */
 
+export const MIN_SETUP_KEY_LENGTH = 24;
+
+/** The setup key, or '' when CRON_SECRET is missing, a placeholder, or too short to be safe. */
 export function setupKey(): string {
-  return (process.env.CRON_SECRET || '').trim();
+  const key = (process.env.CRON_SECRET || '').trim();
+  if (key.length < MIN_SETUP_KEY_LENGTH || /^replace-with/i.test(key)) return '';
+  return key;
 }
 
 function sameSecret(provided: string, expected: string): boolean {
@@ -28,7 +33,7 @@ export function checkOwnerSetup(input: { userCount: number; email: string; key: 
   }
   const expected = setupKey();
   if (!expected) {
-    return { ok: false, error: 'Setup is not available: CRON_SECRET is not set on the server.' };
+    return { ok: false, error: `Setup is not available: CRON_SECRET on the server is missing, a placeholder, or shorter than ${MIN_SETUP_KEY_LENGTH} characters.` };
   }
   if (!(process.env.NEXT_PUBLIC_PRIMARY_OWNER_EMAIL || process.env.PRIMARY_OWNER_EMAIL || '').trim()) {
     return { ok: false, error: 'Setup is not available: NEXT_PUBLIC_PRIMARY_OWNER_EMAIL is not set on the server.' };
