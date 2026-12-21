@@ -44,6 +44,7 @@ import { SenderDomainCard } from '@/components/settings/SenderDomainCard';
 import { SuppressionCard } from '@/components/settings/SuppressionCard';
 import { WebhookSetup } from '@/components/settings/WebhookSetup';
 import { formatSenderAddress } from '@/lib/email/render';
+import { APP_NAME } from '@/lib/config/app';
 
 interface SystemInfo {
   appUrl: string;
@@ -569,7 +570,7 @@ export default function SettingsPage() {
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field id="settings-fromName" label="From name" required error={errors.fromName}>
-                      {textInput('fromName', { placeholder: 'AI Growth Skool' })}
+                      {textInput('fromName', { placeholder: APP_NAME })}
                     </Field>
                     <Field
                       id="settings-fromEmail"
@@ -691,7 +692,7 @@ export default function SettingsPage() {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Field id="settings-companyName" label="Company name" error={errors.companyName}>
-                    {textInput('companyName', { placeholder: 'AI Growth Skool' })}
+                    {textInput('companyName', { placeholder: APP_NAME })}
                   </Field>
                   <Field
                     id="settings-companyAddress"

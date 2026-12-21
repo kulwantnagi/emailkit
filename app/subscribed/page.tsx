@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { Check, MailX } from 'lucide-react';
 import { PublicCard } from '@/components/PublicCard';
+import { APP_NAME } from '@/lib/config/app';
 
 export const metadata: Metadata = {
-  title: 'Subscription confirmed | AI Growth Skool',
+  title: `Subscription confirmed | ${APP_NAME}`,
   robots: { index: false, follow: false },
 };
 

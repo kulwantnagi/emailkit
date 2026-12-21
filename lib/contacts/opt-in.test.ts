@@ -146,7 +146,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
     (db.contact.findUnique as any).mockResolvedValue(null);
     (db.contact.update as any).mockResolvedValue({});
     (db.emailSetting.findUnique as any).mockResolvedValue({
-      fromName: 'AI Growth Skool',
+      fromName: 'Acme Studio',
       optInSubject: 'Global Subject for {{senderName}}',
       optInHeading: 'Global Confirmation Header',
       optInMessage: 'Please confirm for {{senderName}}.',
@@ -163,7 +163,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'user@example.com',
-        subject: 'Global Subject for AI Growth Skool',
+        subject: 'Global Subject for Acme Studio',
         html: expect.stringContaining('Global Confirmation Header'),
         text: expect.stringContaining('Activate Now:'),
       })
@@ -174,7 +174,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
     (db.contact.findUnique as any).mockResolvedValue(null);
     (db.contact.update as any).mockResolvedValue({});
     (db.emailSetting.findUnique as any).mockResolvedValue({
-      fromName: 'AI Growth Skool',
+      fromName: 'Acme Studio',
     });
 
     const outcome = await startDoubleOptIn(
@@ -187,9 +187,9 @@ describe('startDoubleOptIn Customization Precedence', () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'user@example.com',
-        subject: 'Please confirm your subscription to AI Growth Skool',
+        subject: 'Please confirm your subscription to Acme Studio',
         html: expect.stringContaining('Confirm your subscription'),
-        text: expect.stringContaining('Please confirm your subscription to AI Growth Skool:'),
+        text: expect.stringContaining('Please confirm your subscription to Acme Studio:'),
       })
     );
   });
@@ -198,7 +198,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
     (db.contact.findUnique as any).mockResolvedValue(null);
     (db.contact.update as any).mockResolvedValue({});
     (db.emailSetting.findUnique as any).mockResolvedValue({
-      fromName: 'AI Growth Skool',
+      fromName: 'Acme Studio',
     });
     (db.emailTemplate.findUnique as any).mockResolvedValue({
       id: 'template-welcome',
@@ -218,7 +218,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
       expect.objectContaining({
         to: 'user@example.com',
         subject: 'Welcome to the inner circle, Alex!',
-        html: expect.stringContaining('Welcome Alex to AI Growth Skool'),
+        html: expect.stringContaining('Welcome Alex to Acme Studio'),
       })
     );
     const callArgs = (sendEmail as any).mock.calls[0][0];
@@ -229,7 +229,7 @@ describe('startDoubleOptIn Customization Precedence', () => {
     (db.contact.findUnique as any).mockResolvedValue(null);
     (db.contact.update as any).mockResolvedValue({});
     (db.emailSetting.findUnique as any).mockResolvedValue({
-      fromName: 'AI Growth Skool',
+      fromName: 'Acme Studio',
     });
     (db.emailTemplate.findUnique as any).mockResolvedValue({
       id: 'template-simple',

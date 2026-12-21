@@ -4,7 +4,7 @@ import { formatSenderAddress, renderForRecipient } from './render';
 
 const valid = {
   ...EMPTY_SETTINGS,
-  fromName: 'AI Growth Skool',
+  fromName: 'Acme Studio',
   fromEmail: 'news@example.com',
   sesAccessKeyId: 'AKIA123',
   sesSecretAccessKey: 'secret',

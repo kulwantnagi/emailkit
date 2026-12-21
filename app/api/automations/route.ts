@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { route } from '@/lib/http/route';
+import { APP_NAME } from '@/lib/config/app';
 
 async function handleGET() {
   const workflows = await db.workflow.findMany({
@@ -38,7 +39,7 @@ async function handlePOST(req: NextRequest) {
             stepType: 'ACTION',
             actionType: 'SEND_EMAIL',
             config: {
-              emailSubject: 'Welcome to AI Growth Skool! 🎉',
+              emailSubject: `Welcome to ${APP_NAME}! 🎉`,
               emailBody: '<p>Hi {{firstName}},</p><p>Thank you for joining us!</p>',
             },
           },

@@ -3,6 +3,7 @@ import { contactIntake } from '@/lib/contacts/intake';
 import { getSuppression, isHardSuppression, liftForOptIn } from '@/lib/contacts/suppression';
 import { sendEmail } from '@/lib/email/delivery';
 import { signLink } from '@/lib/email/links';
+import { APP_NAME } from '@/lib/config/app';
 
 /**
  * Double opt-in: a form can hold a new signup as PENDING until the person clicks
@@ -111,7 +112,7 @@ export async function startDoubleOptIn(
       optInButtonText: true,
     },
   });
-  const senderName = settings?.fromName || 'AI Growth Skool';
+  const senderName = settings?.fromName || APP_NAME;
   const confirmUrl = confirmationUrl(baseUrl, contact.id);
   const vars = { senderName, firstName: contact.firstName, confirmUrl };
 

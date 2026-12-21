@@ -105,7 +105,7 @@ async function main() {
               stepType: 'ACTION',
               actionType: 'SEND_EMAIL',
               config: {
-                emailSubject: 'Welcome to AI Growth Skool! 🎉 (Read this first)',
+                emailSubject: `Welcome to ${process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit'}! 🎉 (Read this first)`,
                 emailBody: '<p>Hi {{firstName}},</p><p>Welcome to our community! We are excited to support your growth.</p>',
               },
             },

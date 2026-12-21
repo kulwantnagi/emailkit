@@ -31,10 +31,11 @@ import {
 import { EmailDraftEditor } from '@/components/editor/EmailDraftEditor';
 import { useEmailDraft } from '@/components/editor/useEmailDraft';
 import { previewHtml } from '@/lib/email/render';
+import { APP_NAME } from '@/lib/config/app';
 
 const DEFAULT_NORMAL_TEXT = `Hi {{firstName}},
 
-Thank you for being part of AI Growth Skool! We are excited to share our latest updates, insights, and strategies with you.
+Thank you for being part of ${APP_NAME}! We are excited to share our latest updates, insights, and strategies with you.
 
 Here is what's new this week:
 • Practical tactics you can implement right away
@@ -44,7 +45,7 @@ Here is what's new this week:
 Have any questions or thoughts? Reply directly to this email and let us know!
 
 Best regards,
-The AI Growth Skool Team`;
+The ${APP_NAME} Team`;
 
 export default function CreateCampaignPage() {
   const router = useRouter();

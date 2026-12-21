@@ -4,9 +4,10 @@ import { normalizeEmail } from '@/lib/contacts/unsubscribe-feedback';
 import { UnsubscribeFeedbackForm } from './UnsubscribeFeedbackForm';
 import { DpoGrievanceNotice } from '@/components/DpoGrievanceNotice';
 import { APP_DOMAIN, APP_NAME, APP_URL } from '@/lib/config/app';
+import { BrandLogo } from '@/components/BrandLogo';
 
 export const metadata: Metadata = {
-  title: 'Unsubscribed | AI Growth Skool',
+  title: `Unsubscribed | ${APP_NAME}`,
   robots: { index: false, follow: false },
 };
 
@@ -33,7 +34,7 @@ export default async function UnsubscribePage({
 
       <div className="relative w-full max-w-lg">
         <div className="flex justify-center mb-7">
-          <img src="/logo.png" alt="AI Growth Skool" className="h-12 w-auto object-contain" />
+          <BrandLogo />
         </div>
 
         <div className="bg-white border border-[#E9E4DD] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.06)] overflow-hidden">

@@ -28,6 +28,7 @@ import {
   Info,
   CheckSquare,
 } from 'lucide-react';
+import { APP_NAME } from '@/lib/config/app';
 
 export interface TemplateData {
   id?: string;
@@ -55,7 +56,7 @@ const CATEGORIES = [
 const MERGE_TAGS = [
   { tag: '{{firstName}}', label: 'First Name', example: 'Alex' },
   { tag: '{{email}}', label: 'Email Address', example: 'alex@example.com' },
-  { tag: '{{senderName}}', label: 'Sender Name', example: 'AI Growth Skool' },
+  { tag: '{{senderName}}', label: 'Sender Name', example: APP_NAME },
   { tag: '{{confirmUrl}}', label: 'Confirmation Link (Double Opt-In)', example: 'https://.../api/confirm?c=...' },
   { tag: '{{unsubscribeUrl}}', label: 'Unsubscribe URL', example: 'https://.../unsubscribe?c=...' },
   { tag: '{{preferencesUrl}}', label: 'Preferences URL', example: 'https://.../preferences?c=...' },

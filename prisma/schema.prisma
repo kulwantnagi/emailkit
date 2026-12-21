@@ -274,7 +274,7 @@ model WorkflowLog {
 model EmailSetting {
   id             String   @id @default("default")
   provider       String   @default("SMTP") // SMTP, RESEND, BREVO, SENDGRID, SES
-  fromName       String   @default("AI Growth Skool")
+  fromName       String   @default("EmailKit")
   fromEmail      String   @default("mail@emailkit.online")
   replyTo        String?
   smtpHost       String?

@@ -22,6 +22,7 @@ import {
   Clock,
   Layers,
 } from 'lucide-react';
+import { APP_NAME } from '@/lib/config/app';
 
 interface Template {
   id: string;
@@ -62,17 +63,17 @@ const DEFAULT_TEMPLATES: Template[] = [
   {
     id: 'default-welcome',
     name: 'Welcome Email & Warm Greeting',
-    subject: 'Welcome to AI Growth Skool! 🎉 Here is what to expect',
+    subject: `Welcome to ${APP_NAME}! 🎉 Here is what to expect`,
     category: 'onboarding',
     isDefault: true,
     htmlContent: `<div style="max-width: 600px; margin: 0 auto; font-family: sans-serif; background: #fff; padding: 32px; border-radius: 12px; border: 1px solid #e2e8f0;">
   <h1 style="color: #4f46e5; margin: 0 0 12px; font-size: 24px;">Welcome, {{firstName}}! 🌟</h1>
-  <p style="color: #475569; font-size: 15px; line-height: 1.6;">We are so excited to have you join our community at AI Growth Skool.</p>
+  <p style="color: #475569; font-size: 15px; line-height: 1.6;">We are so excited to have you join our community at ${APP_NAME}.</p>
   <p style="color: #475569; font-size: 15px; line-height: 1.6;">Over the coming days, you will receive our highest-converting strategies, insights, and lessons directly to your inbox.</p>
   <div style="background: #f8fafc; border-left: 4px solid #6366f1; padding: 16px; margin: 24px 0; font-size: 14px; color: #334155;">
     <strong>Tip #1:</strong> Whitelist this email address so you never miss an update!
   </div>
-  <p style="color: #64748b; font-size: 14px;">Cheers,<br/><strong>The AI Growth Skool Team</strong></p>
+  <p style="color: #64748b; font-size: 14px;">Cheers,<br/><strong>The ${APP_NAME} Team</strong></p>
 </div>`,
     createdAt: new Date().toISOString(),
   },
@@ -286,7 +287,7 @@ export default function TemplatesPage() {
                         tmpl.htmlContent
                           .replace(/\{\{\s*firstName\s*\}\}/g, 'Alex')
                           .replace(/\{\{\s*email\s*\}\}/g, 'alex@example.com')
-                          .replace(/\{\{\s*senderName\s*\}\}/g, 'AI Growth Skool')
+                          .replace(/\{\{\s*senderName\s*\}\}/g, APP_NAME)
                           .replace(/\{\{\s*confirmUrl\s*\}\}/g, '#')
                       ),
                     }}

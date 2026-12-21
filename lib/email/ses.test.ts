@@ -8,7 +8,7 @@ const credentials = {
 };
 
 const message: SesMessage = {
-  fromName: 'AI Growth Skool',
+  fromName: 'Acme Studio',
   fromEmail: 'news@example.com',
   to: 'reader@example.com',
   subject: 'Hello',
@@ -19,7 +19,7 @@ const message: SesMessage = {
 
 describe('formatSesFrom', () => {
   it('quotes a plain display name', () => {
-    expect(formatSesFrom('AI Growth Skool', 'a@example.com')).toBe('"AI Growth Skool" <a@example.com>');
+    expect(formatSesFrom('Acme Studio', 'a@example.com')).toBe('"Acme Studio" <a@example.com>');
   });
 
   it('escapes quotes in the display name', () => {
@@ -72,7 +72,7 @@ describe('sendViaSes', () => {
       /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEKEY000000\/\d{8}\/ap-south-1\/ses\/aws4_request/
     );
     expect(await seen!.json()).toMatchObject({
-      FromEmailAddress: '"AI Growth Skool" <news@example.com>',
+      FromEmailAddress: '"Acme Studio" <news@example.com>',
       Destination: { ToAddresses: ['reader@example.com'] },
       ReplyToAddresses: ['reply@example.com'],
     });

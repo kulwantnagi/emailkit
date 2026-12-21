@@ -5,9 +5,10 @@ import { PublicCard } from '@/components/PublicCard';
 import { normalizeEmail } from '@/lib/contacts/unsubscribe-feedback';
 import { verifyLink } from '@/lib/email/links';
 import { PreferencesForm } from './PreferencesForm';
+import { APP_NAME } from '@/lib/config/app';
 
 export const metadata: Metadata = {
-  title: 'Email preferences | AI Growth Skool',
+  title: `Email preferences | ${APP_NAME}`,
   robots: { index: false, follow: false },
 };
 
