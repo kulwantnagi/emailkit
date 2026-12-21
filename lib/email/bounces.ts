@@ -103,18 +103,34 @@ export function isSnsUrl(value: unknown): boolean {
   }
 }
 
+/** Different emails that must soft-bounce, within the window, before the address is given up on. */
+export const SOFT_BOUNCE_LIMIT = 3;
+export const SOFT_BOUNCE_WINDOW_DAYS = 30;
+const SOFT_BOUNCE_NOTE = 'Soft bounce';
+
+export function softBounceLimitReached(recentSoftBounces: number): boolean {
+  return recentSoftBounces >= SOFT_BOUNCE_LIMIT;
+}
+
+/** The contact stops receiving email and the address joins the suppression list. */
+async function markBounced(email: string): Promise<void> {
+  await db.contact.updateMany({ where: { email, status: { not: 'BOUNCED' } }, data: { status: 'BOUNCED' } });
+  await suppress(email, 'BOUNCED');
+}
+
 /**
  * Applies one reported problem.
  * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
  * - Complaint: the contact is unsubscribed and the address suppressed for good.
- * - Soft bounce: noted on the email only; the mailbox may work next time.
+ * - Soft bounce: noted on the email; the mailbox may work next time. After SOFT_BOUNCE_LIMIT
+ *   different emails soft-bounce within SOFT_BOUNCE_WINDOW_DAYS, it is treated as a hard bounce,
+ *   because mailing a dead or permanently full mailbox hurts the sender's reputation.
  */
 export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<void> {
   const { email, kind, reason } = problem;
 
   if (kind === 'hard_bounce') {
-    await db.contact.updateMany({ where: { email, status: { not: 'BOUNCED' } }, data: { status: 'BOUNCED' } });
-    await suppress(email, 'BOUNCED');
+    await markBounced(email);
   } else if (kind === 'complaint') {
     await db.contact.updateMany({
       where: { email, status: { notIn: ['UNSUBSCRIBED', 'BOUNCED'] } },
@@ -138,9 +154,18 @@ export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<v
     }));
   if (!log || log.bouncedAt) return;
 
-  const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : 'Soft bounce'}: ${reason}`.slice(0, 500);
+  const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : SOFT_BOUNCE_NOTE}: ${reason}`.slice(0, 500);
   if (kind === 'soft_bounce') {
     await db.emailLog.update({ where: { id: log.id }, data: { error: note } });
+    const recent = await db.emailLog.count({
+      where: {
+        toEmail: email,
+        bouncedAt: null,
+        error: { startsWith: SOFT_BOUNCE_NOTE },
+        createdAt: { gte: new Date(Date.now() - SOFT_BOUNCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+      },
+    });
+    if (softBounceLimitReached(recent)) await markBounced(email);
     return;
   }
 

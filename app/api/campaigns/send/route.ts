@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 import { audienceWhere, AudienceError } from '@/lib/segments/audience';
 import { configuredBatchSize, parseScheduledAt, processCampaign } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
+import { getEmailSettings } from '@/lib/email/delivery';
+import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
 
 /**
  * Queues a campaign. The first batch goes out in this request, so a small list is
@@ -27,6 +29,11 @@ async function handlePOST(req: NextRequest) {
 
   if (!subject || !htmlContent) {
     return NextResponse.json({ success: false, error: 'Subject and HTML content are required' }, { status: 400 });
+  }
+
+  const { companyAddress } = await getEmailSettings();
+  if (senderAddressMissing({ companyAddress })) {
+    return NextResponse.json({ success: false, error: SENDER_ADDRESS_MISSING }, { status: 400 });
   }
 
   // Same resolution as the composer's recipient count

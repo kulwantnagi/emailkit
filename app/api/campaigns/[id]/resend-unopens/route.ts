@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { configuredBatchSize, processCampaign, unopenedWhere } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
+import { getEmailSettings } from '@/lib/email/delivery';
+import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
 
 // GET: Returns unopened subscriber count and details for the broadcast
 async function handleGET(
@@ -54,6 +56,11 @@ async function handlePOST(
   const original = await db.broadcast.findUnique({ where: { id } });
   if (!original) {
     return NextResponse.json({ success: false, error: 'Original broadcast not found' }, { status: 404 });
+  }
+
+  const { companyAddress } = await getEmailSettings();
+  if (senderAddressMissing({ companyAddress })) {
+    return NextResponse.json({ success: false, error: SENDER_ADDRESS_MISSING }, { status: 400 });
   }
 
   const unopenedCount = await db.contact.count({ where: unopenedWhere(id) });

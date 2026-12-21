@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SETTINGS, secretHint, setupChecklist, toSettingsForm, validateSettings } from './settings';
+import {
+  EMPTY_SETTINGS,
+  secretHint,
+  senderAddressMissing,
+  setupChecklist,
+  toSettingsForm,
+  validateSettings,
+} from './settings';
 import { formatSenderAddress, renderForRecipient } from './render';
 
 const valid = {
@@ -86,5 +93,14 @@ describe('sender address in emails', () => {
     expect(withAddress.html).toContain('A &amp; B &lt;Ltd&gt; · {{email}}');
     expect(withAddress.html.indexOf('A &amp; B')).toBeLessThan(withAddress.html.indexOf('</body>'));
     expect(renderForRecipient(message, { email: 'a@b.co' }, opts).html).not.toContain('A &amp; B');
+  });
+});
+
+describe('senderAddressMissing', () => {
+  it('needs a non-blank postal address', () => {
+    expect(senderAddressMissing({ companyAddress: null })).toBe(true);
+    expect(senderAddressMissing({ companyAddress: '  \n ' })).toBe(true);
+    expect(senderAddressMissing({})).toBe(true);
+    expect(senderAddressMissing({ companyAddress: '1 Road, Delhi' })).toBe(false);
   });
 });

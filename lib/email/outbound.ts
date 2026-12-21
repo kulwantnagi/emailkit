@@ -4,6 +4,7 @@ import { applyMergeFields, type MergeContext } from '@/lib/messaging/merge-field
 import { formatSenderAddress, renderForRecipient } from '@/lib/email/render';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
+import { htmlToText } from '@/lib/email/plain-text';
 
 export { renderForRecipient };
 
@@ -106,6 +107,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         to: recipient.email,
         subject,
         html,
+        text: htmlToText(html),
         fromName: message.fromName,
         fromEmail: message.fromEmail,
         headers,

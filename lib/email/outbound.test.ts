@@ -57,6 +57,16 @@ describe('Outbound Email module', () => {
     expect(sent[0].html.indexOf('Unsubscribe')).toBeLessThan(sent[0].html.indexOf('</body>'));
   });
 
+  it('sends a plain-text part with the personalized body and the same unsubscribe link as the HTML', async () => {
+    const { outbox, sent } = memoryOutbox();
+    await outbox.deliver(alex, { subject: 's', html: '<html><body><p>Plan: {{plan}}</p></body></html>' }, sequence);
+    const htmlLink = sent[0].html.match(/href="([^"]*\/api\/unsubscribe[^"]*)"/)?.[1].replace(/&amp;/g, '&');
+    expect(htmlLink).toBeTruthy();
+    expect(sent[0].text).toContain('Plan: pro');
+    expect(sent[0].text).toContain(`Unsubscribe (${htmlLink})`);
+    expect(sent[0].text).not.toContain('<');
+  });
+
   it('does not add a second footer when the body already links unsubscribe', async () => {
     const { outbox, sent } = memoryOutbox();
     await outbox.deliver(alex, { subject: 's', html: '<a href="{{unsubscribeUrl}}">Leave</a>' }, sequence);

@@ -189,9 +189,18 @@ export function setupChecklist(form: EmailSettingsForm, saved: SavedSecrets = {}
     {
       key: 'address',
       label: 'Postal address in the footer',
-      detail: 'Required by anti-spam laws such as CAN-SPAM',
+      detail: 'Required before sending campaigns, by anti-spam laws such as CAN-SPAM',
       done: Boolean(form.companyName && form.companyAddress),
       required: false,
     },
   ];
+}
+
+/** Shown when a campaign is refused because no postal address is saved. */
+export const SENDER_ADDRESS_MISSING =
+  'Add your postal address in Settings, under "Email footer and compliance", before sending a campaign. Anti-spam laws such as CAN-SPAM require one in every marketing email.';
+
+/** Campaigns need a postal address in their footer; one that is blank or only spaces does not count. */
+export function senderAddressMissing(settings: { companyAddress?: string | null }): boolean {
+  return !(settings.companyAddress || '').trim();
 }
