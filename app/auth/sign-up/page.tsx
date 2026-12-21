@@ -71,6 +71,13 @@ export default function SignUpPage({
             </div>
           </div>
 
+          <p className="text-[11px] text-stone-500 mb-4">
+            Setting up a new install?{' '}
+            <Link href="/auth/setup" className="font-medium text-stone-800 underline underline-offset-2">
+              Create the owner account
+            </Link>
+          </p>
+
           {/* Return to Sign In */}
           <Link
             href="/auth/sign-in"
