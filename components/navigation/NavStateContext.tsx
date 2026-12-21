@@ -23,29 +23,32 @@ const NavStateContext = createContext<NavStateContextType>({
   toggleDesktopCollapse: () => {},
 });
 
-function shouldCollapseByDefault(path: string | null): boolean {
-  if (!path) return false;
-  // Campaign creation
-  if (path === '/campaigns/create' || path.startsWith('/campaigns/create')) {
-    return true;
-  }
-  // Specific drip sequence view/editor (e.g. /sequences/[id]), but not the sequence list /sequences
-  if (path.startsWith('/sequences/') && path !== '/sequences') {
-    return true;
-  }
-  return false;
-}
+const COLLAPSED_KEY = 'sidebar-collapsed';
 
 export function NavStateProvider({ children }: { children: React.ReactNode }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(() => shouldCollapseByDefault(pathname));
+  // Open by default; a collapse is remembered in this browser.
+  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
 
-  // Close mobile drawer on route change and collapse sidebar on default-collapsed routes
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(COLLAPSED_KEY) === '1') setIsDesktopCollapsed(true);
+    } catch {}
+  }, []);
+
+  const toggleDesktopCollapse = () =>
+    setIsDesktopCollapsed((prev) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, prev ? '0' : '1');
+      } catch {}
+      return !prev;
+    });
+
+  // Close the mobile drawer on route change.
   useEffect(() => {
     setIsMobileOpen(false);
-    setIsDesktopCollapsed(shouldCollapseByDefault(pathname));
   }, [pathname]);
 
   return (
@@ -57,7 +60,7 @@ export function NavStateProvider({ children }: { children: React.ReactNode }) {
         closeMobile: () => setIsMobileOpen(false),
         isDesktopCollapsed,
         setIsDesktopCollapsed,
-        toggleDesktopCollapse: () => setIsDesktopCollapsed((prev) => !prev),
+        toggleDesktopCollapse,
       }}
     >
       {children}
