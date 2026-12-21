@@ -6,6 +6,7 @@ import { signInWithEmail } from './actions';
 import { authClient } from '@/lib/auth/client';
 import { APP_DOMAIN, APP_NAME } from '@/lib/config/app';
 import { Mail, Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 
 export default function SignInPage() {
   const [state, formAction, isPending] = useActionState(signInWithEmail, null);
@@ -38,12 +39,8 @@ export default function SignInPage() {
         <div className="bg-white border border-[#E9E4DD] rounded-2xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative z-10">
           {/* Brand Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center mb-5">
-              <img
-                src="/logo.png"
-                alt="AI Growth Skool"
-                className="h-16 w-auto object-contain"
-              />
+            <div className="flex items-center justify-center mb-5">
+              <BrandLogo />
             </div>
             
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium  bg-[#E9F4EC] text-[#1F7A43] border border-[#CFE5D5] mb-3">

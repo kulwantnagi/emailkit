@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { resetPassword } from './actions';
 import { MIN_PASSWORD_LENGTH } from '@/lib/auth/password-rules';
+import { BrandLogo } from '@/components/BrandLogo';
 
 const INPUT =
   'w-full px-3.5 py-3 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white';
@@ -80,7 +81,7 @@ export default function ResetPasswordPage() {
       <div className="hidden absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-[#E9F4EC] blur-[140px] pointer-events-none" />
       <div className="relative w-full max-w-md bg-white border border-[#E9E4DD] rounded-2xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
         <div className="text-center mb-7">
-          <img src="/logo.png" alt="AI Growth Skool" className="h-14 w-auto object-contain mx-auto mb-5" />
+          <div className="mb-6 flex justify-center"><BrandLogo /></div>
           <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A]">Choose a new password</h1>
         </div>
         <Suspense fallback={<Loader2 className="w-6 h-6 animate-spin text-stone-400 mx-auto" />}>

@@ -4,6 +4,7 @@ import React, { useState, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShieldAlert, ArrowRight, Lock, KeyRound, Mail } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 
 export default function SignUpPage({
   searchParams,
@@ -38,12 +39,8 @@ export default function SignUpPage({
       <div className="relative w-full max-w-md">
         <div className="bg-white border border-[#E9E4DD] rounded-2xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative z-10 text-center">
           {/* Brand Header */}
-          <div className="inline-flex items-center justify-center mb-6">
-            <img
-              src="/logo.png"
-              alt="AI Growth Skool"
-              className="h-16 w-auto object-contain"
-            />
+          <div className="flex items-center justify-center mb-6">
+            <BrandLogo />
           </div>
 
           {/* Access Restricted Badge */}

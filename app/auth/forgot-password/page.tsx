@@ -4,6 +4,7 @@ import React, { useActionState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, AlertCircle, Loader2, Mail } from 'lucide-react';
 import { requestPasswordReset } from './actions';
+import { BrandLogo } from '@/components/BrandLogo';
 
 export default function ForgotPasswordPage() {
   const [state, formAction, isPending] = useActionState(requestPasswordReset, null);
@@ -15,7 +16,7 @@ export default function ForgotPasswordPage() {
 
       <div className="relative w-full max-w-md bg-white border border-[#E9E4DD] rounded-2xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
         <div className="text-center mb-7">
-          <img src="/logo.png" alt="AI Growth Skool" className="h-14 w-auto object-contain mx-auto mb-5" />
+          <div className="mb-6 flex justify-center"><BrandLogo /></div>
           <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A]">Forgot your password?</h1>
           <p className="text-sm text-stone-500 mt-2">Enter your email and we&rsquo;ll send you a link to choose a new one.</p>
         </div>
