@@ -33,6 +33,12 @@ function Wordmark() {
   );
 }
 
+/** Small square mark for the sidebar: your /mark.png when you use your own logo, else the EmailKit mark. */
+export function BrandMark({ size }: { size: number }) {
+  if (LOGO_URL) return <img src="/mark.png" alt="" style={{ width: size, height: size }} className="object-contain" />;
+  return <EmailKitMark size={size} />;
+}
+
 /** Logo for the sign-in and other account pages. */
 export function BrandLogo({ className = '' }: { className?: string }) {
   if (LOGO_URL) {

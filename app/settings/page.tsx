@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  Webhook,
 } from 'lucide-react';
 import {
   EMPTY_SETTINGS,
@@ -43,6 +44,7 @@ import {
 import { SenderDomainCard } from '@/components/settings/SenderDomainCard';
 import { SuppressionCard } from '@/components/settings/SuppressionCard';
 import { WebhookSetup } from '@/components/settings/WebhookSetup';
+import { LeadsWebhookCard } from '@/components/settings/LeadsWebhookCard';
 import { formatSenderAddress } from '@/lib/email/render';
 import { APP_NAME } from '@/lib/config/app';
 
@@ -50,6 +52,7 @@ interface SystemInfo {
   appUrl: string;
   scheduledJobsSecured: boolean;
   webhook: { token: string; urls: Record<string, string> } | null;
+  leadsWebhook?: { token: string; url: string } | null;
 }
 
 type TabId = 'sending' | 'content' | 'deliverability' | 'system';
@@ -462,7 +465,7 @@ export default function SettingsPage() {
                 <TabsTab
                   key={item.id}
                   value={item.id}
-                  className="relative flex-1 min-w-max h-auto mb-0 border-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors text-stone-600 hover:bg-stone-100 data-[selected]:bg-[#1A1A1A] data-[selected]:text-[#1A1A1A] data-[selected]:hover:bg-[#1A1A1A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F7A43]"
+                  className="relative flex-1 min-w-max h-auto mb-0 border-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors text-stone-600 hover:bg-stone-100 data-[selected]:bg-[#1A1A1A] data-[selected]:text-white data-[selected]:hover:bg-[#1A1A1A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F7A43]"
                 >
                   {item.icon}
                   <span>{item.label}</span>
@@ -893,6 +896,16 @@ export default function SettingsPage() {
           <TabsPanel value="system" className={PANEL_CLASS}>
             <p className="text-sm text-stone-500 px-1">{summaryOf('system')}</p>
             <>
+              {/* Inbound Leads Webhook */}
+              {system?.leadsWebhook && (
+                <Section
+                  icon={<Webhook className="w-5 h-5" />}
+                  title="Inbound Leads Webhook (Zapier, Pabbly, Make)"
+                  description="Add subscribers automatically from any external platform or automation tool. New leads trigger your active welcome workflows and tags."
+                >
+                  <LeadsWebhookCard url={system.leadsWebhook.url} />
+                </Section>
+              )}
               {/* System */}
               {system && (
                 <Section

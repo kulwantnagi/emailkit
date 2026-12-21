@@ -20,7 +20,6 @@ import {
   Search,
 } from 'lucide-react';
 import { SegmentModal } from '@/components/segments/SegmentModal';
-import { SubscriberNavTabs } from '@/components/subscribers/SubscriberNavTabs';
 
 interface Segment {
   id: string;
@@ -102,9 +101,6 @@ export default function SegmentsPage() {
       <Header />
 
       <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-        {/* Kit-Style Top Navigation Tabs */}
-        <SubscriberNavTabs />
-
         {/* Top Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>

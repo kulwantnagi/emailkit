@@ -24,6 +24,9 @@ import {
 } from 'lucide-react';
 import { useNavState } from './navigation/NavStateContext';
 import { authClient } from '@/lib/auth/client';
+import { BrandMark } from './BrandLogo';
+
+const CUSTOM_MARK = Boolean((process.env.NEXT_PUBLIC_LOGO_URL || '').trim());
 
 type NavItem = { name: string; href: string; icon: LucideIcon };
 
@@ -146,9 +149,9 @@ export function Sidebar() {
       <Link
         href="/"
         aria-label={`${appName} dashboard`}
-        className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-[#E6E0D8] overflow-hidden"
+        className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl ${CUSTOM_MARK ? 'bg-white border border-[#E6E0D8]' : ''}`}
       >
-        <img src="/mark.png" alt="" className="h-6 w-6 object-contain" />
+        <BrandMark size={CUSTOM_MARK ? 24 : 40} />
       </Link>
       <button
         type="button"
@@ -204,8 +207,10 @@ export function Sidebar() {
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-2 px-4 py-4">
           <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E6E0D8]">
-              <img src="/mark.png" alt="" className="h-5 w-5 object-contain" />
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl ${CUSTOM_MARK ? 'bg-white border border-[#E6E0D8]' : ''}`}
+            >
+              <BrandMark size={CUSTOM_MARK ? 20 : 36} />
             </span>
             <span className="truncate text-sm font-medium text-[#1A1A1A]">{appName}</span>
           </Link>

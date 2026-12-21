@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/Header';
-import { SubscriberNavTabs } from '@/components/subscribers/SubscriberNavTabs';
 import { AnalyticsFilterBar } from '@/components/analytics/AnalyticsFilterBar';
 import { UnsubscribeReasons } from '@/components/analytics/UnsubscribeReasons';
 import {
@@ -170,9 +169,6 @@ export default function AnalyticsPage() {
       />
 
       <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-        {/* Top Header & Kit-Style Navigation Tabs */}
-        <SubscriberNavTabs totalSubscribers={kpi.totalSubscribers} />
-
         {/* Filter Toolbar (Date range, Filters by Tag/Segment, Grouping, CSV Export, Refresh) */}
         <AnalyticsFilterBar
           range={range}

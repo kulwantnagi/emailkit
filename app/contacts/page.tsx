@@ -41,7 +41,6 @@ import { ColdPruningModal } from '@/components/contacts/ColdPruningModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ImportWizard } from '@/components/contacts/ImportWizard';
 import { FilterSelect } from '@/components/ui/FilterSelect';
-import { SubscriberNavTabs } from '@/components/subscribers/SubscriberNavTabs';
 
 interface ContactTagItem {
   tag: {
@@ -472,12 +471,6 @@ export default function ContactsPage() {
       <Header title="Subscribers" subtitle="Single-list audience management with Kit-style static Tags and dynamic Segments" />
 
       <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-        {/* Kit-Style Top Navigation Tabs */}
-        <SubscriberNavTabs
-          totalSubscribers={stats.total}
-          onAddSubscriber={() => setShowAddContactModal(true)}
-        />
-
         {/* Clean Single-Row Action Toolbar */}
         <div className="flex items-center justify-end gap-2.5 flex-wrap sm:flex-nowrap">
             {/* Unified Segmented Data & Taxonomy Tools */}
@@ -810,8 +803,8 @@ export default function ContactsPage() {
                       <th className="py-2.5 px-3">Subscriber</th>
                       <th className="py-2.5 px-2">Rating</th>
                       <th className="py-2.5 px-2">Status</th>
-                      <th className="py-2.5 px-2">Tags</th>
-                      <th className="py-2.5 px-2">Location</th>
+                      <th className="py-2.5 px-2.5">Tags</th>
+                      <th className="py-2.5 px-3 min-w-[110px]">Location</th>
                       <th className="py-2.5 px-2">Subscribed</th>
                       <th className="py-2.5 pl-2 pr-3.5 text-right w-10">
                         <span className="sr-only">Actions</span>
@@ -861,7 +854,7 @@ export default function ContactsPage() {
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-7 h-7 rounded-full bg-stone-100 text-stone-700 font-semibold flex items-center justify-center text-[10px] shrink-0 border border-stone-200 group-hover:bg-[#1A1A1A] group-hover:text-[#1A1A1A] transition-colors">
+                                <div className="w-7 h-7 rounded-full bg-stone-100 text-stone-700 font-semibold flex items-center justify-center text-[10px] shrink-0 border border-stone-200 group-hover:bg-[#1A1A1A] group-hover:text-white group-hover:border-[#1A1A1A] transition-colors">
                                   {(contact.firstName?.[0] || contact.email[0]).toUpperCase()}
                                 </div>
                                 <div className="min-w-0 flex-1">
@@ -931,19 +924,20 @@ export default function ContactsPage() {
                                 {contact.status}
                               </span>
                             </td>
-                            <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex flex-wrap gap-1 max-w-[130px]">
+                            <td className="py-2.5 px-2.5 align-middle" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex flex-wrap gap-1 max-w-[180px]">
                                 {contact.tags.length === 0 ? (
                                   <span className="text-stone-400 italic text-[11px]">No tags</span>
                                 ) : (
                                   contact.tags.map(({ tag }) => (
                                     <button
                                       key={tag.id}
+                                      title={tag.name}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setActiveFilter({ type: 'tag', tag });
                                       }}
-                                      className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold border flex items-center gap-1 transition-all hover:scale-105 shrink-0"
+                                      className="max-w-full px-1.5 py-0.5 rounded-md text-[10px] font-semibold border inline-flex items-center gap-1 transition-all hover:scale-[1.02]"
                                       style={{
                                         backgroundColor: `${tag.color}15`,
                                         borderColor: `${tag.color}30`,
@@ -951,20 +945,22 @@ export default function ContactsPage() {
                                       }}
                                     >
                                       <span
-                                        className="w-1.5 h-1.5 rounded-full"
+                                        className="w-1.5 h-1.5 rounded-full shrink-0"
                                         style={{ backgroundColor: tag.color }}
                                       />
-                                      {tag.name}
+                                      <span className="truncate">{tag.name}</span>
                                     </button>
                                   ))
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 px-2 text-stone-600 text-[11px] whitespace-nowrap">
-                              {contact.country ? (
-                                <span title={[contact.city, countryName(contact.country)].filter(Boolean).join(', ')}>
-                                  {contact.city ? `${contact.city}, ` : ''}
-                                  {contact.country}
+                            <td className="py-2.5 px-3 min-w-[110px] max-w-[160px] text-stone-600 text-[11px] whitespace-nowrap align-middle">
+                              {contact.country || contact.city ? (
+                                <span
+                                  className="block truncate"
+                                  title={[contact.city, contact.country ? countryName(contact.country) : ''].filter(Boolean).join(', ')}
+                                >
+                                  {[contact.city, contact.country].filter(Boolean).join(', ')}
                                 </span>
                               ) : (
                                 <span className="text-stone-300">—</span>

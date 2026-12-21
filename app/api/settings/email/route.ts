@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { route } from '@/lib/http/route';
-import { webhookToken } from '@/lib/email/links';
+import { leadsWebhookToken, webhookToken } from '@/lib/email/links';
 import { encryptSecret } from '@/lib/crypto/vault';
 import { APP_URL } from '@/lib/config/app';
 import {
@@ -20,8 +20,10 @@ type StoredSettings = Awaited<ReturnType<typeof getEmailSettings>>;
 function systemInfo() {
   const appUrl = APP_URL;
   let token = '';
+  let leadsToken = '';
   try {
     token = webhookToken();
+    leadsToken = leadsWebhookToken();
   } catch {
     // no AUTH_SECRET: webhooks cannot be verified, so no address is offered
   }
@@ -37,6 +39,12 @@ function systemInfo() {
             SES: `${appUrl}/api/webhooks/ses?token=${token}`,
             RESEND: `${appUrl}/api/webhooks/resend`,
           },
+        }
+      : null,
+    leadsWebhook: leadsToken
+      ? {
+          token: leadsToken,
+          url: `${appUrl}/api/webhooks/leads?token=${leadsToken}`,
         }
       : null,
   };

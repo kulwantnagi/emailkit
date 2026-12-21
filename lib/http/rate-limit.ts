@@ -120,4 +120,5 @@ export const LIMITS = {
   passwordReset: { name: 'password-reset', limit: 3, windowSeconds: 900 },
   passwordResetAccount: { name: 'password-reset-account', limit: 5, windowSeconds: 900 },
   automationsWebhook: { name: 'automations-webhook', limit: 60, windowSeconds: 60 },
+  leadsWebhook: { name: 'leads-webhook', limit: 120, windowSeconds: 60 },
 } satisfies Record<string, RateLimitRule>;

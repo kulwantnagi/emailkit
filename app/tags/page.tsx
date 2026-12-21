@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { askConfirm, toast } from '@/lib/ui/feedback';
 import Link from 'next/link';
 import { Header } from '@/components/Header';
-import { SubscriberNavTabs } from '@/components/subscribers/SubscriberNavTabs';
 import { TagModal } from '@/components/tags/TagModal';
 import { formatDate } from '@/lib/utils';
 import {
@@ -110,14 +109,6 @@ export default function TagsPage() {
       />
 
       <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-        {/* Kit-Style Top Navigation Tabs */}
-        <SubscriberNavTabs
-          onAddSubscriber={() => {
-            setEditingTag(null);
-            setShowTagModal(true);
-          }}
-        />
-
         {/* Top Summary Metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200/90 ">

@@ -63,6 +63,11 @@ export function webhookToken(): string {
   return signLink('webhook', 'delivery-events');
 }
 
+/** Secret token for authenticating inbound lead webhooks (Zapier, Pabbly, Make, etc.). */
+export function leadsWebhookToken(): string {
+  return signLink('webhook', 'leads-inbound');
+}
+
 /** Links that already do their own counting, or belong to the tracker itself. */
 function isOwnTrackedLink(url: URL, baseUrl: string): boolean {
   let base: URL;

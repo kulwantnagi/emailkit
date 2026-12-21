@@ -18,20 +18,42 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 
 ## Screenshots
 
+### Dashboard
+Delivery health, 30-day totals, the last campaign and running automations.
+
+![EmailKit Dashboard](./docs/screenshots/dashboard.webp)
+
+### Campaigns
+Every campaign with its status, audience and results.
+
+![EmailKit Campaigns](./docs/screenshots/campaigns.webp)
+
 ### Campaign Builder & Slash Editor
-![EmailKit Campaign Builder](./docs/screenshots/campaign-builder.png)
+![EmailKit Campaign Builder & Slash Editor](./docs/screenshots/campaign-builder.webp)
 
-### Template Library & Builder
-![EmailKit Template Library](./docs/screenshots/template-library.jpg)
+### Template Library
+![EmailKit Template Library](./docs/screenshots/templates.webp)
 
-### Subscribers, Segments & Cold Pruning
-![EmailKit Subscribers](./docs/screenshots/subscribers.jpg)
+### Subscribers, Segments & Tags
+![EmailKit Subscribers, Segments & Tags](./docs/screenshots/subscribers.webp)
 
-### Embeddable Forms & Double Opt-In
-![EmailKit Forms and Double Opt-In](./docs/screenshots/forms-optin.jpg)
+### Automations
+![EmailKit Automations](./docs/screenshots/automations.webp)
 
-### Multi-Provider Vault (Amazon SES, Resend, Brevo)
-![EmailKit Delivery Provider Settings](./docs/screenshots/settings-providers.png)
+### Sequences
+![EmailKit Sequences](./docs/screenshots/sequences.webp)
+
+### Embeddable Forms & Landing Pages
+![EmailKit Embeddable Forms & Landing Pages](./docs/screenshots/forms.webp)
+
+### Analytics
+![EmailKit Analytics](./docs/screenshots/analytics.webp)
+
+### Multi-Provider Settings (Amazon SES, Resend, Brevo)
+![EmailKit Multi-Provider Settings (Amazon SES, Resend, Brevo)](./docs/screenshots/settings.webp)
+
+### Sign-in
+![EmailKit Sign-in](./docs/screenshots/sign-in.webp)
 
 ---
 
