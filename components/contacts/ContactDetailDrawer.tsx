@@ -230,16 +230,16 @@ export function ContactDetailDrawer({
         contact && (
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${
                 contact.status === 'SUBSCRIBED'
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                  : 'bg-stone-100 text-stone-600 border border-stone-200'
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`w-1.5 h-1.5 rounded-full ${
-                  contact.status === 'SUBSCRIBED' ? 'bg-emerald-500' : 'bg-slate-400'
+                  contact.status === 'SUBSCRIBED' ? 'bg-emerald-500' : 'bg-stone-400'
                 }`}
               />
               {contact.status}
@@ -248,7 +248,7 @@ export function ContactDetailDrawer({
             <button
               type="button"
               onClick={handleToggleStatus}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1 rounded-xl transition-all"
+              className="text-xs font-semibold text-stone-500 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 px-3 py-1 rounded-xl transition-all"
             >
               {contact.status === 'SUBSCRIBED' ? 'Unsubscribe' : 'Resubscribe'}
             </button>
@@ -259,16 +259,16 @@ export function ContactDetailDrawer({
       {/* Full Screen Popup Body */}
       {loading ? (
         <ModalBody>
-          <div className="flex flex-col items-center justify-center p-12 text-slate-400 text-xs gap-3">
-            <RefreshCw className="w-8 h-8 animate-spin text-[#8BE600]" aria-hidden="true" />
-            <span className="font-semibold text-slate-600">Loading subscriber profile...</span>
+          <div className="flex flex-col items-center justify-center p-12 text-stone-400 text-xs gap-3">
+            <RefreshCw className="w-8 h-8 animate-spin text-[#2E9E5B]" aria-hidden="true" />
+            <span className="font-semibold text-stone-600">Loading subscriber profile...</span>
           </div>
         </ModalBody>
       ) : error || !contact ? (
         <ModalBody>
           <div role="alert" className="flex flex-col items-center justify-center p-12 text-center text-rose-600 text-xs">
             <AlertCircle className="w-10 h-10 mx-auto mb-2 text-rose-400" aria-hidden="true" />
-            <p className="font-bold text-sm text-rose-700">{error || 'Subscriber could not be loaded'}</p>
+            <p className="font-medium text-sm text-rose-700">{error || 'Subscriber could not be loaded'}</p>
           </div>
         </ModalBody>
       ) : (
@@ -278,23 +278,23 @@ export function ContactDetailDrawer({
             {/* LEFT COLUMN: Profile & Audience Taxonomy (5 cols) */}
             <div className="lg:col-span-5 space-y-5">
               {/* Identity Card */}
-              <div className="bg-[#F7F7F2] rounded-3xl p-6 border border-[#E5E5DF] space-y-4 shadow-2xs">
+              <div className="bg-[#F7F5F2] rounded-2xl p-6 border border-[#E9E4DD] space-y-4 ">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-2xl bg-[#0B0B0B] text-[#8BE600] font-black text-xl flex items-center justify-center shadow-xs shrink-0">
+                    <div className="w-14 h-14 rounded-2xl bg-[#1A1A1A] text-[#2E9E5B] font-semibold text-xl flex items-center justify-center  shrink-0">
                       {initials}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-xl font-extrabold text-slate-900 leading-tight truncate">
+                      <h2 className="text-xl font-semibold text-stone-900 leading-tight truncate">
                         {fullName}
                       </h2>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-slate-600 font-medium truncate">
+                        <span className="text-xs text-stone-600 font-medium truncate">
                           {contact.email}
                         </span>
                         <button
                           onClick={handleCopyEmail}
-                          className="text-slate-400 hover:text-slate-700 transition-colors shrink-0"
+                          className="text-stone-400 hover:text-stone-700 transition-colors shrink-0"
                           title="Copy email"
                           aria-label={copied ? 'Email copied' : 'Copy email'}
                         >
@@ -310,7 +310,7 @@ export function ContactDetailDrawer({
 
                   <button
                     onClick={() => setIsEditing(!isEditing)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 hover:text-black bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-black bg-white px-2.5 py-1 rounded-xl border border-stone-200  shrink-0"
                   >
                     <Edit2 className="w-3 h-3" aria-hidden="true" />
                     <span>{isEditing ? 'Cancel' : 'Edit'}</span>
@@ -318,9 +318,9 @@ export function ContactDetailDrawer({
                 </div>
 
                 {/* Star Rating Widget */}
-                <div className="pt-3 border-t border-[#E5E5DF] flex items-center justify-between">
+                <div className="pt-3 border-t border-[#E9E4DD] flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <span className="text-[10px] font-medium text-stone-400  block">
                       Engagement Score
                     </span>
                     <div className="mt-1">
@@ -330,10 +330,10 @@ export function ContactDetailDrawer({
 
                   {contact.lastEngagedAt && (
                     <div className="text-right">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <span className="text-[10px] font-medium text-stone-400  block">
                         Last Engaged
                       </span>
-                      <span className="text-xs font-semibold text-slate-700 mt-0.5 block">
+                      <span className="text-xs font-semibold text-stone-700 mt-0.5 block">
                         {formatDate(contact.lastEngagedAt)}
                       </span>
                     </div>
@@ -341,17 +341,17 @@ export function ContactDetailDrawer({
                 </div>
 
                 {/* Subscribed Date metadata */}
-                <div className="pt-3 border-t border-[#E5E5DF] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <div className="pt-3 border-t border-[#E9E4DD] flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
                   <div className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                    <Calendar className="w-3.5 h-3.5 text-stone-400" />
                     <span>
-                      Subscribed: <strong className="text-slate-800">{formatDate(contact.createdAt)}</strong>
+                      Subscribed: <strong className="text-stone-800">{formatDate(contact.createdAt)}</strong>
                     </span>
                   </div>
                   {contact.phone && (
                     <div>
                       <span>
-                        Phone: <strong className="text-slate-800">{contact.phone}</strong>
+                        Phone: <strong className="text-stone-800">{contact.phone}</strong>
                       </span>
                     </div>
                   )}
@@ -362,38 +362,38 @@ export function ContactDetailDrawer({
 
                 {/* Inline Edit Form */}
                 {isEditing && (
-                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3 animate-in fade-in duration-100">
+                  <div className="p-4 bg-white rounded-2xl border border-stone-200 space-y-3 animate-in fade-in duration-100">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor="contact-edit-first-name" className="text-[10px] font-bold text-slate-400 uppercase">First Name</label>
+                        <label htmlFor="contact-edit-first-name" className="text-[10px] font-medium text-stone-400 ">First Name</label>
                         <input
                           id="contact-edit-first-name"
                           type="text"
                           value={editFirstName}
                           onChange={(e) => setEditFirstName(e.target.value)}
-                          className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 mt-1"
+                          className="w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 mt-1"
                         />
                       </div>
                       <div>
-                        <label htmlFor="contact-edit-last-name" className="text-[10px] font-bold text-slate-400 uppercase">Last Name</label>
+                        <label htmlFor="contact-edit-last-name" className="text-[10px] font-medium text-stone-400 ">Last Name</label>
                         <input
                           id="contact-edit-last-name"
                           type="text"
                           value={editLastName}
                           onChange={(e) => setEditLastName(e.target.value)}
-                          className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 mt-1"
+                          className="w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 mt-1"
                         />
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="contact-edit-phone" className="text-[10px] font-bold text-slate-400 uppercase">Phone Number</label>
+                      <label htmlFor="contact-edit-phone" className="text-[10px] font-medium text-stone-400 ">Phone Number</label>
                       <input
                         id="contact-edit-phone"
                         type="text"
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
                         placeholder="+1 (555) 000-0000"
-                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 mt-1"
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 mt-1"
                       />
                     </div>
                     <div className="flex justify-end gap-2 pt-1">
@@ -401,7 +401,7 @@ export function ContactDetailDrawer({
                         type="button"
                         disabled={savingEdit}
                         onClick={handleSaveProfile}
-                        className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300]"
+                        className="px-4 py-1.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black"
                       >
                         {savingEdit ? 'Saving...' : 'Save Profile'}
                       </button>
@@ -411,9 +411,9 @@ export function ContactDetailDrawer({
               </div>
 
               {/* Assigned Tags Section */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-3">
+              <div className="bg-white rounded-2xl p-6 border border-stone-200/80  space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-stone-800  flex items-center gap-1.5">
                     <TagIcon className="w-3.5 h-3.5 text-indigo-600" />
                     Assigned Tags ({contact.tags.length})
                   </span>
@@ -425,7 +425,7 @@ export function ContactDetailDrawer({
                         aria-label="Add tag"
                         value={selectedTagToAdd}
                         onChange={(e) => setSelectedTagToAdd(e.target.value)}
-                        className="px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-700"
+                        className="px-2.5 py-1 text-xs rounded-xl border border-stone-200 bg-stone-50 text-stone-700"
                       >
                         <option value="">+ Add Tag</option>
                         {unassignedTags.map((t) => (
@@ -438,7 +438,7 @@ export function ContactDetailDrawer({
                         <button
                           onClick={handleAddTag}
                           disabled={tagLoading}
-                          className="px-3 py-1 text-xs font-bold rounded-xl bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300]"
+                          className="px-3 py-1 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-black"
                         >
                           Add
                         </button>
@@ -447,25 +447,25 @@ export function ContactDetailDrawer({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 min-h-[48px] p-3 rounded-2xl border border-slate-100 bg-slate-50/60">
+                <div className="flex flex-wrap items-center gap-1.5 min-h-[48px] p-3 rounded-2xl border border-stone-100 bg-stone-50/60">
                   {contact.tags.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">No tags currently attached</span>
+                    <span className="text-xs text-stone-400 italic">No tags currently attached</span>
                   ) : (
                     contact.tags.map((t: any) => {
                       const tagObj = t.tag;
                       return (
                         <span
                           key={tagObj.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-white border border-stone-200 text-stone-800 "
                         >
                           <span
                             className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: tagObj.color || '#8BE600' }}
+                            style={{ backgroundColor: tagObj.color || '#2E9E5B' }}
                           />
                           <span>{tagObj.name}</span>
                           <button
                             onClick={() => handleRemoveTag(tagObj.id)}
-                            className="text-slate-400 hover:text-rose-600 transition-colors ml-0.5"
+                            className="text-stone-400 hover:text-rose-600 transition-colors ml-0.5"
                             title="Remove Tag"
                             aria-label={`Remove tag ${tagObj.name}`}
                           >
@@ -479,22 +479,22 @@ export function ContactDetailDrawer({
               </div>
 
               {/* Evaluated Segments Section */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-3">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="bg-white rounded-2xl p-6 border border-stone-200/80  space-y-3">
+                <span className="text-xs font-medium text-stone-800  flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-purple-600" />
                   Active Dynamic Segments ({contact.matchingSegments.length})
                 </span>
 
-                <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl border border-slate-100 bg-slate-50/60 min-h-[48px]">
+                <div className="flex flex-wrap gap-1.5 p-3 rounded-2xl border border-stone-100 bg-stone-50/60 min-h-[48px]">
                   {contact.matchingSegments.length === 0 ? (
-                    <span className="text-xs text-slate-400 italic">
+                    <span className="text-xs text-stone-400 italic">
                       Does not currently match any dynamic segment rules
                     </span>
                   ) : (
                     contact.matchingSegments.map((seg: any) => (
                       <span
                         key={seg.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-white border border-purple-200 text-purple-800 shadow-2xs"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-white border border-purple-200 text-purple-800 "
                       >
                         <Layers className="w-3 h-3 text-purple-600" />
                         <span>{seg.name}</span>
@@ -509,57 +509,57 @@ export function ContactDetailDrawer({
             <div className="lg:col-span-7 space-y-6">
               {/* 4 Stats Metric Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs text-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="bg-white rounded-2xl p-4 border border-stone-200/80  text-center">
+                  <span className="text-[10px] font-medium text-stone-400  block">
                     Sent
                   </span>
-                  <p className="text-2xl font-black text-slate-900 mt-1">
+                  <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">
                     {formatNumber(contact.stats.totalSent)}
                   </p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs text-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="bg-white rounded-2xl p-4 border border-stone-200/80  text-center">
+                  <span className="text-[10px] font-medium text-stone-400  block">
                     Delivered
                   </span>
-                  <p className="text-2xl font-black text-emerald-600 mt-1">
+                  <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">
                     {formatNumber(contact.stats.totalDelivered)}
                   </p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs text-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="bg-white rounded-2xl p-4 border border-stone-200/80  text-center">
+                  <span className="text-[10px] font-medium text-stone-400  block">
                     Opened
                   </span>
-                  <p className="text-2xl font-black text-purple-600 mt-1">
+                  <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">
                     {formatNumber(contact.stats.totalOpened)}
                   </p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs text-center">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="bg-white rounded-2xl p-4 border border-stone-200/80  text-center">
+                  <span className="text-[10px] font-medium text-stone-400  block">
                     Open Rate
                   </span>
-                  <p className="text-2xl font-black text-[#589b00] mt-1">
+                  <p className="text-2xl font-medium tracking-[-0.02em] text-[#589b00] mt-1">
                     {contact.stats.openRate}%
                   </p>
                 </div>
               </div>
 
               {/* Complete Activity Timeline */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-slate-600" />
+              <div className="bg-white rounded-2xl p-6 border border-stone-200/80  space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                  <span className="text-xs font-medium text-stone-900  flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-stone-600" />
                     Email & Engagement History
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-400">
+                  <span className="text-[11px] font-semibold text-stone-400">
                     {contact.activities.length} total events
                   </span>
                 </div>
 
                 {contact.activities.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl">
+                  <div className="p-12 text-center text-xs text-stone-400 bg-stone-50 rounded-2xl">
                     No interactions recorded yet.
                   </div>
                 ) : (
@@ -568,7 +568,7 @@ export function ContactDetailDrawer({
                       return (
                         <div
                           key={act.id}
-                          className="p-3.5 rounded-2xl border border-slate-200/80 bg-white hover:bg-slate-50/70 transition-colors flex items-start gap-3.5"
+                          className="p-3.5 rounded-2xl border border-stone-200/80 bg-white hover:bg-stone-50/70 transition-colors flex items-start gap-3.5"
                         >
                           {/* Event icon */}
                           <div
@@ -581,7 +581,7 @@ export function ContactDetailDrawer({
                                 ? 'bg-emerald-50 text-emerald-600'
                                 : act.type === 'WORKFLOW_TRIGGERED'
                                 ? 'bg-amber-50 text-amber-600'
-                                : 'bg-slate-100 text-slate-600'
+                                : 'bg-stone-100 text-stone-600'
                             }`}
                           >
                             {act.type === 'EMAIL_OPENED' ? (
@@ -600,29 +600,29 @@ export function ContactDetailDrawer({
                           {/* Event content */}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-bold text-slate-900 truncate">
+                              <p className="text-xs font-medium text-stone-900 truncate">
                                 {act.title}
                               </p>
-                              <span className="text-[10px] text-slate-400 shrink-0">
+                              <span className="text-[10px] text-stone-400 shrink-0">
                                 {formatDate(act.date)}
                               </span>
                             </div>
                             {act.subject && (
-                              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                              <p className="text-[11px] text-stone-500 truncate mt-0.5">
                                 Subject: {act.subject}
                               </p>
                             )}
                             {act.status && (
                               <div className="mt-1 flex items-center gap-2">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium ${
                                     act.status === 'OPENED'
                                       ? 'bg-purple-50 text-purple-700'
                                       : act.status === 'DELIVERED'
                                       ? 'bg-blue-50 text-blue-700'
                                       : act.status === 'FAILED'
                                       ? 'bg-rose-50 text-rose-700'
-                                      : 'bg-slate-100 text-slate-700'
+                                      : 'bg-stone-100 text-stone-700'
                                   }`}
                                 >
                                   {act.status}
@@ -660,7 +660,7 @@ export function ContactDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2 rounded-xl text-xs font-bold bg-[#0B0B0B] text-white hover:bg-slate-800 transition-colors shadow-xs"
+            className="px-6 py-2 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-stone-800 transition-colors "
           >
             Close
           </button>
@@ -672,7 +672,7 @@ export function ContactDetailDrawer({
         title="Delete subscriber?"
         description={
           <>
-            <span className="font-semibold text-slate-900">{contact?.email}</span> will be permanently
+            <span className="font-semibold text-stone-900">{contact?.email}</span> will be permanently
             removed from your list. This cannot be undone.
           </>
         }
@@ -730,7 +730,7 @@ function ContactProfile({ contact }: { contact: any }) {
   if (quality) {
     rows.push([
       'Address',
-      <span key="q" title={quality.note} className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold ${quality.className}`}>
+      <span key="q" title={quality.note} className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-medium ${quality.className}`}>
         {quality.label}
       </span>,
     ]);
@@ -740,11 +740,11 @@ function ContactProfile({ contact }: { contact: any }) {
 
   if (rows.length === 0) return null;
   return (
-    <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 p-3 rounded-2xl border border-[#E5E5DF] bg-white text-xs">
+    <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 p-3 rounded-2xl border border-[#E9E4DD] bg-white text-xs">
       {rows.map(([label, value]) => (
         <React.Fragment key={label}>
-          <dt className="text-slate-400 font-semibold whitespace-nowrap">{label}</dt>
-          <dd className="text-slate-800 break-words min-w-0">{value}</dd>
+          <dt className="text-stone-400 font-semibold whitespace-nowrap">{label}</dt>
+          <dd className="text-stone-800 break-words min-w-0">{value}</dd>
         </React.Fragment>
       ))}
     </dl>

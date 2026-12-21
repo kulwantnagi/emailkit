@@ -4,13 +4,13 @@ import React, { useState } from 'react';
 import { AlertCircle, Copy } from 'lucide-react';
 
 const INPUT =
-  'w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white';
+  'w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-stone-900 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white';
 
 function CopyRow({ label, value, masked }: { label: string; value: string; masked?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <p className="text-xs font-bold text-slate-700 mb-1.5">{label}</p>
+      <p className="text-xs font-medium text-stone-700 mb-1.5">{label}</p>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
           readOnly
@@ -27,7 +27,7 @@ function CopyRow({ label, value, masked }: { label: string; value: string; maske
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-800 bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] rounded-xl transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#F7F5F2] hover:bg-white border border-[#E9E4DD] rounded-xl transition-colors shrink-0"
         >
           <Copy className="w-4 h-4" />
           {copied ? 'Copied' : 'Copy'}
@@ -38,7 +38,7 @@ function CopyRow({ label, value, masked }: { label: string; value: string; maske
 }
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return <ol className="mt-4 space-y-1.5 text-xs text-slate-600 leading-relaxed list-decimal pl-4">{children}</ol>;
+  return <ol className="mt-4 space-y-1.5 text-xs text-stone-600 leading-relaxed list-decimal pl-4">{children}</ol>;
 }
 
 /** How to connect the saved provider's bounce and complaint webhook, with the values to paste. */
@@ -65,7 +65,7 @@ export function WebhookSetup({
           <li>Under authentication, choose the token (header) method and paste the token.</li>
           <li>Tick Hard bounce, Soft bounce, Blocked, Invalid email and Complaint, then save.</li>
         </Steps>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-stone-500">
           Brevo does not sign its calls, so this token is the only proof they are genuine. Keep it private.
         </p>
       </div>
@@ -77,7 +77,7 @@ export function WebhookSetup({
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <CopyRow label="Webhook address" value={url} />
         <div>
-          <label htmlFor="settings-resendWebhookSecret" className="block text-xs font-bold text-slate-700 mb-1.5">
+          <label htmlFor="settings-resendWebhookSecret" className="block text-xs font-medium text-stone-700 mb-1.5">
             Signing secret <span className="text-rose-600">*</span>
           </label>
           <input
@@ -106,7 +106,7 @@ export function WebhookSetup({
           <li>Select the events email.bounced and email.complained.</li>
           <li>Copy the endpoint&rsquo;s signing secret, paste it here and save.</li>
         </Steps>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-stone-500">
           {signingSecret.savedHint !== undefined
             ? 'Every call is checked against this secret; calls without a valid signature are refused.'
             : 'Until a signing secret is saved, calls from Resend are refused.'}
@@ -122,7 +122,7 @@ export function WebhookSetup({
         <li>In AWS, create an SNS topic and add an HTTPS subscription with the address above. It confirms itself.</li>
         <li>On your SES identity, send Bounce and Complaint notifications to that topic.</li>
       </Steps>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-stone-500">
         Amazon&rsquo;s signature on every message is verified. The address also contains a private token that ties
         the calls to this installation, so treat it like a password.
       </p>

@@ -41,8 +41,8 @@ export default function EditTemplatePage() {
       <>
         <Header title="Email Template Builder" subtitle="Loading template details..." />
         <div className="flex flex-col items-center justify-center min-h-[50vh] p-8">
-          <Loader2 className="w-8 h-8 animate-spin text-[#518a00] mb-3" />
-          <p className="text-sm font-semibold text-slate-600">Loading template in builder...</p>
+          <Loader2 className="w-8 h-8 animate-spin text-[#1F7A43] mb-3" />
+          <p className="text-sm font-semibold text-stone-600">Loading template in builder...</p>
         </div>
       </>
     );
@@ -52,17 +52,17 @@ export default function EditTemplatePage() {
     return (
       <>
         <Header title="Template Not Found" subtitle="The requested template could not be loaded." />
-        <div className="max-w-xl mx-auto my-12 p-6 bg-white rounded-2xl border border-slate-200 shadow-xs text-center space-y-4">
+        <div className="max-w-xl mx-auto my-12 p-6 bg-white rounded-2xl border border-stone-200  text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="font-bold text-base text-slate-900">Template Missing or Deleted</h3>
-            <p className="text-xs text-slate-500 mt-1">{error || 'This template does not exist or has been removed.'}</p>
+            <h3 className="font-medium text-base text-stone-900">Template Missing or Deleted</h3>
+            <p className="text-xs text-stone-500 mt-1">{error || 'This template does not exist or has been removed.'}</p>
           </div>
           <Link
             href="/templates"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-all"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Templates</span>

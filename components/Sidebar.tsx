@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard,
+  LayoutGrid,
   Send,
   Zap,
   Users,
@@ -15,184 +15,207 @@ import {
   ListOrdered,
   BarChart3,
   Tag as TagIcon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  X,
   ShieldCheck,
+  LogOut,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useNavState } from './navigation/NavStateContext';
+import { authClient } from '@/lib/auth/client';
 
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Campaigns', href: '/campaigns', icon: Send },
-  { name: 'Sequences', href: '/sequences', icon: ListOrdered },
-  { name: 'Forms & Pages', href: '/forms', icon: FormInput },
-  { name: 'Automations', href: '/automations', icon: Zap },
-  { name: 'Subscribers', href: '/contacts', icon: Users },
-  { name: 'Segments', href: '/segments', icon: Layers },
-  { name: 'Tags', href: '/tags', icon: TagIcon },
-  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
-  { name: 'Templates', href: '/templates', icon: FileCode },
-  { name: 'Team Members', href: '/team', icon: ShieldCheck },
+type NavItem = { name: string; href: string; icon: LucideIcon };
+
+/* Groups are split by a hairline in the rail, as in the dashboard design. */
+const groups: NavItem[][] = [
+  [{ name: 'Dashboard', href: '/', icon: LayoutGrid }],
+  [
+    { name: 'Campaigns', href: '/campaigns', icon: Send },
+    { name: 'Sequences', href: '/sequences', icon: ListOrdered },
+    { name: 'Automations', href: '/automations', icon: Zap },
+    { name: 'Forms & Pages', href: '/forms', icon: FormInput },
+    { name: 'Templates', href: '/templates', icon: FileCode },
+  ],
+  [
+    { name: 'Subscribers', href: '/contacts', icon: Users },
+    { name: 'Segments', href: '/segments', icon: Layers },
+    { name: 'Tags', href: '/tags', icon: TagIcon },
+  ],
+  [{ name: 'Analytics', href: '/analytics', icon: BarChart3 }],
+];
+
+const footer: NavItem[] = [
+  { name: 'Team', href: '/team', icon: ShieldCheck },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
-export function Sidebar() {
-  const pathname = usePathname();
-  const { isMobileOpen, closeMobile, isDesktopCollapsed, toggleDesktopCollapse } = useNavState();
+function isActivePath(pathname: string, href: string) {
+  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+}
 
-  // Hide global left sidebar on fullscreen visual automation canvas builder, embed pages, auth pages and the public unsubscribe page
+function useSignOut() {
+  const [busy, setBusy] = useState(false);
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await authClient.signOut({
+        fetchOptions: { onSuccess: () => (window.location.href = '/auth/sign-in') },
+      });
+    } catch {
+      window.location.href = '/auth/sign-in';
+    }
+  };
+  return { busy, signOut };
+}
+
+/* A rail button with a tooltip that appears on hover and keyboard focus. */
+function RailLink({ item, active }: { item: NavItem; active: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-label={item.name}
+      aria-current={active ? 'page' : undefined}
+      className={`group relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+        active
+          ? 'bg-white text-[#B4693A] border border-[#E6E0D8] shadow-[0_1px_2px_rgba(26,26,26,0.06)]'
+          : 'text-[#6E6A64] border border-transparent hover:bg-[#ECE7E0] hover:text-[#1A1A1A]'
+      }`}
+    >
+      <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#1A1A1A] px-2.5 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        {item.name}
+      </span>
+    </Link>
+  );
+}
+
+function Divider() {
+  return <div className="mx-auto my-3 h-px w-8 bg-[#E3DDD5]" />;
+}
+
+export function Sidebar() {
+  const pathname = usePathname() || '/';
+  const { isMobileOpen, closeMobile } = useNavState();
+  const { busy, signOut } = useSignOut();
+
+  // No app chrome on the automation canvas, embeds, auth and the public subscriber pages.
   if (
-    (pathname?.startsWith('/automations/') && pathname !== '/automations') ||
-    pathname?.startsWith('/embed/') ||
+    (pathname.startsWith('/automations/') && pathname !== '/automations') ||
+    pathname.startsWith('/embed/') ||
     pathname === '/unsubscribe' ||
     pathname === '/preferences' ||
     pathname === '/subscribed' ||
-    pathname?.startsWith('/auth/')
+    pathname.startsWith('/auth/')
   ) {
     return null;
   }
 
-  /* Full Expanded Navigation Content (for Desktop Expanded & Mobile Drawer) */
-  const fullNavContent = (
-    <div className="flex flex-col justify-between h-full min-h-screen">
-      <div>
-        {/* Brand Header */}
-        <div className="px-6 py-5 border-b border-[#E5E5DF] flex items-center justify-between">
-          <Link href="/" onClick={closeMobile} className="block text-left group">
-            <div className="flex items-center justify-start">
-              <img
-                src="/logo.png"
-                alt="AI Growth Skool"
-                className="h-12 w-auto object-contain object-left transition-transform group-hover:scale-102"
-              />
+  const appName = process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit';
+
+  const rail = (
+    <div className="flex h-full flex-col items-center py-4">
+      <Link
+        href="/"
+        aria-label={`${appName} dashboard`}
+        className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-[#E6E0D8] overflow-hidden"
+      >
+        <img src="/mark.png" alt="" className="h-6 w-6 object-contain" />
+      </Link>
+
+      <nav aria-label="Main" className="flex flex-col items-center">
+        {groups.map((group, i) => (
+          <React.Fragment key={i}>
+            {i > 0 && <Divider />}
+            <div className="flex flex-col items-center gap-1.5">
+              {group.map((item) => (
+                <RailLink key={item.href} item={item} active={isActivePath(pathname, item.href)} />
+              ))}
             </div>
-            <div className="mt-2 flex items-center justify-start gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#8BE600]" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Email Platform
-              </span>
-            </div>
-          </Link>
+          </React.Fragment>
+        ))}
+      </nav>
 
-          <div className="flex items-center gap-1">
-            {/* Desktop collapse button */}
-            <button
-              type="button"
-              onClick={toggleDesktopCollapse}
-              className="hidden lg:flex p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Collapse sidebar to icon rail"
-              aria-label="Collapse sidebar to icon rail"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-
-            {/* Mobile close button */}
-            <button
-              type="button"
-              onClick={closeMobile}
-              className="lg:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              aria-label="Close navigation"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Links */}
-        <nav className="p-4 space-y-1.5">
-          {navigation.map((item) => {
-            const isActive =
-              item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={closeMobile}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs tracking-wide transition-all ${
-                  isActive
-                    ? 'bg-[#8BE600] text-[#0B0B0B] shadow-xs font-bold'
-                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80 font-medium'
-                }`}
-              >
-                <item.icon
-                  className={`w-4 h-4 ${isActive ? 'text-[#0B0B0B]' : 'text-slate-400'}`}
-                />
-                <span>{item.name}</span>
-              </Link>
-            );
-          })}
-        </nav>
+      <div className="mt-auto flex flex-col items-center gap-1.5">
+        <Divider />
+        {footer.map((item) => (
+          <RailLink key={item.href} item={item} active={isActivePath(pathname, item.href)} />
+        ))}
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={busy}
+          aria-label="Sign out"
+          className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#6E6A64] transition-colors hover:bg-[#ECE7E0] hover:text-[#1A1A1A] disabled:opacity-50"
+        >
+          <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#1A1A1A] px-2.5 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            Sign out
+          </span>
+        </button>
       </div>
     </div>
   );
 
-  /* Collapsed Icon-Only Navigation Content (Compact Icon Rail) */
-  const collapsedNavContent = (
-    <div className="flex flex-col justify-between h-full min-h-screen py-4 w-full">
-      <div>
-        {/* Brand Icon Monogram */}
-        <div className="pb-4 mb-3 border-b border-[#E5E5DF] flex flex-col items-center gap-2">
-          <Link href="/" className="block p-1 group" title={`${process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit'} Dashboard`}>
-            <img
-              src="/mark.png"
-              alt={process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit'}
-              className="h-7 w-7 object-contain transition-transform group-hover:scale-108"
-            />
-          </Link>
-
-          {/* Quick expand button under logo */}
-          <button
-            type="button"
-            onClick={toggleDesktopCollapse}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-            title="Expand sidebar"
-            aria-label="Expand sidebar"
-          >
-            <PanelLeftOpen className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Centered Icons Navigation */}
-        <nav className="space-y-1.5 px-2">
-          {navigation.map((item) => {
-            const isActive =
-              item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                title={item.name}
-                className={`w-10 h-10 mx-auto flex items-center justify-center rounded-xl transition-all group relative ${
-                  isActive
-                    ? 'bg-[#8BE600] text-[#0B0B0B] font-bold shadow-xs'
-                    : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-[#0B0B0B]' : 'text-slate-500'}`} />
-                <span className="sr-only">{item.name}</span>
-
-                {/* Subtle active indicator dot */}
-                {isActive && (
-                  <span className="absolute -right-1 w-1.5 h-1.5 rounded-full bg-[#111111]" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Expand Toggle Button at Bottom */}
-      <div className="pt-3 border-t border-[#E5E5DF] flex justify-center">
+  /* Labelled list for the mobile drawer. */
+  const drawer = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-[#E3DDD5]">
+        <Link href="/" onClick={closeMobile} className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#E6E0D8]">
+            <img src="/mark.png" alt="" className="h-5 w-5 object-contain" />
+          </span>
+          <span className="text-sm font-medium text-[#1A1A1A]">{appName}</span>
+        </Link>
         <button
           type="button"
-          onClick={toggleDesktopCollapse}
-          className="p-2 rounded-xl text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          title="Expand sidebar"
-          aria-label="Expand sidebar"
+          onClick={closeMobile}
+          aria-label="Close navigation"
+          className="rounded-lg p-1.5 text-[#6E6A64] hover:bg-[#ECE7E0] hover:text-[#1A1A1A]"
         >
-          <PanelLeftOpen className="w-4 h-4" />
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
+        {[...groups, footer].map((group, i) => (
+          <div key={i} className={i > 0 ? 'mt-2 border-t border-[#E3DDD5] pt-2' : ''}>
+            {group.map((item) => {
+              const active = isActivePath(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={closeMobile}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                    active
+                      ? 'bg-white text-[#1A1A1A] border border-[#E6E0D8] font-medium'
+                      : 'text-[#6E6A64] border border-transparent hover:bg-[#ECE7E0] hover:text-[#1A1A1A]'
+                  }`}
+                >
+                  <Icon className={`h-[18px] w-[18px] ${active ? 'text-[#B4693A]' : ''}`} strokeWidth={1.75} />
+                  {item.name}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-[#E3DDD5] p-3">
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={busy}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#6E6A64] hover:bg-[#ECE7E0] hover:text-[#1A1A1A] disabled:opacity-50"
+        >
+          <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          Sign out
         </button>
       </div>
     </div>
@@ -200,26 +223,15 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Desktop Sidebar: Switches between Full (w-64) and Collapsed Icon Rail (w-[70px]) */}
-      <aside
-        className={`hidden lg:flex bg-white text-slate-900 flex-col shrink-0 border-r border-[#E5E5DF] min-h-screen transition-all duration-200 ease-in-out ${
-          isDesktopCollapsed ? 'w-[70px]' : 'w-64'
-        }`}
-      >
-        {isDesktopCollapsed ? collapsedNavContent : fullNavContent}
+      <aside className="hidden lg:block sticky top-0 h-screen w-16 shrink-0 bg-[#F5F2EE] border-r border-[#E9E4DD]">
+        {rail}
       </aside>
 
-      {/* Mobile/Tablet Slide-over Drawer (always full expanded layout) */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-            onClick={closeMobile}
-          />
-          {/* Slide-over panel */}
-          <aside className="relative w-72 max-w-[85vw] bg-white text-slate-900 flex flex-col justify-between shrink-0 shadow-2xl border-r border-[#E5E5DF] h-full z-10 animate-in slide-in-from-left duration-200 overflow-y-auto">
-            {fullNavContent}
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-[#1A1A1A]/40 backdrop-blur-[2px]" onClick={closeMobile} />
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] bg-[#F5F2EE] border-r border-[#E9E4DD] shadow-2xl">
+            {drawer}
           </aside>
         </div>
       )}

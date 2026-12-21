@@ -35,14 +35,14 @@ export interface SlashCommand {
 const SLASH_COMMANDS: SlashCommand[] = [
   {
     id: 'text',
-    badge: <span className="font-serif font-bold text-slate-700 text-sm">¶</span>,
+    badge: <span className="font-serif font-medium text-stone-700 text-sm">¶</span>,
     label: 'Text',
     insertSnippet: '',
   },
   {
     id: 'h1',
     badge: (
-      <span className="font-sans font-bold text-slate-700 text-xs tracking-tight flex items-baseline">
+      <span className="font-sans font-medium text-stone-700 text-xs tracking-tight flex items-baseline">
         H<span className="text-[10px]">1</span>
       </span>
     ),
@@ -52,7 +52,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
   {
     id: 'h2',
     badge: (
-      <span className="font-sans font-bold text-slate-700 text-xs tracking-tight flex items-baseline">
+      <span className="font-sans font-medium text-stone-700 text-xs tracking-tight flex items-baseline">
         H<span className="text-[10px]">2</span>
       </span>
     ),
@@ -62,7 +62,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
   {
     id: 'h3',
     badge: (
-      <span className="font-sans font-bold text-slate-700 text-xs tracking-tight flex items-baseline">
+      <span className="font-sans font-medium text-stone-700 text-xs tracking-tight flex items-baseline">
         H<span className="text-[10px]">3</span>
       </span>
     ),
@@ -71,43 +71,43 @@ const SLASH_COMMANDS: SlashCommand[] = [
   },
   {
     id: 'bulleted',
-    badge: <ListIcon className="w-3.5 h-3.5 text-slate-700" />,
+    badge: <ListIcon className="w-3.5 h-3.5 text-stone-700" />,
     label: 'Bulleted list',
     insertSnippet: '• Item 1\n• Item 2\n• Item 3\n\n',
   },
   {
     id: 'numbered',
-    badge: <ListOrdered className="w-3.5 h-3.5 text-slate-700" />,
+    badge: <ListOrdered className="w-3.5 h-3.5 text-stone-700" />,
     label: 'Numbered list',
     insertSnippet: '1. Step 1\n2. Step 2\n3. Step 3\n\n',
   },
   {
     id: 'image',
-    badge: <ImageIcon className="w-3.5 h-3.5 text-slate-700" />,
+    badge: <ImageIcon className="w-3.5 h-3.5 text-stone-700" />,
     label: 'Image',
     insertSnippet: '[image: https://images.unsplash.com/photo-1579546929518-9e396f3cc809 | Email Header]\n\n',
   },
   {
     id: 'quote',
-    badge: <Quote className="w-3.5 h-3.5 text-slate-700" />,
+    badge: <Quote className="w-3.5 h-3.5 text-stone-700" />,
     label: 'Quote',
     insertSnippet: '> "The key to email success is delivering genuine value with consistency."\n\n',
   },
   {
     id: 'divider',
-    badge: <Minus className="w-3.5 h-3.5 text-slate-700 stroke-[2.5]" />,
+    badge: <Minus className="w-3.5 h-3.5 text-stone-700 stroke-[2.5]" />,
     label: 'Divider',
     insertSnippet: '---\n\n',
   },
   {
     id: 'box',
-    badge: <Square className="w-3.5 h-3.5 text-slate-700 rounded-[2px]" />,
+    badge: <Square className="w-3.5 h-3.5 text-stone-700 rounded-[2px]" />,
     label: 'Box',
     insertSnippet: '[box: Key Takeaway | Consistent daily actions compound into massive long-term results.]\n\n',
   },
   {
     id: 'button',
-    badge: <MousePointerClick className="w-3.5 h-3.5 text-slate-700" />,
+    badge: <MousePointerClick className="w-3.5 h-3.5 text-stone-700" />,
     label: 'Button',
     insertSnippet: '[button: Read Full Strategy → | https://emailkit.online]\n\n',
   },
@@ -388,27 +388,27 @@ export function EmailSlashEditor({
   }, []);
 
   return (
-    <div className="relative w-full rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-visible">
+    <div className="relative w-full rounded-2xl border border-stone-200 bg-white  overflow-visible">
       {/* Rich Text Editor Toolbar */}
       {showToolbar && (
-        <div className="flex items-center justify-between flex-wrap gap-1 px-3 py-2 border-b border-slate-200/90 bg-slate-50/80 rounded-t-2xl">
+        <div className="flex items-center justify-between flex-wrap gap-1 px-3 py-2 border-b border-stone-200/90 bg-stone-50/80 rounded-t-2xl">
           <div className="flex items-center flex-wrap gap-1">
             {/* 1. Variable / Personalize Dropdown Button */}
             <div className="relative" ref={varMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsVarOpen((prev) => !prev)}
-                className="px-2.5 py-1.5 bg-white hover:bg-slate-100/80 text-slate-800 text-xs font-semibold rounded-lg border border-slate-200/90 shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 bg-white hover:bg-stone-100/80 text-stone-800 text-xs font-semibold rounded-lg border border-stone-200/90  flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Insert personalization merge fields"
               >
                 <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
                 <span>Personalize</span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
+                <ChevronDown className="w-3 h-3 text-stone-400" />
               </button>
 
               {isVarOpen && (
-                <div className="absolute left-0 mt-1.5 w-60 bg-white rounded-xl border border-slate-200/90 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="absolute left-0 mt-1.5 w-60 bg-white rounded-xl border border-stone-200/90 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-2 py-1 text-[10px] font-medium  text-stone-400">
                     Insert Merge Field
                   </div>
                   <div className="space-y-0.5">
@@ -420,14 +420,14 @@ export function EmailSlashEditor({
                         className="w-full px-2.5 py-1.5 flex items-center justify-between rounded-lg text-left hover:bg-indigo-50/70 hover:text-indigo-900 transition-colors group cursor-pointer"
                       >
                         <div>
-                          <p className="text-xs font-semibold text-slate-800 group-hover:text-indigo-900">
+                          <p className="text-xs font-semibold text-stone-800 group-hover:text-indigo-900">
                             {field.label}
                           </p>
-                          <p className="text-[10px] font-mono text-slate-400 group-hover:text-indigo-600">
+                          <p className="text-[10px] font-mono text-stone-400 group-hover:text-indigo-600">
                             {field.key}
                           </p>
                         </div>
-                        <span className="text-[10px] text-slate-400 bg-slate-100 group-hover:bg-indigo-100 px-1.5 py-0.5 rounded font-mono">
+                        <span className="text-[10px] text-stone-400 bg-stone-100 group-hover:bg-indigo-100 px-1.5 py-0.5 rounded font-mono">
                           {field.example}
                         </span>
                       </button>
@@ -437,14 +437,14 @@ export function EmailSlashEditor({
               )}
             </div>
 
-            <div className="h-4 w-[1px] bg-slate-200/90 mx-1" />
+            <div className="h-4 w-[1px] bg-stone-200/90 mx-1" />
 
             {/* 2. Headings Quick Buttons */}
-            <div className="flex items-center gap-0.5 bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-2xs">
+            <div className="flex items-center gap-0.5 bg-white border border-stone-200/90 rounded-lg p-0.5 ">
               <button
                 type="button"
                 onClick={() => wrapOrInsert('# ', '\n\n', 'Heading 1')}
-                className="px-1.5 py-1 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded text-xs font-bold"
+                className="px-1.5 py-1 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded text-xs font-medium"
                 title="Heading 1 (#)"
               >
                 H1
@@ -452,7 +452,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('## ', '\n\n', 'Heading 2')}
-                className="px-1.5 py-1 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded text-xs font-bold"
+                className="px-1.5 py-1 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded text-xs font-medium"
                 title="Heading 2 (##)"
               >
                 H2
@@ -460,21 +460,21 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('### ', '\n\n', 'Heading 3')}
-                className="px-1.5 py-1 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded text-xs font-bold"
+                className="px-1.5 py-1 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded text-xs font-medium"
                 title="Heading 3 (###)"
               >
                 H3
               </button>
             </div>
 
-            <div className="h-4 w-[1px] bg-slate-200/90 mx-1" />
+            <div className="h-4 w-[1px] bg-stone-200/90 mx-1" />
 
             {/* 3. Inline Styles */}
-            <div className="flex items-center gap-0.5 bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-2xs">
+            <div className="flex items-center gap-0.5 bg-white border border-stone-200/90 rounded-lg p-0.5 ">
               <button
                 type="button"
                 onClick={() => wrapOrInsert('**', '**', 'bold text')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Bold (Cmd+B)"
               >
                 <Bold className="w-3.5 h-3.5" />
@@ -482,7 +482,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('*', '*', 'italic text')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Italic (Cmd+I)"
               >
                 <Italic className="w-3.5 h-3.5" />
@@ -490,7 +490,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('<u>', '</u>', 'underlined text')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Underline (Cmd+U)"
               >
                 <Underline className="w-3.5 h-3.5" />
@@ -498,21 +498,21 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('~~', '~~', 'strikethrough text')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Strikethrough"
               >
                 <Strikethrough className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="h-4 w-[1px] bg-slate-200/90 mx-1" />
+            <div className="h-4 w-[1px] bg-stone-200/90 mx-1" />
 
             {/* 4. Lists */}
-            <div className="flex items-center gap-0.5 bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-2xs">
+            <div className="flex items-center gap-0.5 bg-white border border-stone-200/90 rounded-lg p-0.5 ">
               <button
                 type="button"
                 onClick={() => wrapOrInsert('• ', '\n', 'List item')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Bulleted List"
               >
                 <ListIcon className="w-3.5 h-3.5" />
@@ -520,21 +520,21 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('1. ', '\n', 'Ordered item')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Numbered List"
               >
                 <ListOrdered className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="h-4 w-[1px] bg-slate-200/90 mx-1" />
+            <div className="h-4 w-[1px] bg-stone-200/90 mx-1" />
 
             {/* 5. Block Elements */}
-            <div className="flex items-center gap-0.5 bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-2xs">
+            <div className="flex items-center gap-0.5 bg-white border border-stone-200/90 rounded-lg p-0.5 ">
               <button
                 type="button"
                 onClick={() => wrapOrInsert('> "', '"\n\n', 'Inspiring quote or key takeaway')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Quote Block"
               >
                 <Quote className="w-3.5 h-3.5" />
@@ -542,7 +542,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('---\n\n')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Horizontal Divider"
               >
                 <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -550,7 +550,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('[box: Key Takeaway | ', ']\n\n', 'Highlighted takeaway content')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Callout Box"
               >
                 <Square className="w-3.5 h-3.5 rounded-[2px]" />
@@ -558,7 +558,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('[button: ', ' | https://emailkit.online]\n\n', 'Read Full Strategy →')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="CTA Button Link"
               >
                 <MousePointerClick className="w-3.5 h-3.5" />
@@ -566,7 +566,7 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={() => wrapOrInsert('[image: https://images.unsplash.com/photo-1579546929518-9e396f3cc809 | ', ']\n\n', 'Email Header Banner')}
-                className="p-1.5 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-700 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Insert Image"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -576,11 +576,11 @@ export function EmailSlashEditor({
 
           {/* Right Tools: Undo/Redo & Slash info */}
           <div className="flex items-center gap-1">
-            <div className="flex items-center gap-0.5 bg-white border border-slate-200/90 rounded-lg p-0.5 shadow-2xs">
+            <div className="flex items-center gap-0.5 bg-white border border-stone-200/90 rounded-lg p-0.5 ">
               <button
                 type="button"
                 onClick={handleUndo}
-                className="p-1.5 text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-600 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Undo (Cmd+Z)"
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -588,13 +588,13 @@ export function EmailSlashEditor({
               <button
                 type="button"
                 onClick={handleRedo}
-                className="p-1.5 text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded transition-colors"
+                className="p-1.5 text-stone-600 hover:text-stone-950 hover:bg-stone-100 rounded transition-colors"
                 title="Redo (Cmd+Shift+Z)"
               >
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
             </div>
-            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono text-slate-400 bg-slate-100 border border-slate-200/60 ml-1">
+            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono text-stone-400 bg-stone-100 border border-stone-200/60 ml-1">
               / commands
             </span>
           </div>
@@ -609,7 +609,7 @@ export function EmailSlashEditor({
         onChange={handleTextareaChange}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className={`w-full text-[15px] p-4 focus:outline-none focus:ring-2 focus:ring-[#8BE600] bg-transparent text-slate-800 leading-relaxed font-sans resize-y placeholder:text-slate-400 ${
+        className={`w-full text-[15px] p-4 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 bg-transparent text-stone-800 leading-relaxed font-sans resize-y placeholder:text-stone-400 ${
           showToolbar ? 'rounded-b-2xl' : 'rounded-2xl'
         } ${className}`}
       />
@@ -622,7 +622,7 @@ export function EmailSlashEditor({
             top: `${menuPosition.top}px`,
             left: `${menuPosition.left}px`,
           }}
-          className="absolute z-50 w-56 bg-white rounded-2xl border border-slate-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.12)] p-1.5 max-h-72 overflow-y-auto animate-in fade-in zoom-in-95 duration-100 select-none space-y-0.5"
+          className="absolute z-50 w-56 bg-white rounded-2xl border border-stone-200/90 shadow-[0_12px_36px_rgba(0,0,0,0.12)] p-1.5 max-h-72 overflow-y-auto animate-in fade-in zoom-in-95 duration-100 select-none space-y-0.5"
         >
           {filteredCommands.map((cmd, idx) => {
             const isSelected = idx === selectedIndex;
@@ -638,14 +638,14 @@ export function EmailSlashEditor({
                 onMouseEnter={() => setSelectedIndex(idx)}
                 className={`w-full px-2.5 py-1.5 flex items-center gap-3 rounded-xl text-left transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-slate-100 text-slate-900 font-medium'
-                    : 'text-slate-700 hover:bg-slate-50'
+                    ? 'bg-stone-100 text-stone-900 font-medium'
+                    : 'text-stone-700 hover:bg-stone-50'
                 }`}
               >
-                <div className="w-7 h-7 rounded-lg border border-slate-200/90 bg-white flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-7 h-7 rounded-lg border border-stone-200/90 bg-white flex items-center justify-center shrink-0 ">
                   {cmd.badge}
                 </div>
-                <span className="text-[13.5px] font-normal text-slate-800 leading-snug">
+                <span className="text-[13.5px] font-normal text-stone-800 leading-snug">
                   {cmd.label}
                 </span>
               </button>

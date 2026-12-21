@@ -79,17 +79,17 @@ export function SuppressionCard() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="px-3 py-1 rounded-full bg-[#8BE600]/15 border border-[#8BE600]/30 text-[#1B3600] font-bold">
+        <span className="px-3 py-1 rounded-full bg-[#E9F4EC] border border-[#CFE5D5] text-[#1F7A43] font-medium">
           {total === null ? '…' : total} address{total === 1 ? '' : 'es'}
         </span>
         {Object.entries(byReason).map(([reason, count]) => (
-          <span key={reason} className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">
+          <span key={reason} className="px-3 py-1 rounded-full bg-stone-100 text-stone-700 font-semibold">
             {REASON_LABEL[reason] || reason}: {count}
           </span>
         ))}
         <a
           href="/api/suppressions?format=csv"
-          className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50"
+          className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 font-medium text-stone-700 hover:bg-stone-50"
         >
           <Download className="w-3.5 h-3.5" />
           Download CSV
@@ -104,12 +104,12 @@ export function SuppressionCard() {
           onChange={(e) => setNewEmail(e.target.value)}
           placeholder="Add an address that must never be emailed"
           aria-label="Address to suppress"
-          className="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white"
+          className="flex-1 px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white"
         />
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-800 bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#F7F5F2] hover:bg-white border border-[#E9E4DD] rounded-xl transition-colors disabled:opacity-50 shrink-0"
         >
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
           Add
@@ -121,25 +121,25 @@ export function SuppressionCard() {
       {(total ?? 0) > 0 && (
         <>
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search the list"
               aria-label="Search suppressed addresses"
-              className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600]"
+              className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A]"
             />
           </div>
-          <ul className="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
+          <ul className="divide-y divide-stone-100 border border-stone-100 rounded-2xl">
             {entries.length === 0 ? (
-              <li className="p-4 text-xs text-slate-500">No address matches that search.</li>
+              <li className="p-4 text-xs text-stone-500">No address matches that search.</li>
             ) : (
               entries.map((entry) => (
                 <li key={entry.id} className="px-4 py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 break-all">{entry.email}</p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-sm font-semibold text-stone-900 break-all">{entry.email}</p>
+                    <p className="text-[11px] text-stone-400">
                       {REASON_LABEL[entry.reason] || entry.reason} · {formatDate(entry.createdAt)}
                     </p>
                   </div>
@@ -147,7 +147,7 @@ export function SuppressionCard() {
                     type="button"
                     onClick={() => setToRemove(entry)}
                     aria-label={`Remove ${entry.email} from the suppression list`}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                    className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -156,7 +156,7 @@ export function SuppressionCard() {
             )}
           </ul>
           {(total ?? 0) > entries.length && !query && (
-            <p className="text-[11px] text-slate-400">Showing the latest {entries.length}. Search or download for the rest.</p>
+            <p className="text-[11px] text-stone-400">Showing the latest {entries.length}. Search or download for the rest.</p>
           )}
         </>
       )}
@@ -166,7 +166,7 @@ export function SuppressionCard() {
         title="Remove from the suppression list?"
         description={
           <>
-            <span className="font-semibold text-slate-900">{toRemove?.email}</span> could then be added and emailed
+            <span className="font-semibold text-stone-900">{toRemove?.email}</span> could then be added and emailed
             again.
             {toRemove && (toRemove.reason === 'BOUNCED' || toRemove.reason === 'COMPLAINT')
               ? ' It is here because mail to it bounced or was reported as spam, so sending to it again can hurt your sender reputation.'

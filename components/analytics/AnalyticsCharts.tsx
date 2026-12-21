@@ -59,7 +59,7 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="h-72 flex items-center justify-center text-slate-400 text-sm">
+      <div className="h-72 flex items-center justify-center text-stone-400 text-sm">
         No subscriber timeline data available for this range
       </div>
     );
@@ -134,19 +134,19 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
             transform: 'translate(-50%, -125%)',
           }}
         >
-          <div className="bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 text-xs whitespace-nowrap">
-            <p className="text-[10px] text-slate-400 font-medium">{activePoint.data.label}</p>
+          <div className="bg-stone-900/95 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-stone-700/80 text-xs whitespace-nowrap">
+            <p className="text-[10px] text-stone-400 font-medium">{activePoint.data.label}</p>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-[#8BE600]" />
-              <span className="font-extrabold text-sm text-white">
+              <span className="w-2 h-2 rounded-full bg-[#2E9E5B]" />
+              <span className="font-semibold text-sm text-white">
                 {activePoint.data.totalSubscribers.toLocaleString()}
               </span>
-              <span className="text-[11px] text-slate-300">confirmed</span>
+              <span className="text-[11px] text-stone-300">confirmed</span>
             </div>
             {activePoint.data.netGain !== 0 && (
               <p
-                className={`text-[10px] font-bold mt-1 ${
-                  activePoint.data.netGain > 0 ? 'text-[#8BE600]' : 'text-rose-400'
+                className={`text-[10px] font-medium mt-1 ${
+                  activePoint.data.netGain > 0 ? 'text-[#2E9E5B]' : 'text-rose-400'
                 }`}
               >
                 {activePoint.data.netGain > 0 ? `+${activePoint.data.netGain}` : activePoint.data.netGain} net change
@@ -159,16 +159,16 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible" preserveAspectRatio="none">
         <defs>
           <linearGradient id="kitSubscribersAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8BE600" stopOpacity="0.28" />
-            <stop offset="60%" stopColor="#8BE600" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#8BE600" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="#2E9E5B" stopOpacity="0.28" />
+            <stop offset="60%" stopColor="#2E9E5B" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#2E9E5B" stopOpacity="0.0" />
           </linearGradient>
           <linearGradient id="kitLineStrokeGrad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#10B981" />
-            <stop offset="100%" stopColor="#8BE600" />
+            <stop offset="100%" stopColor="#2E9E5B" />
           </linearGradient>
           <filter id="glowSubscribers" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#8BE600" floodOpacity="0.35" />
+            <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#2E9E5B" floodOpacity="0.35" />
           </filter>
         </defs>
 
@@ -184,7 +184,7 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
               strokeDasharray={idx === 0 ? undefined : '3 3'}
               strokeWidth={idx === 0 ? 1.2 : 0.8}
             />
-            <text x={padLeft - 10} y={t.y + 4} textAnchor="end" className="text-[11px] fill-slate-400 font-medium">
+            <text x={padLeft - 10} y={t.y + 4} textAnchor="end" className="text-[11px] fill-stone-400 font-medium">
               {t.val}
             </text>
           </g>
@@ -214,13 +214,13 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
               y1={padTop}
               x2={activePoint.x}
               y2={padTop + chartH}
-              stroke="#8BE600"
+              stroke="#2E9E5B"
               strokeWidth="1.5"
               strokeDasharray="3 3"
               opacity="0.8"
             />
-            <circle cx={activePoint.x} cy={activePoint.y} r="6" fill="#0B0B0B" stroke="#8BE600" strokeWidth="3" />
-            <circle cx={activePoint.x} cy={activePoint.y} r="2.5" fill="#8BE600" />
+            <circle cx={activePoint.x} cy={activePoint.y} r="6" fill="#1A1A1A" stroke="#2E9E5B" strokeWidth="3" />
+            <circle cx={activePoint.x} cy={activePoint.y} r="2.5" fill="#2E9E5B" />
           </g>
         )}
 
@@ -231,7 +231,7 @@ export function TotalSubscribersChart({ data }: { data: TimeSeriesPoint[] }) {
             x={p.x}
             y={height - 10}
             textAnchor="middle"
-            className="text-[11px] fill-slate-500 font-medium"
+            className="text-[11px] fill-stone-500 font-medium"
           >
             {p.data.label}
           </text>
@@ -249,7 +249,7 @@ export function NetGrowthChart({ data }: { data: TimeSeriesPoint[] }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="h-64 flex items-center justify-center text-slate-400 text-sm">
+      <div className="h-64 flex items-center justify-center text-stone-400 text-sm">
         No net growth data available for this range
       </div>
     );
@@ -295,26 +295,26 @@ export function NetGrowthChart({ data }: { data: TimeSeriesPoint[] }) {
             transform: 'translate(-50%, -100%)',
           }}
         >
-          <div className="bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-xl shadow-xl border border-slate-700/80 text-xs whitespace-nowrap">
-            <p className="text-[10px] text-slate-400 font-medium mb-1.5">{active.label}</p>
+          <div className="bg-stone-900/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-xl shadow-xl border border-stone-700/80 text-xs whitespace-nowrap">
+            <p className="text-[10px] text-stone-400 font-medium mb-1.5">{active.label}</p>
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-1.5 text-slate-300">
+                <span className="flex items-center gap-1.5 text-stone-300">
                   <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
                   New Subscribers
                 </span>
-                <span className="font-bold text-white">+{active.newSubscribers}</span>
+                <span className="font-medium text-white">+{active.newSubscribers}</span>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <span className="flex items-center gap-1.5 text-slate-300">
+                <span className="flex items-center gap-1.5 text-stone-300">
                   <span className="w-2 h-2 rounded-full bg-rose-500" />
                   Cancellations
                 </span>
-                <span className="font-bold text-rose-400">-{active.unsubscribed}</span>
+                <span className="font-medium text-rose-400">-{active.unsubscribed}</span>
               </div>
-              <div className="pt-1 border-t border-slate-800 flex items-center justify-between gap-4 font-extrabold">
-                <span className="text-slate-200">Net Growth</span>
-                <span className={active.netGain >= 0 ? 'text-[#8BE600]' : 'text-rose-400'}>
+              <div className="pt-1 border-t border-stone-800 flex items-center justify-between gap-4 font-semibold">
+                <span className="text-stone-200">Net Growth</span>
+                <span className={active.netGain >= 0 ? 'text-[#2E9E5B]' : 'text-rose-400'}>
                   {active.netGain > 0 ? `+${active.netGain}` : active.netGain}
                 </span>
               </div>
@@ -347,17 +347,17 @@ export function NetGrowthChart({ data }: { data: TimeSeriesPoint[] }) {
           strokeWidth="1"
         />
 
-        <text x={padLeft - 10} y={padTop + 4} textAnchor="end" className="text-[10px] fill-slate-400 font-medium">
+        <text x={padLeft - 10} y={padTop + 4} textAnchor="end" className="text-[10px] fill-stone-400 font-medium">
           +{ceiling}
         </text>
-        <text x={padLeft - 10} y={zeroY + 3} textAnchor="end" className="text-[10px] fill-slate-500 font-bold">
+        <text x={padLeft - 10} y={zeroY + 3} textAnchor="end" className="text-[10px] fill-stone-500 font-medium">
           0
         </text>
         <text
           x={padLeft - 10}
           y={padTop + chartH}
           textAnchor="end"
-          className="text-[10px] fill-slate-400 font-medium"
+          className="text-[10px] fill-stone-400 font-medium"
         >
           -{ceiling}
         </text>
@@ -416,7 +416,7 @@ export function NetGrowthChart({ data }: { data: TimeSeriesPoint[] }) {
           <path
             d={netLineD}
             fill="none"
-            stroke="#0B0B0B"
+            stroke="#1A1A1A"
             strokeWidth="2"
             strokeDasharray="4 4"
             className="pointer-events-none"
@@ -435,7 +435,7 @@ export function NetGrowthChart({ data }: { data: TimeSeriesPoint[] }) {
                 x={x}
                 y={height - 10}
                 textAnchor="middle"
-                className="text-[10px] fill-slate-400 font-medium"
+                className="text-[10px] fill-stone-400 font-medium"
               >
                 {d.label}
               </text>
@@ -455,7 +455,7 @@ export function SourceBreakdownChart({ sources }: { sources: SourceItem[] }) {
   return (
     <div className="space-y-4">
       {/* Segmented multi-color distribution bar */}
-      <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
+      <div className="h-3 w-full bg-stone-100 rounded-full overflow-hidden flex shadow-inner">
         {sources.map((s, idx) => (
           <div
             key={idx}
@@ -474,17 +474,17 @@ export function SourceBreakdownChart({ sources }: { sources: SourceItem[] }) {
         {sources.map((s, idx) => (
           <div
             key={idx}
-            className="p-3 rounded-xl border border-slate-100 bg-white hover:border-slate-200 hover:shadow-xs transition-all flex items-center justify-between"
+            className="p-3 rounded-xl border border-stone-100 bg-white hover:border-stone-200  transition-all flex items-center justify-between"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="w-3 h-3 rounded-md shrink-0" style={{ backgroundColor: s.color }} />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">{s.name}</p>
-                <p className="text-[11px] text-slate-400 font-medium">{s.share}% of audience</p>
+                <p className="text-xs font-medium text-stone-800 truncate">{s.name}</p>
+                <p className="text-[11px] text-stone-400 font-medium">{s.share}% of audience</p>
               </div>
             </div>
             <div className="text-right shrink-0">
-              <span className="text-sm font-extrabold text-slate-900">{s.count.toLocaleString()}</span>
+              <span className="text-sm font-semibold text-stone-900">{s.count.toLocaleString()}</span>
             </div>
           </div>
         ))}
@@ -503,10 +503,10 @@ export function EngagementRateChart({
 }) {
   if (!campaigns || campaigns.length === 0) {
     return (
-      <div className="h-52 flex flex-col items-center justify-center text-center p-6 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-        <Sparkles className="w-7 h-7 text-slate-300 mb-2" />
-        <p className="text-xs font-bold text-slate-700">No campaigns recorded yet</p>
-        <p className="text-[11px] text-slate-400 mt-0.5 max-w-xs">
+      <div className="h-52 flex flex-col items-center justify-center text-center p-6 bg-stone-50/50 rounded-xl border border-dashed border-stone-200">
+        <Sparkles className="w-7 h-7 text-stone-300 mb-2" />
+        <p className="text-xs font-medium text-stone-700">No campaigns recorded yet</p>
+        <p className="text-[11px] text-stone-400 mt-0.5 max-w-xs">
           Broadcast email open & click performance will appear here automatically when campaigns are sent.
         </p>
       </div>
@@ -538,11 +538,11 @@ export function EngagementRateChart({
       <div className="flex items-center gap-4 mb-2 text-xs">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]" />
-          <span className="font-semibold text-slate-700">Open Rate %</span>
+          <span className="font-semibold text-stone-700">Open Rate %</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#8BE600]" />
-          <span className="font-semibold text-slate-700">Click Rate %</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-[#2E9E5B]" />
+          <span className="font-semibold text-stone-700">Click Rate %</span>
         </div>
       </div>
 
@@ -553,7 +553,7 @@ export function EngagementRateChart({
           return (
             <g key={idx}>
               <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="#E2E8F0" strokeWidth="0.8" />
-              <text x={padLeft - 8} y={y + 3} textAnchor="end" className="text-[10px] fill-slate-400 font-medium">
+              <text x={padLeft - 8} y={y + 3} textAnchor="end" className="text-[10px] fill-stone-400 font-medium">
                 {p * 100}%
               </text>
             </g>
@@ -562,14 +562,14 @@ export function EngagementRateChart({
 
         {/* Lines */}
         <path d={getCurvedPath(openPoints)} fill="none" stroke="#3B82F6" strokeWidth="2.5" strokeLinecap="round" />
-        <path d={getCurvedPath(clickPoints)} fill="none" stroke="#8BE600" strokeWidth="2.5" strokeLinecap="round" />
+        <path d={getCurvedPath(clickPoints)} fill="none" stroke="#2E9E5B" strokeWidth="2.5" strokeLinecap="round" />
 
         {/* Dots */}
         {openPoints.map((p, i) => (
           <circle key={`o-${i}`} cx={p.x} cy={p.y} r="3.5" fill="#3B82F6" stroke="#fff" strokeWidth="1.5" />
         ))}
         {clickPoints.map((p, i) => (
-          <circle key={`c-${i}`} cx={p.x} cy={p.y} r="3.5" fill="#8BE600" stroke="#111" strokeWidth="1.5" />
+          <circle key={`c-${i}`} cx={p.x} cy={p.y} r="3.5" fill="#2E9E5B" stroke="#111" strokeWidth="1.5" />
         ))}
       </svg>
     </div>

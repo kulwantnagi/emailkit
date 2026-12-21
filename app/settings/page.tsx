@@ -108,7 +108,7 @@ const TABS: Array<{ id: TabId; label: string; summary: string; icon: React.React
 ];
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white';
+  'w-full px-3.5 py-2.5 text-sm bg-stone-50 border rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white';
 
 function Section({
   icon,
@@ -122,14 +122,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-white p-5 sm:p-6 rounded-3xl border border-[#E5E5DF] shadow-xs">
+    <section className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E9E4DD] ">
       <div className="flex items-start gap-3.5 mb-5">
-        <div className="w-10 h-10 rounded-2xl bg-[#8BE600]/15 border border-[#8BE600]/30 flex items-center justify-center text-[#1B3600] shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-[#E9F4EC] border border-[#CFE5D5] flex items-center justify-center text-[#1F7A43] shrink-0">
           {icon}
         </div>
         <div>
-          <h2 className="font-bold text-base text-slate-900">{title}</h2>
-          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{description}</p>
+          <h2 className="font-medium text-base text-stone-900">{title}</h2>
+          <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">{description}</p>
         </div>
       </div>
       {children}
@@ -154,12 +154,12 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-bold text-slate-700 mb-1.5">
+      <label htmlFor={id} className="block text-xs font-medium text-stone-700 mb-1.5">
         {label}
         {required ? (
           <span className="text-rose-600"> *</span>
         ) : (
-          <span className="font-medium text-slate-400"> (optional)</span>
+          <span className="font-medium text-stone-400"> (optional)</span>
         )}
       </label>
       {children}
@@ -169,7 +169,7 @@ function Field({
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">{hint}</p>
+        <p className="mt-1.5 text-xs text-stone-500 leading-relaxed">{hint}</p>
       ) : null}
     </div>
   );
@@ -347,7 +347,7 @@ export default function SettingsPage() {
           onChange={(e) => update(field, e.target.value)}
           aria-invalid={Boolean(errors[field])}
           className={`${INPUT_CLASS} ${props.mono ? 'font-mono text-xs' : ''} ${props.secret ? 'pr-10' : ''} ${
-            errors[field] ? 'border-rose-300' : 'border-slate-200'
+            errors[field] ? 'border-rose-300' : 'border-stone-200'
           }`}
         />
         {props.secret && (
@@ -355,7 +355,7 @@ export default function SettingsPage() {
             type="button"
             onClick={() => setRevealed((current) => ({ ...current, [field]: !isRevealed }))}
             aria-label={isRevealed ? 'Hide value' : 'Show value'}
-            className="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700"
+            className="absolute inset-y-0 right-0 px-3 text-stone-400 hover:text-stone-700"
           >
             {isRevealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
@@ -367,7 +367,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="p-16 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#518a00]" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#1F7A43]" />
       </div>
     );
   }
@@ -376,7 +376,7 @@ export default function SettingsPage() {
     return (
       <>
         <Header title="Settings" subtitle="Email delivery, sender identity, tracking and compliance" />
-        <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
           <div className="p-4 rounded-2xl text-sm bg-rose-50 text-rose-800 border border-rose-200 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>Settings could not be loaded: {loadError}</span>
@@ -392,15 +392,15 @@ export default function SettingsPage() {
     <>
       <Header title="Settings" subtitle="Email delivery, sender identity, tracking and compliance" />
 
-      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-6">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Setup status */}
-        <section className="bg-white border border-[#E5E5DF] shadow-xs p-5 sm:p-6 rounded-3xl">
+        <section className="bg-white border border-[#E9E4DD]  p-5 sm:p-6 rounded-2xl">
           <div className="flex items-center justify-between gap-4 mb-4">
             <div>
-              <h2 className="font-bold text-base text-slate-900">Setup status</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Based on your saved settings.</p>
+              <h2 className="font-medium text-base text-stone-900">Setup status</h2>
+              <p className="text-xs text-stone-500 mt-0.5">Based on your saved settings.</p>
             </div>
-            <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#8BE600] text-[#0B0B0B] shrink-0">
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-[#1A1A1A] text-white shrink-0">
               {doneCount} of {checklist.length} done
             </span>
           </div>
@@ -410,22 +410,22 @@ export default function SettingsPage() {
                 key={item.key}
                 className={`flex items-start gap-2.5 rounded-2xl border p-3.5 ${
                   item.done
-                    ? 'bg-[#8BE600]/10 border-[#8BE600]/30'
+                    ? 'bg-[#E9F4EC] border-[#CFE5D5]'
                     : item.required
                       ? 'bg-amber-50 border-amber-200'
-                      : 'bg-[#F7F7F2] border-[#E5E5DF]'
+                      : 'bg-[#F7F5F2] border-[#E9E4DD]'
                 }`}
               >
                 {item.done ? (
-                  <CheckCircle2 className="w-[18px] h-[18px] text-[#518a00] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-[18px] h-[18px] text-[#1F7A43] shrink-0 mt-0.5" />
                 ) : item.required ? (
                   <AlertTriangle className="w-[18px] h-[18px] text-amber-600 shrink-0 mt-0.5" />
                 ) : (
-                  <Circle className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5" />
+                  <Circle className="w-[18px] h-[18px] text-stone-400 shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 leading-snug">{item.label}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  <p className="text-xs font-medium text-stone-900 leading-snug">{item.label}</p>
+                  <p className="text-[11px] text-stone-500 mt-0.5 leading-snug">
                     {item.done ? item.detail : item.required ? 'Required to send email' : item.detail}
                   </p>
                 </div>
@@ -453,7 +453,7 @@ export default function SettingsPage() {
         >
           <TabsList
             aria-label="Settings sections"
-            className="flex gap-1 overflow-x-auto bg-white border border-[#E5E5DF] rounded-2xl p-1.5 shadow-xs"
+            className="flex gap-1 overflow-x-auto bg-white border border-[#E9E4DD] rounded-2xl p-1.5 "
           >
             {TABS.map((item) => {
               const hasError = item.fields.some((field) => errors[field]);
@@ -461,7 +461,7 @@ export default function SettingsPage() {
                 <TabsTab
                   key={item.id}
                   value={item.id}
-                  className="relative flex-1 min-w-max h-auto mb-0 border-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors text-slate-600 hover:bg-slate-100 data-[selected]:bg-[#8BE600] data-[selected]:text-[#0B0B0B] data-[selected]:hover:bg-[#8BE600] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7f00]"
+                  className="relative flex-1 min-w-max h-auto mb-0 border-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors text-stone-600 hover:bg-stone-100 data-[selected]:bg-[#1A1A1A] data-[selected]:text-[#1A1A1A] data-[selected]:hover:bg-[#1A1A1A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F7A43]"
                 >
                   {item.icon}
                   <span>{item.label}</span>
@@ -477,7 +477,7 @@ export default function SettingsPage() {
           </TabsList>
 
           <TabsPanel value="sending" className={PANEL_CLASS}>
-            <p className="text-sm text-slate-500 px-1">{summaryOf('sending')}</p>
+            <p className="text-sm text-stone-500 px-1">{summaryOf('sending')}</p>
             <>
               <form onSubmit={handleSave} className="space-y-6" noValidate>
                 {/* 1. Delivery provider */}
@@ -497,22 +497,22 @@ export default function SettingsPage() {
                     {PROVIDERS.map((p) => (
                       <label
                         key={p.id}
-                        className="cursor-pointer text-left p-4 rounded-2xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 has-[[data-checked]]:border-[#8BE600] has-[[data-checked]]:bg-[#8BE600]/10 has-[[data-checked]]:text-[#111111] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#4d7f00]"
+                        className="cursor-pointer text-left p-4 rounded-2xl border border-stone-200 text-stone-700 transition-colors hover:bg-stone-50 has-[[data-checked]]:border-[#1A1A1A] has-[[data-checked]]:bg-[#E9F4EC] has-[[data-checked]]:text-[#1A1A1A] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F7A43]"
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-sm">{p.name}</span>
+                          <span className="font-medium text-sm">{p.name}</span>
                           <Radio value={p.id}>
                             <RadioIndicator />
                           </Radio>
                         </span>
-                        <span className="text-xs text-slate-500 mt-0.5 block">{p.description}</span>
+                        <span className="text-xs text-stone-500 mt-0.5 block">{p.description}</span>
                       </label>
                     ))}
                   </RadioGroup>
 
                   {form.provider === 'SES' && (
                     <div className="space-y-4">
-                      <p className="text-xs text-slate-500 leading-relaxed">
+                      <p className="text-xs text-stone-500 leading-relaxed">
                         Use an IAM user that is allowed <span className="font-mono">ses:SendEmail</span>. The From
                         address or its domain must be a verified identity in the same region, and the account must be
                         out of the SES sandbox to send to unverified recipients.
@@ -613,13 +613,13 @@ export default function SettingsPage() {
                         max={500}
                         value={form.sendBatchSize}
                         onChange={(e) => update('sendBatchSize', Number(e.target.value))}
-                        className={`${INPUT_CLASS} ${errors.sendBatchSize ? 'border-rose-300' : 'border-slate-200'}`}
+                        className={`${INPUT_CLASS} ${errors.sendBatchSize ? 'border-rose-300' : 'border-stone-200'}`}
                       />
                     </Field>
                   </div>
-                  <p className="mt-3 text-xs text-slate-500">
+                  <p className="mt-3 text-xs text-stone-500">
                     At this speed a list of 10,000 takes about{' '}
-                    <strong className="text-slate-700">
+                    <strong className="text-stone-700">
                       {form.sendBatchSize > 0 ? Math.max(1, Math.round(10000 / form.sendBatchSize / 60)) : '…'} hour
                       {form.sendBatchSize > 0 && Math.round(10000 / form.sendBatchSize / 60) > 1 ? 's' : ''}
                     </strong>
@@ -646,13 +646,13 @@ export default function SettingsPage() {
                     placeholder="you@example.com"
                     value={testEmail}
                     onChange={(e) => setTestEmail(e.target.value)}
-                    className={`${INPUT_CLASS} border-slate-200 flex-1`}
+                    className={`${INPUT_CLASS} border-stone-200 flex-1`}
                   />
                   <button
                     type="button"
                     onClick={handleSendTest}
                     disabled={testing}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-slate-800 bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-stone-800 bg-[#F7F5F2] hover:bg-white border border-[#E9E4DD] rounded-xl transition-colors disabled:opacity-50 shrink-0"
                   >
                     {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                     <span>Send test email</span>
@@ -681,7 +681,7 @@ export default function SettingsPage() {
           </TabsPanel>
 
           <TabsPanel value="content" className={PANEL_CLASS}>
-            <p className="text-sm text-slate-500 px-1">{summaryOf('content')}</p>
+            <p className="text-sm text-stone-500 px-1">{summaryOf('content')}</p>
             <form onSubmit={handleSave} className="space-y-6" noValidate>
               {/* 3. Footer and compliance */}
               <Section
@@ -705,18 +705,18 @@ export default function SettingsPage() {
                       value={form.companyAddress}
                       onChange={(e) => update('companyAddress', e.target.value)}
                       placeholder={'123 Example Street\nCity 000000, Country'}
-                      className={`${INPUT_CLASS} resize-y ${errors.companyAddress ? 'border-rose-300' : 'border-slate-200'}`}
+                      className={`${INPUT_CLASS} resize-y ${errors.companyAddress ? 'border-rose-300' : 'border-stone-200'}`}
                     />
                   </Field>
                 </div>
 
-                <div className="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Footer preview</p>
-                  <p className="text-xs text-slate-500">
+                <div className="mt-5 rounded-2xl border border-dashed border-stone-200 bg-stone-50/60 p-4 text-center">
+                  <p className="text-[11px] font-medium  text-stone-400 mb-2">Footer preview</p>
+                  <p className="text-xs text-stone-500">
                     You are receiving this email because you subscribed to our list.
                   </p>
-                  <p className="text-xs text-slate-600 underline mt-1">Unsubscribe</p>
-                  <p className={`text-xs mt-2 break-words ${footerPreview ? 'text-slate-500' : 'text-amber-700'}`}>
+                  <p className="text-xs text-stone-600 underline mt-1">Unsubscribe</p>
+                  <p className={`text-xs mt-2 break-words ${footerPreview ? 'text-stone-500' : 'text-amber-700'}`}>
                     {footerPreview || 'No postal address yet'}
                   </p>
                 </div>
@@ -727,7 +727,7 @@ export default function SettingsPage() {
                 title="Tracking"
                 description="Controls what is measured when subscribers receive your emails."
               >
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-stone-100">
                   {(
                     [
                       {
@@ -749,8 +749,8 @@ export default function SettingsPage() {
                       className="flex items-start justify-between gap-4 cursor-pointer py-4 first:pt-0 last:pb-0"
                     >
                       <span>
-                        <span className="block text-sm font-bold text-slate-900">{toggle.title}</span>
-                        <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">{toggle.detail}</span>
+                        <span className="block text-sm font-medium text-stone-900">{toggle.title}</span>
+                        <span className="block text-xs text-stone-500 mt-0.5 leading-relaxed">{toggle.detail}</span>
                       </span>
                       <Switch
                         checked={form[toggle.field]}
@@ -788,7 +788,7 @@ export default function SettingsPage() {
                           }
                         }
                       }}
-                      className={`${INPUT_CLASS} border-slate-200 bg-white`}
+                      className={`${INPUT_CLASS} border-stone-200 bg-white`}
                     >
                       <option value="">-- Use default confirmation layout --</option>
                       {templates.map((t) => (
@@ -838,7 +838,7 @@ export default function SettingsPage() {
                       value={form.optInMessage}
                       onChange={(e) => update('optInMessage', e.target.value)}
                       placeholder={'Please confirm that you want to receive emails from {{senderName}}.'}
-                      className={`${INPUT_CLASS} resize-y ${errors.optInMessage ? 'border-rose-300' : 'border-slate-200'}`}
+                      className={`${INPUT_CLASS} resize-y ${errors.optInMessage ? 'border-rose-300' : 'border-stone-200'}`}
                     />
                   </Field>
                 </div>
@@ -847,7 +847,7 @@ export default function SettingsPage() {
           </TabsPanel>
 
           <TabsPanel value="deliverability" className={PANEL_CLASS}>
-            <p className="text-sm text-slate-500 px-1">{summaryOf('deliverability')}</p>
+            <p className="text-sm text-stone-500 px-1">{summaryOf('deliverability')}</p>
             <>
               {/* Sender domain */}
               <Section
@@ -890,7 +890,7 @@ export default function SettingsPage() {
           </TabsPanel>
 
           <TabsPanel value="system" className={PANEL_CLASS}>
-            <p className="text-sm text-slate-500 px-1">{summaryOf('system')}</p>
+            <p className="text-sm text-stone-500 px-1">{summaryOf('system')}</p>
             <>
               {/* System */}
               {system && (
@@ -899,17 +899,17 @@ export default function SettingsPage() {
                   title="System"
                   description="Set when the app is deployed. Shown here for reference; they cannot be changed from this page."
                 >
-                  <dl className="divide-y divide-slate-100 text-sm">
+                  <dl className="divide-y divide-stone-100 text-sm">
                     <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                      <dt className="text-xs font-bold text-slate-700">App address</dt>
-                      <dd className="font-mono text-xs text-slate-600 break-all">{system.appUrl}</dd>
+                      <dt className="text-xs font-medium text-stone-700">App address</dt>
+                      <dd className="font-mono text-xs text-stone-600 break-all">{system.appUrl}</dd>
                     </div>
                     <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                      <dt className="text-xs font-bold text-slate-700">Unsubscribe page</dt>
-                      <dd className="font-mono text-xs text-slate-600 break-all">{system.appUrl}/unsubscribe</dd>
+                      <dt className="text-xs font-medium text-stone-700">Unsubscribe page</dt>
+                      <dd className="font-mono text-xs text-stone-600 break-all">{system.appUrl}/unsubscribe</dd>
                     </div>
                     <div className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                      <dt className="text-xs font-bold text-slate-700">Scheduler trigger</dt>
+                      <dt className="text-xs font-medium text-stone-700">Scheduler trigger</dt>
                       <dd
                         className={`text-xs font-semibold flex items-center gap-1.5 ${
                           system.scheduledJobsSecured ? 'text-emerald-700' : 'text-amber-700'
@@ -931,22 +931,22 @@ export default function SettingsPage() {
                 </Section>
               )}
               {/* Team */}
-              <section className="bg-white p-5 sm:p-6 rounded-3xl border border-[#E5E5DF] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <section className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E9E4DD]  flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-2xl bg-[#8BE600]/15 border border-[#8BE600]/30 flex items-center justify-center text-[#1B3600] shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-[#E9F4EC] border border-[#CFE5D5] flex items-center justify-center text-[#1F7A43] shrink-0">
                     <Users className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="font-bold text-base text-slate-900">Team and access</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Invite team members and set what each role can do.</p>
+                    <h2 className="font-medium text-base text-stone-900">Team and access</h2>
+                    <p className="text-xs text-stone-500 mt-0.5">Invite team members and set what each role can do.</p>
                   </div>
                 </div>
                 <Link
                   href="/team"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] text-sm font-bold text-slate-800 transition-colors shrink-0 group"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F7F5F2] hover:bg-white border border-[#E9E4DD] text-sm font-medium text-stone-800 transition-colors shrink-0 group"
                 >
                   <span>Manage team</span>
-                  <ArrowRight className="w-4 h-4 text-slate-500 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-stone-500 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </section>
             </>
@@ -956,11 +956,11 @@ export default function SettingsPage() {
         {(isDirty || saveMessage || tab === 'sending' || tab === 'content') && (
           <>
             {/* Save bar: always within reach while there is something to save */}
-            <div className="sticky bottom-4 z-20 bg-white/95 backdrop-blur border border-[#E5E5DF] rounded-2xl shadow-lg px-4 py-3 flex items-center justify-between gap-3">
+            <div className="sticky bottom-4 z-20 bg-white/95 backdrop-blur border border-[#E9E4DD] rounded-2xl shadow-lg px-4 py-3 flex items-center justify-between gap-3">
               <p
                 role="status"
                 className={`text-xs font-medium flex items-center gap-1.5 min-w-0 ${
-                  saveMessage ? (saveMessage.ok ? 'text-emerald-700' : 'text-rose-700') : 'text-slate-500'
+                  saveMessage ? (saveMessage.ok ? 'text-emerald-700' : 'text-rose-700') : 'text-stone-500'
                 }`}
               >
                 {saveMessage ? (
@@ -982,7 +982,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => handleSave()}
                 disabled={saving || !isDirty}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-[#0B0B0B] bg-[#8BE600] hover:bg-[#7cd300] rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-[#1A1A1A] hover:bg-black rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 <span>Save settings</span>

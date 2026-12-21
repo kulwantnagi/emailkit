@@ -119,7 +119,7 @@ export function LinkTriggerModal({
           )}
 
           <div>
-            <label htmlFor="link-trigger-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor="link-trigger-name" className="block text-xs font-medium text-stone-700  mb-1.5">
               Trigger name
             </label>
             <input
@@ -129,12 +129,12 @@ export function LinkTriggerModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Interested in SEO Masterclass"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
             />
           </div>
 
           <div>
-            <label htmlFor="link-trigger-url" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor="link-trigger-url" className="block text-xs font-medium text-stone-700  mb-1.5">
               Destination URL
             </label>
             <input
@@ -144,20 +144,20 @@ export function LinkTriggerModal({
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
               placeholder="https://yourwebsite.com/offer"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="link-trigger-action" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="link-trigger-action" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Action
               </label>
               <select
                 id="link-trigger-action"
                 value={actionType}
                 onChange={(e) => setActionType(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
               >
                 <option value="ADD_TAG">Add Tag</option>
                 <option value="REMOVE_TAG">Remove Tag</option>
@@ -165,14 +165,14 @@ export function LinkTriggerModal({
             </div>
 
             <div>
-              <label htmlFor="link-trigger-tag" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="link-trigger-tag" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Target tag
               </label>
               <select
                 id="link-trigger-tag"
                 value={targetTagId}
                 onChange={(e) => setTargetTagId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
               >
                 <option value="">-- Select Tag --</option>
                 {tags.map((t) => (
@@ -184,11 +184,11 @@ export function LinkTriggerModal({
             </div>
           </div>
 
-          <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-600 space-y-1">
-            <span className="font-bold text-slate-800">💡 How to use in emails:</span>
+          <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl text-xs text-stone-600 space-y-1">
+            <span className="font-medium text-stone-800">💡 How to use in emails:</span>
             <p>
               When writing an email, link your text/button to{' '}
-              <code className="text-slate-900 bg-slate-200/60 px-1 py-0.5 rounded font-mono">
+              <code className="text-stone-900 bg-stone-200/60 px-1 py-0.5 rounded font-mono">
                 {`${process.env.NEXT_PUBLIC_APP_URL || 'https://emailkit.online'}/l/${trigger?.id || 'ID'}?c={{email}}`}
               </code>
               . The subscriber will be tagged instantly upon clicking and redirected smoothly!
@@ -200,14 +200,14 @@ export function LinkTriggerModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-all disabled:opacity-50 shadow-sm"
+            className="px-5 py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-all disabled:opacity-50 "
           >
             {saving ? 'Saving...' : trigger ? 'Update Trigger' : 'Create Link Trigger'}
           </button>

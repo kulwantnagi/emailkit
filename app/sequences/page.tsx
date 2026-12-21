@@ -168,29 +168,29 @@ export default function SequencesPage() {
         subtitle="Chronological multi-step drip funnels, welcome series, and nurture sequences"
       />
 
-      <main className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
+      <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Top Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
-              <ListOrdered className="w-7 h-7 text-[#8BE600]" />
+            <h1 className="text-2xl font-medium tracking-tight text-[#1A1A1A] flex items-center gap-2.5">
+              <ListOrdered className="w-7 h-7 text-[#2E9E5B]" />
               Drip Sequences
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-stone-500 mt-0.5">
               Automated onboarding and sales emails scheduled across days or hours
             </p>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* View Mode Toggle */}
-            <div className="inline-flex items-center bg-white rounded-xl border border-slate-200 p-0.5 shadow-2xs">
+            <div className="inline-flex items-center bg-white rounded-xl border border-stone-200 p-0.5 ">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   viewMode === 'list'
-                    ? 'bg-[#0B0B0B] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#1A1A1A] text-white '
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
                 }`}
                 title="Full-Width Cards"
               >
@@ -202,8 +202,8 @@ export default function SequencesPage() {
                 onClick={() => setViewMode('grid')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   viewMode === 'grid'
-                    ? 'bg-[#0B0B0B] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#1A1A1A] text-white '
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
                 }`}
                 title="Grid Cards"
               >
@@ -215,7 +215,7 @@ export default function SequencesPage() {
             <button
               onClick={handleProcessQueue}
               disabled={processingQueue}
-              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="px-3.5 py-2 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-xl border border-stone-200  flex items-center gap-1.5 transition-all disabled:opacity-50"
               title="Process and send all sequence emails currently due"
             >
               <Zap
@@ -228,7 +228,7 @@ export default function SequencesPage() {
 
             <button
               onClick={() => setShowCreateModal(true)}
-              className="px-4 py-2 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
+              className="px-4 py-2 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl  flex items-center gap-1.5 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               + Create Sequence
@@ -245,49 +245,49 @@ export default function SequencesPage() {
 
         {/* 4 Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-stone-500">
               Total Sequences
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">{sequences.length}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{sequences.length}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <Play className="w-3.5 h-3.5" /> Active Drips
             </p>
-            <p className="text-2xl font-bold text-emerald-700 mt-1">{activeSequencesCount}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{activeSequencesCount}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <Users className="w-3.5 h-3.5" /> Active Subscribers
             </p>
-            <p className="text-2xl font-bold text-indigo-700 mt-1">{totalSubscribersEnrolled}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{totalSubscribersEnrolled}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-purple-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <Mail className="w-3.5 h-3.5" /> Drip Emails Sent
             </p>
-            <p className="text-2xl font-bold text-purple-700 mt-1">{totalEmailsSent}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{totalEmailsSent}</p>
           </div>
         </div>
 
         {/* Sequences List / Grid */}
         {loading ? (
-          <div className="p-16 flex items-center justify-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin text-[#8BE600]" />
+          <div className="p-16 flex items-center justify-center text-stone-400">
+            <Loader2 className="w-8 h-8 animate-spin text-[#2E9E5B]" />
           </div>
         ) : sequences.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-16 text-center shadow-xs">
-            <ListOrdered className="w-12 h-12 text-[#8BE600] mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800">No email sequences created</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-16 text-center ">
+            <ListOrdered className="w-12 h-12 text-[#2E9E5B] mx-auto mb-3" />
+            <h3 className="text-base font-medium text-stone-800">No email sequences created</h3>
+            <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
               Build a multi-email drip series to welcome new subscribers, pitch your products, or educate your audience on autopilot.
             </p>
             <button
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#0B0B0B] text-white hover:bg-slate-800 shadow-sm transition-all"
+              className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-stone-800  transition-all"
             >
-              <Plus className="w-4 h-4 text-[#8BE600]" />
+              <Plus className="w-4 h-4" />
               Build First Sequence
             </button>
           </div>
@@ -302,30 +302,30 @@ export default function SequencesPage() {
                 <div
                   key={seq.id}
                   onClick={() => router.push(`/sequences/${seq.id}`)}
-                  className="w-full bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs hover:shadow-md hover:border-[#8BE600] cursor-pointer transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5 group"
+                  className="w-full bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6   hover:border-[#1A1A1A] cursor-pointer transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5 group"
                 >
                   {/* Left: Icon, Step Badge, Title, Description */}
                   <div className="flex items-start gap-4 flex-1 min-w-0">
-                    <div className="w-12 h-12 rounded-xl bg-[#F7F7F2] border border-[#E5E5DF] flex items-center justify-center shrink-0 group-hover:bg-[#8BE600]/15 group-hover:border-[#8BE600]/40 transition-colors">
-                      <ListOrdered className="w-6 h-6 text-[#111111]" />
+                    <div className="w-12 h-12 rounded-xl bg-[#F7F5F2] border border-[#E9E4DD] flex items-center justify-center shrink-0 group-hover:bg-[#E9F4EC] group-hover:border-[#CFE5D5] transition-colors">
+                      <ListOrdered className="w-6 h-6 text-[#1A1A1A]" />
                     </div>
 
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-medium bg-stone-100 text-stone-700 ">
                           {emailCount} {emailCount === 1 ? 'Step' : 'Steps'}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-stone-400">
                           Created {formatDate(seq.createdAt)}
                         </span>
                       </div>
 
-                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 group-hover:text-black group-hover:underline transition-colors truncate">
+                      <h3 className="font-semibold text-base sm:text-lg text-stone-900 group-hover:text-black group-hover:underline transition-colors truncate">
                         {seq.name}
                       </h3>
 
                       {seq.description && (
-                        <p className="text-xs text-slate-500 line-clamp-1 max-w-2xl">
+                        <p className="text-xs text-stone-500 line-clamp-1 max-w-2xl">
                           {seq.description}
                         </p>
                       )}
@@ -333,41 +333,41 @@ export default function SequencesPage() {
                   </div>
 
                   {/* Middle: Metrics Strip */}
-                  <div className="flex items-center gap-4 sm:gap-6 py-2.5 px-5 bg-[#F7F7F2] rounded-xl border border-[#E5E5DF] shrink-0">
+                  <div className="flex items-center gap-4 sm:gap-6 py-2.5 px-5 bg-[#F7F5F2] rounded-xl border border-[#E9E4DD] shrink-0">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <span className="text-[10px] font-medium text-stone-400  block">
                         In Progress
                       </span>
-                      <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                      <p className="text-base font-semibold text-stone-900 mt-0.5">
                         {seq.activeSubscribers || 0}
                       </p>
                     </div>
 
-                    <div className="h-7 w-px bg-slate-200" />
+                    <div className="h-7 w-px bg-stone-200" />
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <span className="text-[10px] font-medium text-stone-400  block">
                         Avg Open Rate
                       </span>
-                      <p className="text-base font-extrabold text-[#3a6e00] mt-0.5">
+                      <p className="text-base font-semibold text-[#3a6e00] mt-0.5">
                         {seq.openRate || '0.0'}%
                       </p>
                     </div>
 
-                    <div className="h-7 w-px bg-slate-200" />
+                    <div className="h-7 w-px bg-stone-200" />
 
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <span className="text-[10px] font-medium text-stone-400  block">
                         Emails Sent
                       </span>
-                      <p className="text-base font-extrabold text-purple-700 mt-0.5">
+                      <p className="text-base font-semibold text-purple-700 mt-0.5">
                         {seq.totalSent || 0}
                       </p>
                     </div>
                   </div>
 
                   {/* Right: Status & Actions */}
-                  <div className="flex items-center gap-3 justify-between lg:justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                  <div className="flex items-center gap-3 justify-between lg:justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-stone-100">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -377,7 +377,7 @@ export default function SequencesPage() {
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                         isActive
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                          : 'bg-stone-100 text-stone-600 border border-stone-200 hover:bg-stone-200'
                       }`}
                     >
                       {isActive ? <Play className="w-3 h-3 fill-emerald-600" /> : <Pause className="w-3 h-3" />}
@@ -390,7 +390,7 @@ export default function SequencesPage() {
                         e.stopPropagation();
                         router.push(`/sequences/${seq.id}`);
                       }}
-                      className="px-4 py-2 bg-[#0B0B0B] hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shadow-2xs group-hover:scale-102"
+                      className="px-4 py-2 bg-[#1A1A1A] hover:bg-stone-800 text-white text-xs font-medium rounded-xl transition-all flex items-center gap-1.5  group-hover:scale-102"
                     >
                       <span>Manage</span>
                       <span className="group-hover:translate-x-0.5 transition-transform">→</span>
@@ -399,7 +399,7 @@ export default function SequencesPage() {
                     <button
                       type="button"
                       onClick={(e) => handleDelete(seq.id, e)}
-                      className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl border border-transparent hover:border-rose-200 transition-colors"
+                      className="p-2 hover:bg-rose-50 text-stone-400 hover:text-rose-600 rounded-xl border border-transparent hover:border-rose-200 transition-colors"
                       title="Delete sequence"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -420,11 +420,11 @@ export default function SequencesPage() {
                 <div
                   key={seq.id}
                   onClick={() => router.push(`/sequences/${seq.id}`)}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs hover:shadow-md hover:border-[#8BE600]/80 cursor-pointer transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-stone-200/80 p-6   hover:border-[#CFE5D5] cursor-pointer transition-all flex flex-col justify-between group"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-stone-100 text-stone-700 ">
                         {emailCount} {emailCount === 1 ? 'Step' : 'Steps'}
                       </span>
 
@@ -433,7 +433,7 @@ export default function SequencesPage() {
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
                           isActive
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                            : 'bg-stone-100 text-stone-600 border border-stone-200 hover:bg-stone-200'
                         }`}
                       >
                         {isActive ? <Play className="w-3 h-3 fill-emerald-600" /> : <Pause className="w-3 h-3" />}
@@ -442,50 +442,50 @@ export default function SequencesPage() {
                     </div>
 
                     <div>
-                      <h3 className="font-extrabold text-base text-slate-900 group-hover:text-black group-hover:underline transition-colors">
+                      <h3 className="font-semibold text-base text-stone-900 group-hover:text-black group-hover:underline transition-colors">
                         {seq.name}
                       </h3>
                       {seq.description && (
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                        <p className="text-xs text-stone-500 mt-1 line-clamp-2">
                           {seq.description}
                         </p>
                       )}
                     </div>
 
                     {/* Stats pills */}
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                      <div className="bg-[#F7F7F2] p-2.5 rounded-xl border border-[#E5E5DF]">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100">
+                      <div className="bg-[#F7F5F2] p-2.5 rounded-xl border border-[#E9E4DD]">
+                        <span className="text-[10px] font-medium text-stone-400  block">
                           In Progress
                         </span>
-                        <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                        <p className="text-base font-semibold text-stone-900 mt-0.5">
                           {seq.activeSubscribers}
                         </p>
                       </div>
 
-                      <div className="bg-[#F7F7F2] p-2.5 rounded-xl border border-[#E5E5DF]">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <div className="bg-[#F7F5F2] p-2.5 rounded-xl border border-[#E9E4DD]">
+                        <span className="text-[10px] font-medium text-stone-400  block">
                           Avg Open Rate
                         </span>
-                        <p className="text-base font-extrabold text-[#3a6e00] mt-0.5">
+                        <p className="text-base font-semibold text-[#3a6e00] mt-0.5">
                           {seq.openRate}%
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                  <div className="pt-4 mt-4 border-t border-stone-100 flex items-center justify-between text-xs text-stone-400">
                     <span className="text-[11px]">{formatDate(seq.createdAt)}</span>
 
                     <div className="flex items-center gap-2">
                       <button
                         onClick={(e) => handleDelete(seq.id, e)}
-                        className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                        className="p-1.5 hover:bg-rose-50 text-stone-400 hover:text-rose-600 rounded-lg transition-colors"
                         title="Delete sequence"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                      <span className="text-slate-900 font-bold group-hover:translate-x-1 transition-transform">
+                      <span className="text-stone-900 font-medium group-hover:translate-x-1 transition-transform">
                         Manage →
                       </span>
                     </div>
@@ -510,7 +510,7 @@ export default function SequencesPage() {
         <form onSubmit={handleCreateSequence} className="modal-form">
           <ModalBody className="space-y-4">
             <div>
-              <label htmlFor="sequence-name" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label htmlFor="sequence-name" className="block text-xs font-medium  text-stone-600 mb-1.5">
                 Sequence Name
               </label>
               <input
@@ -520,12 +520,12 @@ export default function SequencesPage() {
                 placeholder="e.g. 5-Day Email Masterclass"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#8BE600]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15"
               />
             </div>
 
             <div>
-              <label htmlFor="sequence-desc" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label htmlFor="sequence-desc" className="block text-xs font-medium  text-stone-600 mb-1.5">
                 Description (Optional)
               </label>
               <textarea
@@ -534,7 +534,7 @@ export default function SequencesPage() {
                 placeholder="What is the goal of this sequence?"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#8BE600]"
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15"
               />
             </div>
           </ModalBody>
@@ -543,14 +543,14 @@ export default function SequencesPage() {
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-xl transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={creating}
-              className="px-5 py-2 text-xs font-bold rounded-xl bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5"
+              className="px-5 py-2 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-black  transition-all disabled:opacity-50 flex items-center gap-1.5"
             >
               {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
               <span>Create & Open Builder</span>

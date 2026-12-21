@@ -247,18 +247,18 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
       }
     >
         {/* Steps */}
-        <ol className="flex items-center gap-2 px-6 py-3 border-b border-[#E5E5DF] bg-[#F7F7F2] text-[11px] font-semibold">
+        <ol className="flex items-center gap-2 px-6 py-3 border-b border-[#E9E4DD] bg-[#F7F5F2] text-[11px] font-semibold">
           {STEPS.map((s, i) => (
             <li key={s.key} className="flex items-center gap-2">
               <span
                 className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                  i < stepIndex ? 'bg-[#8BE600] text-[#0B0B0B]' : i === stepIndex ? 'bg-[#111111] text-white' : 'bg-white border border-[#E5E5DF] text-slate-400'
+                  i < stepIndex ? 'bg-[#1A1A1A] text-white' : i === stepIndex ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-[#E9E4DD] text-stone-400'
                 }`}
               >
                 {i < stepIndex ? '✓' : i + 1}
               </span>
-              <span className={i === stepIndex ? 'text-slate-900' : 'text-slate-400'}>{s.label}</span>
-              {i < STEPS.length - 1 && <span className="w-6 h-px bg-[#E5E5DF]" />}
+              <span className={i === stepIndex ? 'text-stone-900' : 'text-stone-400'}>{s.label}</span>
+              {i < STEPS.length - 1 && <span className="w-6 h-px bg-[#E9E4DD]" />}
             </li>
           ))}
         </ol>
@@ -282,12 +282,12 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                   if (f) handleFile(f);
                 }}
                 className={`w-full rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors ${
-                  dragging ? 'border-[#8BE600] bg-[#8BE600]/10' : 'border-[#E5E5DF] bg-[#F7F7F2] hover:border-slate-300'
+                  dragging ? 'border-[#1A1A1A] bg-[#E9F4EC]' : 'border-[#E9E4DD] bg-[#F7F5F2] hover:border-stone-300'
                 }`}
               >
-                <FileSpreadsheet className="w-9 h-9 mx-auto text-slate-400" />
-                <p className="mt-3 text-sm font-bold text-slate-800">Drop your CSV here, or click to choose a file</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <FileSpreadsheet className="w-9 h-9 mx-auto text-stone-400" />
+                <p className="mt-3 text-sm font-medium text-stone-800">Drop your CSV here, or click to choose a file</p>
+                <p className="mt-1 text-xs text-stone-500">
                   Columns are matched automatically. You can check every one before anything is saved.
                 </p>
               </button>
@@ -305,17 +305,17 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               {parseError && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{parseError}</div>
               )}
-              <ul className="grid sm:grid-cols-3 gap-3 text-[11px] text-slate-600">
-                <li className="p-3 rounded-xl border border-[#E5E5DF]">
-                  <b className="block text-slate-800 mb-0.5">Tags and fields kept</b>
+              <ul className="grid sm:grid-cols-3 gap-3 text-[11px] text-stone-600">
+                <li className="p-3 rounded-xl border border-[#E9E4DD]">
+                  <b className="block text-stone-800 mb-0.5">Tags and fields kept</b>
                   Tags, sign-up dates, last activity, location, timezone and source come across.
                 </li>
-                <li className="p-3 rounded-xl border border-[#E5E5DF]">
-                  <b className="block text-slate-800 mb-0.5">Opt-outs respected</b>
+                <li className="p-3 rounded-xl border border-[#E9E4DD]">
+                  <b className="block text-stone-800 mb-0.5">Opt-outs respected</b>
                   People who unsubscribed stay unsubscribed and are added to the suppression list.
                 </li>
-                <li className="p-3 rounded-xl border border-[#E5E5DF]">
-                  <b className="block text-slate-800 mb-0.5">No surprise emails</b>
+                <li className="p-3 rounded-xl border border-[#E9E4DD]">
+                  <b className="block text-stone-800 mb-0.5">No surprise emails</b>
                   Imports never trigger automations or welcome emails.
                 </li>
               </ul>
@@ -327,24 +327,24 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
             <div className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Source name</span>
+                  <span className="block text-[11px] font-medium  text-stone-600 mb-1">Source name</span>
                   <input
                     value={sourceName}
                     onChange={(e) => setSourceName(e.target.value)}
                     maxLength={80}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E5DF] text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E4DD] text-xs"
                   />
-                  <span className="block text-[11px] text-slate-400 mt-1">Saved on contacts whose row has no source of its own.</span>
+                  <span className="block text-[11px] text-stone-400 mt-1">Saved on contacts whose row has no source of its own.</span>
                 </label>
                 <label className="block">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Tag everyone in this import (optional)</span>
+                  <span className="block text-[11px] font-medium  text-stone-600 mb-1">Tag everyone in this import (optional)</span>
                   <input
                     value={extraTag}
                     onChange={(e) => setExtraTag(e.target.value)}
                     maxLength={64}
                     placeholder="e.g. imported-from-mailchimp"
                     list="import-existing-tags"
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E5DF] text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E4DD] text-xs"
                   />
                   <datalist id="import-existing-tags">
                     {existingTags.map((t) => (
@@ -354,12 +354,12 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                 </label>
               </div>
 
-              <label className="flex items-start gap-2 text-xs text-slate-700">
+              <label className="flex items-start gap-2 text-xs text-stone-700">
                 <input
                   type="checkbox"
                   checked={updateExisting}
                   onChange={(e) => setUpdateExisting(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300"
+                  className="mt-0.5 rounded border-stone-300"
                 />
                 <span>
                   <b>Update subscribers who are already in the list.</b> Empty cells never erase what we have, and an import never
@@ -367,30 +367,30 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                 </span>
               </label>
 
-              <div className="rounded-2xl border border-[#E5E5DF] overflow-hidden">
+              <div className="rounded-2xl border border-[#E9E4DD] overflow-hidden">
                 <table className="w-full text-xs">
-                  <thead className="bg-[#F7F7F2] text-[10px] uppercase tracking-wider text-slate-500">
+                  <thead className="bg-[#F7F5F2] text-[10px]  text-stone-500">
                     <tr>
-                      <th className="text-left font-bold px-3 py-2">Column in file</th>
-                      <th className="text-left font-bold px-3 py-2">Example values</th>
-                      <th className="text-left font-bold px-3 py-2 w-64">Import as</th>
+                      <th className="text-left font-medium px-3 py-2">Column in file</th>
+                      <th className="text-left font-medium px-3 py-2">Example values</th>
+                      <th className="text-left font-medium px-3 py-2 w-64">Import as</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E5E5DF]">
+                  <tbody className="divide-y divide-[#E9E4DD]">
                     {mapping.map((m) => {
                       const info = IMPORT_FIELDS.find((f) => f.key === m.field);
                       return (
-                        <tr key={m.header} className={m.field === 'skip' ? 'bg-slate-50/60 text-slate-400' : ''}>
-                          <td className="px-3 py-2 font-semibold text-slate-800 align-top">{m.header}</td>
+                        <tr key={m.header} className={m.field === 'skip' ? 'bg-stone-50/60 text-stone-400' : ''}>
+                          <td className="px-3 py-2 font-semibold text-stone-800 align-top">{m.header}</td>
                           <td className="px-3 py-2 align-top">
                             {samples[m.header]?.length ? (
                               samples[m.header].map((v) => (
-                                <span key={v} className="block truncate max-w-[260px] text-slate-500" title={v}>
+                                <span key={v} className="block truncate max-w-[260px] text-stone-500" title={v}>
                                   {v}
                                 </span>
                               ))
                             ) : (
-                              <span className="italic text-slate-300">empty</span>
+                              <span className="italic text-stone-300">empty</span>
                             )}
                           </td>
                           <td className="px-3 py-2 align-top">
@@ -398,7 +398,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                               value={m.field}
                               onChange={(e) => setField(m.header, e.target.value as ImportField)}
                               aria-label={`Import ${m.header} as`}
-                              className="w-full px-2 py-1.5 rounded-lg border border-[#E5E5DF] bg-white text-xs text-slate-800"
+                              className="w-full px-2 py-1.5 rounded-lg border border-[#E9E4DD] bg-white text-xs text-stone-800"
                             >
                               {GROUPS.map((g) => (
                                 <optgroup key={g} label={g}>
@@ -422,10 +422,10 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                                 }
                                 placeholder="field key"
                                 aria-label={`Custom field key for ${m.header}`}
-                                className="mt-1 w-full px-2 py-1 rounded-lg border border-[#E5E5DF] text-[11px] font-mono"
+                                className="mt-1 w-full px-2 py-1 rounded-lg border border-[#E9E4DD] text-[11px] font-mono"
                               />
                             )}
-                            {info?.hint && m.field !== 'skip' && <p className="mt-1 text-[10px] text-slate-400">{info.hint}</p>}
+                            {info?.hint && m.field !== 'skip' && <p className="mt-1 text-[10px] text-stone-400">{info.hint}</p>}
                           </td>
                         </tr>
                       );
@@ -461,21 +461,21 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               )}
 
               {summary.skippedReasons.length > 0 && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-stone-500">
                   Skipped: {summary.skippedReasons.map((r) => `${r.count} × ${r.reason.toLowerCase()}`).join(', ')}.
                   {summary.duplicates > 0 && ` ${summary.duplicates} duplicate rows are merged.`}
                 </p>
               )}
 
               <div>
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">
+                <h4 className="text-[11px] font-medium  text-stone-600 mb-2">
                   Tags ({summary.tags.length}
                   {extraTag.trim() ? ' + 1 for this import' : ''})
                 </h4>
                 {summary.tags.length === 0 ? (
-                  <p className="text-xs text-slate-400">No tags in this file.</p>
+                  <p className="text-xs text-stone-400">No tags in this file.</p>
                 ) : (
-                  <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-2 rounded-xl border border-[#E5E5DF] bg-[#F7F7F2]">
+                  <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-2 rounded-xl border border-[#E9E4DD] bg-[#F7F5F2]">
                     {summary.tags.map((t) => {
                       const color = existingTags.find((x) => x.name === t.name)?.color || t.color;
                       return (
@@ -486,8 +486,8 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                         >
                           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
                           {t.name}
-                          <span className="text-slate-500 font-medium">{t.count.toLocaleString()}</span>
-                          {!existingTagNames.has(t.name) && <span className="text-[9px] uppercase text-slate-400">new</span>}
+                          <span className="text-stone-500 font-medium">{t.count.toLocaleString()}</span>
+                          {!existingTagNames.has(t.name) && <span className="text-[9px]  text-stone-400">new</span>}
                         </span>
                       );
                     })}
@@ -496,13 +496,13 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               </div>
 
               {summary.countries.length > 0 && (
-                <p className="text-xs text-slate-500">
-                  <b className="text-slate-700">Location known for {summary.countries.reduce((s, c) => s + c.count, 0).toLocaleString()} contacts:</b>{' '}
+                <p className="text-xs text-stone-500">
+                  <b className="text-stone-700">Location known for {summary.countries.reduce((s, c) => s + c.count, 0).toLocaleString()} contacts:</b>{' '}
                   {summary.countries.slice(0, 6).map((c) => `${c.value} ${c.count.toLocaleString()}`).join(' · ')}
                 </p>
               )}
 
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-stone-400">
                 Imports don’t trigger automations, sequences or welcome emails.
               </p>
             </div>
@@ -512,20 +512,20 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
           {step === 'importing' && (
             <div className="py-10 text-center space-y-4">
               <Loader2 className="w-8 h-8 mx-auto animate-spin text-[#5d9a00]" />
-              <p className="text-sm font-bold text-slate-800">
+              <p className="text-sm font-medium text-stone-800">
                 Importing {progress.toLocaleString()} of {records.length.toLocaleString()}
               </p>
-              <div className="h-2 max-w-md mx-auto rounded-full bg-[#F0F0EA] overflow-hidden">
+              <div className="h-2 max-w-md mx-auto rounded-full bg-[#EFEBE5] overflow-hidden">
                 <div
-                  className="h-full bg-[#8BE600] transition-all"
+                  className="h-full bg-[#1A1A1A] transition-all"
                   style={{ width: `${records.length ? (progress / records.length) * 100 : 0}%` }}
                 />
               </div>
-              <p className="text-xs text-slate-500">Keep this window open until it finishes.</p>
+              <p className="text-xs text-stone-500">Keep this window open until it finishes.</p>
               <button
                 type="button"
                 onClick={() => (cancelled.current = true)}
-                className="text-xs text-slate-500 underline hover:text-slate-800"
+                className="text-xs text-stone-500 underline hover:text-stone-800"
               >
                 Stop after this batch
               </button>
@@ -538,10 +538,10 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="w-8 h-8 text-[#5d9a00]" />
                 <div>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-medium text-stone-900">
                     {cancelled.current ? 'Import stopped' : 'Import finished'}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-stone-500">
                     {(totals.created + totals.updated).toLocaleString()} subscribers saved from {fileName}.
                   </p>
                 </div>
@@ -553,11 +553,11 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                 <Stat label="Never emailed (invalid)" value={totals.invalidAddresses} />
               </div>
               {totals.unchanged > 0 && (
-                <p className="text-xs text-slate-500">{totals.unchanged.toLocaleString()} existing subscribers were left unchanged.</p>
+                <p className="text-xs text-stone-500">{totals.unchanged.toLocaleString()} existing subscribers were left unchanged.</p>
               )}
               {totals.tagsCreated.length > 0 && (
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-2">
+                  <h4 className="text-[11px] font-medium  text-stone-600 mb-2">
                     {totals.tagsCreated.length} new tags
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
@@ -578,7 +578,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
         </ModalBody>
 
         <ModalFooter className="justify-between gap-3">
-          <div className="text-[11px] text-slate-500">
+          <div className="text-[11px] text-stone-500">
             {step === 'map' && !emailMapped && <span className="text-rose-600 font-semibold">Map exactly one column to Email.</span>}
             {step === 'map' && emailMapped && duplicateFields.length > 0 && (
               <span className="text-amber-700 font-semibold">More than one column is mapped to: {duplicateFields.join(', ')}.</span>
@@ -589,7 +589,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               <button
                 type="button"
                 onClick={() => (step === 'map' ? reset() : setStep('map'))}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5"
+                className="px-4 py-2 text-xs font-semibold text-stone-600 hover:text-stone-900 flex items-center gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back
               </button>
@@ -603,7 +603,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                   setNextBatch(0);
                   setStep('review');
                 }}
-                className="px-5 py-2.5 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl flex items-center gap-1.5 disabled:opacity-50"
               >
                 Review import <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -619,7 +619,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                   }
                   runImport(nextBatch);
                 }}
-                className="px-5 py-2.5 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+                className="px-5 py-2.5 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl flex items-center gap-1.5 disabled:opacity-50"
               >
                 {nextBatch > 0 ? 'Resume import' : `Import ${(summary.valid - summary.duplicates).toLocaleString()} subscribers`}
               </button>
@@ -628,7 +628,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
               <button
                 type="button"
                 onClick={close}
-                className="px-5 py-2.5 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl"
+                className="px-5 py-2.5 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl"
               >
                 View subscribers
               </button>
@@ -642,14 +642,14 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
 function Stat({ label, value, hint, tone }: { label: string; value: number; hint?: string; tone?: 'lime' | 'amber' }) {
   const toneClass =
     tone === 'lime'
-      ? 'bg-[#8BE600]/10 border-[#8BE600]/40'
+      ? 'bg-[#E9F4EC] border-[#CFE5D5]'
       : tone === 'amber'
       ? 'bg-amber-50 border-amber-200'
-      : 'bg-white border-[#E5E5DF]';
+      : 'bg-white border-[#E9E4DD]';
   return (
     <div className={`p-3 rounded-xl border ${toneClass}`} title={hint}>
-      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className="text-xl font-bold text-slate-900 mt-0.5">{value.toLocaleString()}</p>
+      <p className="text-[10px] font-medium  text-stone-500">{label}</p>
+      <p className="text-xl font-medium text-stone-900 mt-0.5">{value.toLocaleString()}</p>
     </div>
   );
 }

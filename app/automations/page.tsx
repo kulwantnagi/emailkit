@@ -128,42 +128,42 @@ export default function AutomationsPage() {
     <>
       <Header title="Automations" subtitle="Event-driven workflows, auto-responders, and drip sequences" />
 
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200/80 pb-4 overflow-x-auto">
+        <div className="flex items-center gap-2 border-b border-stone-200/80 pb-4 overflow-x-auto">
           <button
             onClick={() => setActiveTab('workflows')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
               activeTab === 'workflows'
-                ? 'bg-[#0B0B0B] text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                ? 'bg-[#1A1A1A] text-white '
+                : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
             }`}
           >
-            <WorkflowIcon className="w-4 h-4 text-[#8BE600]" />
+            <WorkflowIcon className="w-4 h-4" />
             <span>Visual Workflows</span>
           </button>
 
           <button
             onClick={() => setActiveTab('rules')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
               activeTab === 'rules'
-                ? 'bg-[#0B0B0B] text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                ? 'bg-[#1A1A1A] text-white '
+                : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
             }`}
           >
-            <GitCommit className="w-4 h-4 text-[#8BE600]" />
+            <GitCommit className="w-4 h-4" />
             <span>Event Rules (If This, Then That)</span>
           </button>
 
           <button
             onClick={() => setActiveTab('linkTriggers')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
               activeTab === 'linkTriggers'
-                ? 'bg-[#0B0B0B] text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                ? 'bg-[#1A1A1A] text-white '
+                : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
             }`}
           >
-            <Link2 className="w-4 h-4 text-[#8BE600]" />
+            <Link2 className="w-4 h-4" />
             <span>Link Triggers (Smart Links)</span>
           </button>
         </div>
@@ -177,13 +177,13 @@ export default function AutomationsPage() {
             {/* Top Action Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-slate-900 tracking-tight">Workflows & Drip Engine</h2>
-                <p className="text-xs text-slate-500">Automate emails, tag assignments, webhook dispatches, and delays.</p>
+                <h2 className="text-xl font-medium text-stone-900 tracking-tight">Workflows & Drip Engine</h2>
+                <p className="text-xs text-stone-500">Automate emails, tag assignments, webhook dispatches, and delays.</p>
               </div>
               <button
                 onClick={handleCreateNew}
                 disabled={creating}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] shadow-xs transition-all active:scale-95 disabled:opacity-50 self-start sm:self-auto"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-xs bg-[#1A1A1A] hover:bg-black text-white  transition-all  disabled:opacity-50 self-start sm:self-auto"
               >
                 {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 <span>Create Workflow</span>
@@ -192,30 +192,30 @@ export default function AutomationsPage() {
 
         {/* 3 Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80  flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Workflows</span>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1">{workflows.length}</p>
+              <span className="text-[11px] font-medium text-stone-400 ">Total Workflows</span>
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">{workflows.length}</p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-stone-100 text-stone-600 flex items-center justify-center">
               <WorkflowIcon className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80  flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active & Running</span>
-              <p className="text-2xl font-extrabold text-emerald-600 mt-1">{activeCount}</p>
+              <span className="text-[11px] font-medium text-stone-400 ">Active & Running</span>
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">{activeCount}</p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <Zap className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80  flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Executions</span>
-              <p className="text-2xl font-extrabold text-indigo-600 mt-1">{totalRuns}</p>
+              <span className="text-[11px] font-medium text-stone-400 ">Total Executions</span>
+              <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-1">{totalRuns}</p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
               <Clock className="w-5 h-5" />
@@ -225,14 +225,14 @@ export default function AutomationsPage() {
 
         {/* Workflows List */}
         {loading ? (
-          <div className="p-16 flex items-center justify-center text-slate-400">
+          <div className="p-16 flex items-center justify-center text-stone-400">
             <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mb-2" />
           </div>
         ) : workflows.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-16 text-center shadow-sm">
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-16 text-center ">
             <Zap className="w-12 h-12 text-amber-500/80 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800">No automation workflows created</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            <h3 className="text-base font-medium text-stone-800">No automation workflows created</h3>
+            <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
               Automate your email sequences, welcome series, and subscriber tagging with our visual linear builder.
             </p>
             <button
@@ -251,11 +251,11 @@ export default function AutomationsPage() {
                 <div
                   key={wf.id}
                   onClick={() => router.push(`/automations/${wf.id}`)}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:shadow-md hover:border-indigo-200 cursor-pointer transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-stone-200/80 p-6   hover:border-indigo-200 cursor-pointer transition-all flex flex-col justify-between group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wide">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-stone-100 text-stone-700 ">
                         {wf.triggerType}
                       </span>
                       <button
@@ -266,7 +266,7 @@ export default function AutomationsPage() {
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
                           isActive
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                            : 'bg-stone-100 text-stone-600 border border-stone-200 hover:bg-stone-200'
                         }`}
                       >
                         {isActive ? <Play className="w-3 h-3 fill-emerald-600" /> : <Pause className="w-3 h-3" />}
@@ -275,22 +275,22 @@ export default function AutomationsPage() {
                     </div>
 
                     <div>
-                      <h3 className="font-bold text-base text-slate-900 group-hover:text-indigo-600 transition-colors">
+                      <h3 className="font-medium text-base text-stone-900 group-hover:text-indigo-600 transition-colors">
                         {wf.name}
                       </h3>
                       {wf.description && (
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{wf.description}</p>
+                        <p className="text-xs text-stone-500 mt-1 line-clamp-2">{wf.description}</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-6 mt-6 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                  <div className="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between text-xs text-stone-400">
                     <span>{wf.steps?.length || 0} Steps • {wf._count?.runs || 0} runs</span>
 
                     <div className="flex items-center gap-2">
                       <button
                         onClick={(e) => handleDelete(wf.id, e)}
-                        className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                        className="p-1.5 hover:bg-rose-50 text-stone-400 hover:text-rose-600 rounded-lg transition-colors"
                         title="Delete Workflow"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

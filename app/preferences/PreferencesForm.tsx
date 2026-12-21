@@ -43,8 +43,8 @@ export function PreferencesForm({
 
   return (
     <div className="mt-7">
-      <div className="rounded-2xl border border-[#E5E5DF] bg-[#F7F7F2]/60 p-5">
-        <p className="text-sm font-bold text-[#111111]">
+      <div className="rounded-2xl border border-[#E9E4DD] bg-[#F7F5F2]/60 p-5">
+        <p className="text-sm font-medium text-[#1A1A1A]">
           {subscribed
             ? 'You are subscribed'
             : status === 'UNSUBSCRIBED'
@@ -53,7 +53,7 @@ export function PreferencesForm({
                 ? 'Waiting for you to confirm'
                 : 'We can’t deliver to this address'}
         </p>
-        <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+        <p className="mt-1 text-sm text-stone-600 leading-relaxed">
           {subscribed
             ? 'You receive our newsletters and updates at this address.'
             : status === 'UNSUBSCRIBED'
@@ -80,7 +80,7 @@ export function PreferencesForm({
           type="button"
           onClick={() => change('unsubscribe')}
           disabled={busy}
-          className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-5 py-3 text-sm font-bold text-slate-800 transition-colors disabled:opacity-60"
+          className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-5 py-3 text-sm font-medium text-stone-800 transition-colors disabled:opacity-60"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           Unsubscribe from all emails
@@ -91,7 +91,7 @@ export function PreferencesForm({
           type="button"
           onClick={() => change('subscribe')}
           disabled={busy}
-          className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl bg-[#8BE600] hover:bg-[#7cd300] px-5 py-3 text-sm font-bold text-[#0B0B0B] transition-colors disabled:opacity-60"
+          className="mt-5 w-full flex items-center justify-center gap-2 rounded-xl bg-[#1A1A1A] hover:bg-black px-5 py-3 text-sm font-medium text-white transition-colors disabled:opacity-60"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           Resubscribe

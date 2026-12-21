@@ -4,7 +4,7 @@
  * wins over the reset, whatever order the stylesheets load in (ui-sdk injects its own styles
  * at the top of <head>). Tailwind utilities and the app's own CSS stay unlayered and win over both.
  */
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @layer ui-sdk.tw-reset {
   @tailwind base;
@@ -16,18 +16,18 @@
 :root {
   color-scheme: light;
 
-  /* ui-sdk brand tokens. Lime stays on call-to-action buttons; it is too light for state fills (WCAG 3:1). */
+  /* ui-sdk brand tokens. Neutral, warm-grey system: near-black for primary actions, soft green only for healthy states. */
   --ui-background: #ffffff;
   --ui-foreground: #111111;
-  --ui-muted: #f7f7f2;
-  --ui-muted-foreground: #5f5f58;
-  --ui-border: #e5e5df;
+  --ui-muted: #f7f5f2;
+  --ui-muted-foreground: #6e6a64;
+  --ui-border: #e9e4dd;
   --ui-input: #8f8f87;
   --ui-primary: #111111;
   --ui-primary-foreground: #ffffff;
   --ui-destructive: #e11d48;
-  --ui-ring: rgba(93, 154, 0, 0.35);
-  --ui-ring-border: #4d7f00;
+  --ui-ring: rgba(26, 26, 26, 0.18);
+  --ui-ring-border: #1a1a1a;
   --ui-overlay: rgba(17, 17, 17, 0.45);
   --ui-radius: 0.75rem;
   --ui-font-sans: var(--font-montserrat);
@@ -38,11 +38,12 @@
  * web.css also styles bare a, hr, code and kbd page-wide, above Tailwind's reset. Put back
  * what the app had for elements that aren't ui-sdk parts.
  */
-a:not([data-slot]) {
+/* :where() keeps these at zero specificity, so Tailwind utilities on the element still win. */
+:where(a:not([data-slot])) {
   color: inherit;
   text-decoration: inherit;
 }
-hr:not([data-slot]) {
+:where(hr:not([data-slot])) {
   align-self: auto;
   height: 0;
   margin: 0;
@@ -50,8 +51,7 @@ hr:not([data-slot]) {
   border-top: 1px solid #e5e7eb;
   background: none;
 }
-code:not([data-slot]),
-kbd:not([data-slot]) {
+:where(code:not([data-slot]), kbd:not([data-slot])) {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -78,7 +78,7 @@ kbd:not([data-slot]) {
 [data-slot='toast'] > [data-show='error'] { color: #e11d48; }
 [data-slot='toast'] > [data-show='loading'] { animation: spin 1s linear infinite; }
 [data-slot='toast'] { font-family: var(--font-montserrat); }
-[data-slot='toast'][data-type='success'] { border-color: rgba(139, 230, 0, 0.6); }
+[data-slot='toast'][data-type='success'] { border-color: #cfe5d5; }
 [data-slot='toast'][data-type='warning'] { border-color: #fcd34d; }
 
 /* Confirm dialog from askConfirm(). */
@@ -86,7 +86,7 @@ kbd:not([data-slot]) {
   width: min(28rem, calc(100vw - 2rem));
   padding: 0;
   overflow: hidden;
-  border-color: #e5e5df;
+  border-color: #e9e4dd;
   border-radius: 1rem;
   font-family: var(--font-montserrat);
 }
@@ -103,8 +103,8 @@ kbd:not([data-slot]) {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 9999px;
-  border: 1px solid #e5e5df;
-  background: #f7f7f2;
+  border: 1px solid #e9e4dd;
+  background: #f7f5f2;
   color: #3f3f3a;
 }
 [data-slot='confirm-icon'][data-danger] {
@@ -130,8 +130,8 @@ kbd:not([data-slot]) {
   justify-content: flex-end;
   gap: 0.75rem;
   padding: 1rem 1.5rem;
-  border-top: 1px solid #f0f0ea;
-  background: #fbfbf8;
+  border-top: 1px solid #f1ede7;
+  background: #faf9f7;
 }
 [data-slot='confirm-actions'] [data-slot='alert-dialog-close'] {
   height: 2.5rem;
@@ -151,17 +151,19 @@ kbd:not([data-slot]) {
 }
 
 :root {
-  --font-montserrat: 'Montserrat', system-ui, sans-serif;
+  --font-montserrat: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --foreground-rgb: 17, 17, 17;
-  --background-start-rgb: 247, 247, 242;
+  --background-start-rgb: 247, 245, 242;
   --background-end-rgb: 255, 255, 255;
 }
 
 body {
-  color: #111111;
-  background-color: #F7F7F2;
+  color: #1a1a1a;
+  background-color: #ffffff;
   min-height: 100vh;
-  font-family: var(--font-montserrat), 'Montserrat', sans-serif;
+  font-family: var(--font-montserrat);
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
 }
 
@@ -218,7 +220,7 @@ body {
   width: calc(100% - 2rem);
   max-width: 32rem;
   max-height: calc(100dvh - 2rem);
-  border-color: #e5e5df;
+  border-color: #e9e4dd;
   border-radius: 1rem;
   font-family: var(--font-montserrat);
   font-size: 1rem;
@@ -236,7 +238,7 @@ body {
   gap: 0.75rem;
   flex: none;
   padding: 1rem 1.5rem;
-  border-bottom: 1px solid #e5e5df;
+  border-bottom: 1px solid #e9e4dd;
 }
 [data-slot='modal-icon'] {
   display: grid;
@@ -245,9 +247,9 @@ body {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(139, 230, 0, 0.4);
-  background: rgba(139, 230, 0, 0.15);
-  color: #3d6b00;
+  border: 1px solid #ece6df;
+  background: #f4efea;
+  color: #8a6f5c;
 }
 [data-slot='modal-icon'] svg { width: 1rem; height: 1rem; }
 [data-slot='dialog-content'][data-tone='app'] [data-slot='dialog-title'] {
@@ -287,12 +289,26 @@ body {
   gap: 0.5rem;
   flex: none;
   padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e5df;
-  background: rgba(247, 247, 242, 0.6);
+  border-top: 1px solid #e9e4dd;
+  background: rgba(247, 245, 242, 0.6);
 }
 .modal-form {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+}
+
+/* Shared page primitives (dashboard look, used across the app). */
+.font-mono, code:not([data-slot]) { font-family: var(--font-mono); }
+.ek-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 0.3125rem;
+  background: #f2eeea;
+  color: #3d3a36;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
 }

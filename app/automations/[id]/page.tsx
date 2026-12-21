@@ -675,29 +675,29 @@ export default function AutomationCanvasBuilderPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col h-full w-full max-w-full overflow-hidden bg-slate-100 select-none font-sans">
+    <div className="fixed inset-0 z-40 flex flex-col h-full w-full max-w-full overflow-hidden bg-stone-100 select-none font-sans">
       {/* 1. TOP HEADER (Exact Screenshot Layout) */}
-      <header className="h-14 bg-white border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between z-30 shrink-0 w-full">
+      <header className="h-14 bg-white border-b border-stone-200/90 px-4 sm:px-6 flex items-center justify-between z-30 shrink-0 w-full">
         {/* Left: Title + Unsaved Changes Indicator */}
         <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-sm font-bold text-slate-900 tracking-tight truncate">
+          <h1 className="text-sm font-medium text-stone-900 tracking-tight truncate">
             Create Automation
           </h1>
           {isDirty ? (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium shrink-0">
+            <div className="flex items-center gap-1.5 text-xs text-stone-500 font-medium shrink-0">
               <span className="w-2 h-2 rounded-full bg-amber-500 inline-block animate-pulse" />
               <span>Unsaved changes</span>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-normal shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 inline-block" />
+            <div className="flex items-center gap-1.5 text-xs text-stone-400 font-normal shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-stone-300 inline-block" />
               <span>{saveSuccess ? 'Changes saved!' : 'All changes saved'}</span>
             </div>
           )}
@@ -710,7 +710,7 @@ export default function AutomationCanvasBuilderPage() {
             type="button"
             onClick={handleUndo}
             disabled={history.length === 0}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 disabled:opacity-30 disabled:pointer-events-none transition-colors"
             title="Undo"
           >
             <RotateCcw className="w-4 h-4" />
@@ -721,7 +721,7 @@ export default function AutomationCanvasBuilderPage() {
             type="button"
             onClick={handleRedo}
             disabled={redoStack.length === 0}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 disabled:opacity-30 disabled:pointer-events-none transition-colors"
             title="Redo"
           >
             <RotateCw className="w-4 h-4" />
@@ -732,7 +732,7 @@ export default function AutomationCanvasBuilderPage() {
             type="button"
             onClick={handleRunTest}
             disabled={testing}
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-all"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-600 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-lg transition-all"
             title="Test Trigger Workflow"
           >
             {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 text-emerald-600 fill-emerald-600" />}
@@ -742,7 +742,7 @@ export default function AutomationCanvasBuilderPage() {
           {/* Cancel */}
           <Link
             href="/automations"
-            className="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg shadow-2xs transition-all active:scale-95"
+            className="px-3.5 py-1.5 text-xs font-medium text-stone-700 bg-white hover:bg-stone-50 border border-stone-200 rounded-lg  transition-all "
           >
             Cancel
           </Link>
@@ -752,7 +752,7 @@ export default function AutomationCanvasBuilderPage() {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-lg shadow-sm shadow-purple-600/20 transition-all active:scale-95 disabled:opacity-50 shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 rounded-lg  shadow-purple-600/20 transition-all  disabled:opacity-50 shrink-0"
           >
             {saving ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -765,11 +765,11 @@ export default function AutomationCanvasBuilderPage() {
       </header>
 
       {/* 2. SUBHEADER: Controls Bar (Name, List, Exit on Reply) */}
-      <div className="h-14 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between sm:justify-start gap-4 sm:gap-8 z-20 shrink-0 text-xs text-slate-700 overflow-x-auto w-full">
+      <div className="h-14 bg-white border-b border-stone-200/80 px-4 sm:px-6 flex items-center justify-between sm:justify-start gap-4 sm:gap-8 z-20 shrink-0 text-xs text-stone-700 overflow-x-auto w-full">
         {/* * Name : [Enter automation name] */}
         <div className="flex items-center gap-2">
-          <label className="font-medium text-slate-700 whitespace-nowrap">
-            <span className="text-rose-500 font-bold mr-0.5">*</span>Name :
+          <label className="font-medium text-stone-700 whitespace-nowrap">
+            <span className="text-rose-500 font-medium mr-0.5">*</span>Name :
           </label>
           <input
             type="text"
@@ -779,13 +779,13 @@ export default function AutomationCanvasBuilderPage() {
               setIsDirty(true);
             }}
             placeholder="Enter automation name"
-            className="w-56 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all placeholder:text-slate-400"
+            className="w-56 px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all placeholder:text-stone-400"
           />
         </div>
 
         {/* List : [Select list] */}
         <div className="flex items-center gap-2">
-          <label className="font-medium text-slate-700 whitespace-nowrap">
+          <label className="font-medium text-stone-700 whitespace-nowrap">
             List :
           </label>
           <div className="relative">
@@ -795,7 +795,7 @@ export default function AutomationCanvasBuilderPage() {
                 setSelectedListId(e.target.value);
                 setIsDirty(true);
               }}
-              className="appearance-none w-44 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all pr-8 text-slate-800"
+              className="appearance-none w-44 px-3 py-1.5 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all pr-8 text-stone-800"
             >
               <option value="">Select list</option>
               {lists.map((l) => (
@@ -804,17 +804,17 @@ export default function AutomationCanvasBuilderPage() {
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
 
         {/* Exit on reply ⓘ: [Switch] */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 font-medium text-slate-700">
+          <div className="flex items-center gap-1 font-medium text-stone-700">
             <span>Exit on reply</span>
             <div className="relative group/info cursor-help">
-              <Info className="w-3.5 h-3.5 text-slate-400" />
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover/info:block w-48 p-2 bg-slate-900 text-white text-[11px] rounded-lg shadow-lg z-50 pointer-events-none">
+              <Info className="w-3.5 h-3.5 text-stone-400" />
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 hidden group-hover/info:block w-48 p-2 bg-stone-900 text-white text-[11px] rounded-lg shadow-lg z-50 pointer-events-none">
                 Automatically stops this automation sequence for any contact who replies to an email.
               </div>
             </div>
@@ -828,7 +828,7 @@ export default function AutomationCanvasBuilderPage() {
               setIsDirty(true);
             }}
             className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors cursor-pointer ${
-              exitOnReply ? 'bg-purple-600' : 'bg-slate-300'
+              exitOnReply ? 'bg-purple-600' : 'bg-stone-300'
             }`}
           >
             <div
@@ -1025,7 +1025,7 @@ export default function AutomationCanvasBuilderPage() {
                               : '#64748b'
                           }
                           strokeWidth="1.5"
-                          className="shadow-xs"
+                          className=""
                         />
                         <text
                           x={0}
@@ -1160,7 +1160,7 @@ export default function AutomationCanvasBuilderPage() {
               <button
                 type="button"
                 onClick={() => setConnectingFrom(null)}
-                className="ml-2 text-purple-200 hover:text-white font-bold"
+                className="ml-2 text-purple-200 hover:text-white font-medium"
               >
                 ✕ Cancel
               </button>
@@ -1184,12 +1184,12 @@ export default function AutomationCanvasBuilderPage() {
                       key={item.type}
                       type="button"
                       onClick={() => handleSelectQuickAddType(item.type)}
-                      className="flex flex-col items-center gap-1.5 p-3 rounded-xl border border-slate-100 hover:border-purple-300 hover:bg-purple-50/50 transition-all text-center group"
+                      className="flex flex-col items-center gap-1.5 p-3 rounded-xl border border-stone-100 hover:border-purple-300 hover:bg-purple-50/50 transition-all text-center group"
                     >
                       <div className={`p-1.5 rounded-lg ${item.color} group-hover:scale-110 transition-transform`} aria-hidden="true">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-700">
+                      <span className="text-[11px] font-semibold text-stone-700">
                         {item.label}
                       </span>
                     </button>

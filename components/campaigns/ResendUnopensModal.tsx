@@ -98,8 +98,8 @@ export function ResendUnopensModal({
     >
       <ModalBody className="space-y-5">
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-sm flex flex-col items-center gap-2">
-            <RefreshCw className="w-6 h-6 animate-spin text-[#8BE600]" />
+          <div className="py-12 text-center text-stone-400 text-sm flex flex-col items-center gap-2">
+            <RefreshCw className="w-6 h-6 animate-spin text-[#2E9E5B]" />
             <span>Calculating unopened subscribers...</span>
           </div>
         ) : error ? (
@@ -110,24 +110,24 @@ export function ResendUnopensModal({
         ) : (
           <>
             {/* Audience Summary Card */}
-            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+            <div className="bg-stone-50 border border-stone-200/80 rounded-2xl p-4 flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-stone-400 ">
                   Unopened Subscribers
                 </span>
                 <div className="flex items-center gap-2 mt-1">
-                  <Users className="w-4 h-4 text-slate-700" />
-                  <span className="text-2xl font-black text-slate-900">{data?.unopenedCount || 0}</span>
-                  <span className="text-xs text-slate-400">
+                  <Users className="w-4 h-4 text-stone-700" />
+                  <span className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A]">{data?.unopenedCount || 0}</span>
+                  <span className="text-xs text-stone-400">
                     of {data?.totalRecipients || 0} total recipients
                   </span>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-medium text-stone-400 ">
                   Original Opens
                 </span>
-                <p className="text-sm font-bold text-emerald-600 mt-1">{data?.openedCount || 0} opens</p>
+                <p className="text-sm font-medium text-emerald-600 mt-1">{data?.openedCount || 0} opens</p>
               </div>
             </div>
 
@@ -138,10 +138,10 @@ export function ResendUnopensModal({
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label htmlFor="resend-subject" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label htmlFor="resend-subject" className="block text-xs font-medium text-stone-700  mb-1.5">
                     New subject line
                   </label>
-                  <p id="resend-subject-hint" className="text-[11px] text-slate-500 mb-2">
+                  <p id="resend-subject-hint" className="text-[11px] text-stone-500 mb-2">
                     A different subject line catches attention from subscribers who ignored the first send.
                   </p>
                   <input
@@ -151,7 +151,7 @@ export function ResendUnopensModal({
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="e.g. Did you miss this? Original Subject"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
                   />
                 </div>
 
@@ -168,7 +168,7 @@ export function ResendUnopensModal({
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors"
+          className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition-colors"
         >
           Cancel
         </button>
@@ -176,7 +176,7 @@ export function ResendUnopensModal({
           type="button"
           disabled={loading || submitting || !data || data.unopenedCount === 0}
           onClick={handleResend}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-all disabled:opacity-40 disabled:cursor-not-allowed "
         >
           {submitting ? (
             <>

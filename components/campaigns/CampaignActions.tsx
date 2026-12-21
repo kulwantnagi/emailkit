@@ -74,7 +74,7 @@ export function CampaignActions({ broadcast }: CampaignActionsProps) {
         {canCancel && (
           <button
             onClick={() => setConfirmCancel(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-xs text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
           >
             <XCircle className="w-4 h-4" />
             <span>{broadcast.status === 'SCHEDULED' ? 'Cancel schedule' : 'Stop sending'}</span>
@@ -84,7 +84,7 @@ export function CampaignActions({ broadcast }: CampaignActionsProps) {
         {canResend && (
           <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] shadow-xs transition-all active:scale-95"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-xs bg-[#1A1A1A] hover:bg-black text-white  transition-all "
           >
             <RefreshCw className="w-4 h-4" />
             <span>Resend to Unopens</span>

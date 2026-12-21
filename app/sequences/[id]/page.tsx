@@ -399,8 +399,8 @@ export default function SequenceBuilderPage({
 
   if (loading || !sequence) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin text-[#8BE600]" />
+      <div className="min-h-screen flex items-center justify-center text-stone-400">
+        <Loader2 className="w-8 h-8 animate-spin text-[#2E9E5B]" />
       </div>
     );
   }
@@ -408,21 +408,21 @@ export default function SequenceBuilderPage({
   const selectedStep = sequence.emails.find((e) => e.id === selectedEmailId);
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="min-h-screen">
       <Header />
 
-      <main className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
+      <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Top Breadcrumb & Sequence Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <Link
               href="/sequences"
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1.5 transition-colors"
+              className="text-xs font-semibold text-stone-500 hover:text-stone-900 flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Back to Sequences
             </Link>
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-medium tracking-tight text-[#1A1A1A]">
                 {sequence.name}
               </h1>
               <button
@@ -430,7 +430,7 @@ export default function SequenceBuilderPage({
                 className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                   sequence.status === 'ACTIVE'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                    : 'bg-stone-100 text-stone-600 border border-stone-200 hover:bg-stone-200'
                 }`}
               >
                 {sequence.status === 'ACTIVE' ? (
@@ -442,7 +442,7 @@ export default function SequenceBuilderPage({
               </button>
             </div>
             {sequence.description && (
-              <p className="text-xs text-slate-500">{sequence.description}</p>
+              <p className="text-xs text-stone-500">{sequence.description}</p>
             )}
           </div>
 
@@ -450,7 +450,7 @@ export default function SequenceBuilderPage({
             <button
               onClick={handleProcessQueue}
               disabled={processingQueue}
-              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className="px-3.5 py-2 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-xl border border-stone-200  flex items-center gap-1.5 transition-all disabled:opacity-50"
               title="Process and send all sequence emails currently due"
             >
               <Zap
@@ -463,7 +463,7 @@ export default function SequenceBuilderPage({
 
             <button
               onClick={handleDeleteSequence}
-              className="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold rounded-xl border border-stone-200  flex items-center gap-1.5 transition-all"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Delete Sequence
@@ -479,28 +479,28 @@ export default function SequenceBuilderPage({
         )}
 
         {/* Tab Selector */}
-        <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3">
+        <div className="flex items-center gap-2 border-b border-stone-200/80 pb-3">
           <button
             onClick={() => setActiveTab('emails')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
               activeTab === 'emails'
-                ? 'bg-[#0B0B0B] text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                ? 'bg-[#1A1A1A] text-white '
+                : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
             }`}
           >
-            <Mail className="w-4 h-4 text-[#8BE600]" />
+            <Mail className="w-4 h-4" />
             <span>Emails (Drip Chain) • {sequence.emails.length}</span>
           </button>
 
           <button
             onClick={() => setActiveTab('subscribers')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all ${
               activeTab === 'subscribers'
-                ? 'bg-[#0B0B0B] text-white shadow-sm'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
+                ? 'bg-[#1A1A1A] text-white '
+                : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200/80'
             }`}
           >
-            <Users className="w-4 h-4 text-[#8BE600]" />
+            <Users className="w-4 h-4" />
             <span>Enrolled Subscribers • {sequence.subscribers?.length || 0}</span>
           </button>
         </div>
@@ -511,24 +511,24 @@ export default function SequenceBuilderPage({
             {/* Left Column: Chronological Steps List (4 cols) */}
             <div className="lg:col-span-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span className="text-xs font-medium text-stone-500 ">
                   Timeline Steps
                 </span>
                 <button
                   onClick={handleAddStep}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-slate-900 hover:text-black bg-[#8BE600] px-3 py-1.5 rounded-xl transition-all shadow-2xs hover:scale-102"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-white hover:text-black bg-[#1A1A1A] px-3 py-1.5 rounded-xl transition-all  hover:scale-102"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add Email
                 </button>
               </div>
 
               {sequence.emails.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
-                  <Mail className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="font-semibold text-slate-700">No emails in this sequence</p>
+                <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-stone-500">
+                  <Mail className="w-8 h-8 text-stone-300 mx-auto mb-2" />
+                  <p className="font-semibold text-stone-700">No emails in this sequence</p>
                   <button
                     onClick={handleAddStep}
-                    className="mt-3 px-3.5 py-1.5 bg-[#8BE600] text-[#0B0B0B] text-xs font-bold rounded-xl"
+                    className="mt-3 px-3.5 py-1.5 bg-[#1A1A1A] text-white text-xs font-medium rounded-xl"
                   >
                     + Add Step 1
                   </button>
@@ -550,35 +550,35 @@ export default function SequenceBuilderPage({
                         onClick={() => selectStep(step)}
                         className={`p-4 rounded-2xl border cursor-pointer transition-all ${
                           isSelected
-                            ? 'bg-white border-[#8BE600] shadow-md ring-2 ring-[#8BE600]/20'
-                            : 'bg-white border-slate-200/80 hover:border-slate-300'
+                            ? 'bg-white border-[#1A1A1A] shadow-md ring-2 ring-[#1A1A1A]/15'
+                            : 'bg-white border-stone-200/80 hover:border-stone-300'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                          <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                            <span className="w-5 h-5 rounded-full bg-slate-900 text-[#8BE600] text-[10px] flex items-center justify-center font-bold">
+                        <div className="flex items-center justify-between text-xs text-stone-400 mb-1.5">
+                          <span className="font-medium text-stone-900 flex items-center gap-1.5">
+                            <span className="w-5 h-5 rounded-full bg-stone-900 text-[#2E9E5B] text-[10px] flex items-center justify-center font-medium">
                               {idx + 1}
                             </span>
                             <span>Step {idx + 1}</span>
                           </span>
 
-                          <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-slate-400" />
+                          <span className="text-[11px] font-semibold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-stone-400" />
                             {delayText}
                           </span>
                         </div>
 
-                        <p className="font-bold text-xs text-slate-900 truncate">
+                        <p className="font-medium text-xs text-stone-900 truncate">
                           {step.subject}
                         </p>
                         {step.previewText && (
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                          <p className="text-[11px] text-stone-400 truncate mt-0.5">
                             {step.previewText}
                           </p>
                         )}
 
-                        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-[11px]">
-                          <span className="text-slate-400">
+                        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-stone-100 text-[11px]">
+                          <span className="text-stone-400">
                             {step.sentCount} sent • {step.openedCount} opened
                           </span>
 
@@ -586,7 +586,7 @@ export default function SequenceBuilderPage({
                             {idx > 0 && (
                               <button
                                 onClick={(e) => handleMoveStep(step.id, 'UP', e)}
-                                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded"
+                                className="p-1 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded"
                                 title="Move up"
                               >
                                 <ArrowUp className="w-3 h-3" />
@@ -595,7 +595,7 @@ export default function SequenceBuilderPage({
                             {idx < sequence.emails.length - 1 && (
                               <button
                                 onClick={(e) => handleMoveStep(step.id, 'DOWN', e)}
-                                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded"
+                                className="p-1 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded"
                                 title="Move down"
                               >
                                 <ArrowDown className="w-3 h-3" />
@@ -603,7 +603,7 @@ export default function SequenceBuilderPage({
                             )}
                             <button
                               onClick={(e) => handleDeleteStep(step.id, e)}
-                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded ml-1"
+                              className="p-1 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded ml-1"
                               title="Delete step"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -620,25 +620,25 @@ export default function SequenceBuilderPage({
             {/* Right Column: Step Editor (8 cols) */}
             <div className="lg:col-span-8">
               {selectedStep ? (
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-5">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="bg-white rounded-2xl border border-stone-200/80 p-6  space-y-5">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-4">
                     <div>
-                      <h3 className="font-extrabold text-base text-slate-900">
+                      <h3 className="font-semibold text-base text-stone-900">
                         Edit Step #{sequence.emails.findIndex((e) => e.id === selectedEmailId) + 1}
                       </h3>
-                      <p className="text-xs text-slate-500">Subject line, timing delay, and content</p>
+                      <p className="text-xs text-stone-500">Subject line, timing delay, and content</p>
                     </div>
 
                     <div className="flex items-center gap-2">
                       {saveSuccess && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 animate-in fade-in">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 animate-in fade-in">
                           <CheckCircle2 className="w-4 h-4" /> Saved!
                         </span>
                       )}
                       <button
                         onClick={handleSaveStep}
                         disabled={savingEmail}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] shadow-sm transition-all disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-black  transition-all disabled:opacity-50"
                       >
                         {savingEmail ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -651,10 +651,10 @@ export default function SequenceBuilderPage({
                   </div>
 
                   {/* Delay Settings Row */}
-                  <div className="p-4 rounded-2xl bg-[#F7F7F2] border border-[#E5E5DF] flex flex-wrap items-center justify-between gap-4">
+                  <div className="p-4 rounded-2xl bg-[#F7F5F2] border border-[#E9E4DD] flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-slate-600" />
-                      <span className="text-xs font-bold text-slate-900">Send Timing Delay:</span>
+                      <Clock className="w-4 h-4 text-stone-600" />
+                      <span className="text-xs font-medium text-stone-900">Send Timing Delay:</span>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -664,9 +664,9 @@ export default function SequenceBuilderPage({
                           min="0"
                           value={editDelayDays}
                           onChange={(e) => setEditDelayDays(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                          className="w-16 px-2.5 py-1 text-xs font-bold rounded-xl border border-slate-300 bg-white text-center"
+                          className="w-16 px-2.5 py-1 text-xs font-medium rounded-xl border border-stone-300 bg-white text-center"
                         />
-                        <span className="text-xs text-slate-600 font-semibold">Days</span>
+                        <span className="text-xs text-stone-600 font-semibold">Days</span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -676,15 +676,15 @@ export default function SequenceBuilderPage({
                           max="23"
                           value={editDelayHours}
                           onChange={(e) => setEditDelayHours(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                          className="w-16 px-2.5 py-1 text-xs font-bold rounded-xl border border-slate-300 bg-white text-center"
+                          className="w-16 px-2.5 py-1 text-xs font-medium rounded-xl border border-stone-300 bg-white text-center"
                         />
-                        <span className="text-xs text-slate-600 font-semibold">Hours</span>
+                        <span className="text-xs text-stone-600 font-semibold">Hours</span>
                       </div>
 
                       <select
                         value={editStatus}
                         onChange={(e) => setEditStatus(e.target.value as any)}
-                        className="px-3 py-1 text-xs rounded-xl border border-slate-300 bg-white font-semibold text-slate-700"
+                        className="px-3 py-1 text-xs rounded-xl border border-stone-300 bg-white font-semibold text-stone-700"
                       >
                         <option value="ACTIVE">Status: Active</option>
                         <option value="DRAFT">Status: Draft (Skip)</option>
@@ -695,7 +695,7 @@ export default function SequenceBuilderPage({
                   {/* Subject Line & Preview Text */}
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      <label className="block text-xs font-medium  text-stone-600 mb-1">
                         Email Subject Line
                       </label>
                       <input
@@ -703,12 +703,12 @@ export default function SequenceBuilderPage({
                         value={editSubject}
                         onChange={(e) => setEditSubject(e.target.value)}
                         placeholder="e.g. Day 1: Welcome to the masterclass"
-                        className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8BE600]"
+                        className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl border border-stone-300 text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      <label className="block text-xs font-medium  text-stone-600 mb-1">
                         Preview Text (Snippet)
                       </label>
                       <input
@@ -716,7 +716,7 @@ export default function SequenceBuilderPage({
                         value={editPreviewText}
                         onChange={(e) => setEditPreviewText(e.target.value)}
                         placeholder="Shown in the inbox preview below the subject line"
-                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#8BE600]"
+                        className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15"
                       />
                     </div>
                   </div>
@@ -724,13 +724,13 @@ export default function SequenceBuilderPage({
 
 
                   {/* Body Editor with Normal Text, HTML Code & Preview Mode */}
-                  <EmailDraftEditor draft={draft} rows={15} accentClass="text-[#0B0B0B]" />
+                  <EmailDraftEditor draft={draft} rows={15} accentClass="text-[#1A1A1A]" />
                 </div>
               ) : (
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-16 text-center text-slate-400">
-                  <Mail className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                  <p className="text-sm font-semibold text-slate-700">No step selected</p>
-                  <p className="text-xs text-slate-400 mt-1">
+                <div className="bg-white rounded-2xl border border-stone-200/80 p-16 text-center text-stone-400">
+                  <Mail className="w-10 h-10 mx-auto mb-2 text-stone-300" />
+                  <p className="text-sm font-semibold text-stone-700">No step selected</p>
+                  <p className="text-xs text-stone-400 mt-1">
                     Select a step from the timeline or click &quot;+ Add Email&quot; to begin.
                   </p>
                 </div>
@@ -744,15 +744,15 @@ export default function SequenceBuilderPage({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">Enrolled Subscribers</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="text-base font-semibold text-stone-900">Enrolled Subscribers</h3>
+                <p className="text-xs text-stone-500">
                   Subscribers currently progressing through or completed this drip sequence
                 </p>
               </div>
 
               <button
                 onClick={openEnrollModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] shadow-sm transition-all"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-black  transition-all"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>+ Enroll Subscriber</span>
@@ -760,24 +760,24 @@ export default function SequenceBuilderPage({
             </div>
 
             {sequence.subscribers.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-slate-200 p-16 text-center text-slate-400">
-                <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                <p className="text-sm font-semibold text-slate-700">No subscribers enrolled yet</p>
-                <p className="text-xs text-slate-400 mt-1">
+              <div className="bg-white rounded-2xl border border-stone-200 p-16 text-center text-stone-400">
+                <Users className="w-10 h-10 mx-auto mb-2 text-stone-300" />
+                <p className="text-sm font-semibold text-stone-700">No subscribers enrolled yet</p>
+                <p className="text-xs text-stone-400 mt-1">
                   Enroll subscribers manually or configure an Event Rule to automatically subscribe them on form submit or tag add.
                 </p>
                 <button
                   onClick={openEnrollModal}
-                  className="mt-4 px-4 py-2 text-xs font-bold rounded-xl bg-[#0B0B0B] text-white hover:bg-slate-800"
+                  className="mt-4 px-4 py-2 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-stone-800"
                 >
                   Enroll First Subscriber
                 </button>
               </div>
             ) : (
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500 uppercase tracking-wider font-semibold">
+                    <tr className="border-b border-stone-100 bg-stone-50/70 text-stone-500  font-semibold">
                       <th className="py-3 px-4">Subscriber</th>
                       <th className="py-3 px-4">Rating</th>
                       <th className="py-3 px-4">Current Progress</th>
@@ -786,7 +786,7 @@ export default function SequenceBuilderPage({
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-stone-100">
                     {sequence.subscribers.map((sub) => {
                       const totalSteps = sequence.emails.length;
                       const stepDisplay =
@@ -795,15 +795,15 @@ export default function SequenceBuilderPage({
                           : `Step ${sub.currentStep + 1} of ${totalSteps}`;
 
                       return (
-                        <tr key={sub.id} className="hover:bg-slate-50 transition-colors">
+                        <tr key={sub.id} className="hover:bg-stone-50 transition-colors">
                           <td className="py-3 px-4">
                             <div>
-                              <p className="font-bold text-slate-900">
+                              <p className="font-medium text-stone-900">
                                 {sub.contact.firstName || sub.contact.lastName
                                   ? `${sub.contact.firstName || ''} ${sub.contact.lastName || ''}`.trim()
                                   : sub.contact.email}
                               </p>
-                              <p className="text-[11px] text-slate-400">{sub.contact.email}</p>
+                              <p className="text-[11px] text-stone-400">{sub.contact.email}</p>
                             </div>
                           </td>
 
@@ -811,11 +811,11 @@ export default function SequenceBuilderPage({
                             <StarRating score={sub.contact.engagementScore ?? 3} size="sm" />
                           </td>
 
-                          <td className="py-3 px-4 font-semibold text-slate-700">
+                          <td className="py-3 px-4 font-semibold text-stone-700">
                             {stepDisplay}
                           </td>
 
-                          <td className="py-3 px-4 text-slate-500 text-[11px]">
+                          <td className="py-3 px-4 text-stone-500 text-[11px]">
                             {sub.status === 'COMPLETED'
                               ? 'Finished'
                               : sub.nextSendAt
@@ -825,12 +825,12 @@ export default function SequenceBuilderPage({
 
                           <td className="py-3 px-4">
                             <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium ${
                                 sub.status === 'ACTIVE'
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   : sub.status === 'COMPLETED'
                                   ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                  : 'bg-slate-100 text-slate-600'
+                                  : 'bg-stone-100 text-stone-600'
                               }`}
                             >
                               <span
@@ -839,7 +839,7 @@ export default function SequenceBuilderPage({
                                     ? 'bg-emerald-500'
                                     : sub.status === 'COMPLETED'
                                     ? 'bg-purple-500'
-                                    : 'bg-slate-400'
+                                    : 'bg-stone-400'
                                 }`}
                               />
                               {sub.status}
@@ -849,7 +849,7 @@ export default function SequenceBuilderPage({
                           <td className="py-3 px-4 text-right">
                             <button
                               onClick={() => handleRemoveSubscriber(sub.contactId)}
-                              className="text-xs text-slate-400 hover:text-rose-600 font-semibold"
+                              className="text-xs text-stone-400 hover:text-rose-600 font-semibold"
                             >
                               Remove
                             </button>
@@ -877,7 +877,7 @@ export default function SequenceBuilderPage({
         <form onSubmit={handleEnrollSubmit} className="modal-form">
           <ModalBody className="space-y-4">
             <div>
-              <label htmlFor="enroll-contact" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              <label htmlFor="enroll-contact" className="block text-xs font-medium  text-stone-600 mb-1.5">
                 Select Subscriber to Enroll
               </label>
               <input
@@ -889,7 +889,7 @@ export default function SequenceBuilderPage({
                   searchContactsToEnroll(e.target.value);
                 }}
                 placeholder="Search by email or name"
-                className="w-full mb-2 px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                className="w-full mb-2 px-3 py-2 text-xs rounded-xl border border-stone-300 bg-white"
               />
               <select
                 id="enroll-contact"
@@ -897,7 +897,7 @@ export default function SequenceBuilderPage({
                 value={selectedContactToEnroll}
                 onChange={(e) => setSelectedContactToEnroll(e.target.value)}
                 aria-describedby="enroll-contact-hint"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 bg-white"
               >
                 <option value="">Select subscriber...</option>
                 {availableContacts.map((c) => (
@@ -906,7 +906,7 @@ export default function SequenceBuilderPage({
                   </option>
                 ))}
               </select>
-              <p id="enroll-contact-hint" className="text-[11px] text-slate-400 mt-1">
+              <p id="enroll-contact-hint" className="text-[11px] text-stone-400 mt-1">
                 They will immediately begin at Step 1 according to the step timing delays.
               </p>
             </div>
@@ -916,14 +916,14 @@ export default function SequenceBuilderPage({
             <button
               type="button"
               onClick={() => setShowEnrollModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              className="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-xl"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={enrolling || !selectedContactToEnroll}
-              className="px-5 py-2 text-xs font-bold rounded-xl bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] disabled:opacity-50 flex items-center gap-1.5"
+              className="px-5 py-2 text-xs font-medium rounded-xl bg-[#1A1A1A] text-white hover:bg-black disabled:opacity-50 flex items-center gap-1.5"
             >
               {enrolling && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
               <span>Enroll in Sequence</span>

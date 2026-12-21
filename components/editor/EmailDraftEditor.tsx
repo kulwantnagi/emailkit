@@ -34,13 +34,13 @@ export function EmailDraftEditor({
 }: EmailDraftEditorProps) {
   const tab = (mode: DraftMode, label: string, Icon: typeof Type) => {
     const active = draft.mode === mode;
-    const activeClass = mode === 'html' ? 'bg-slate-900 text-white' : `bg-white ${accentClass}`;
+    const activeClass = mode === 'html' ? 'bg-stone-900 text-white' : `bg-white ${accentClass}`;
     return (
       <button
         type="button"
         onClick={() => draft.switchMode(mode)}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap rounded-lg transition-all ${
-          active ? `${activeClass} shadow-2xs font-bold` : 'text-slate-600 hover:text-slate-900'
+          active ? `${activeClass}  font-medium` : 'text-stone-600 hover:text-stone-900'
         }`}
       >
         <Icon className="w-3.5 h-3.5" />
@@ -54,11 +54,11 @@ export function EmailDraftEditor({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         {!compact && (
           <div>
-            <h3 className="text-sm font-bold text-slate-800">{title}</h3>
-            <p className="text-xs text-slate-400">{DESCRIPTIONS[draft.mode]}</p>
+            <h3 className="text-sm font-medium text-stone-800">{title}</h3>
+            <p className="text-xs text-stone-400">{DESCRIPTIONS[draft.mode]}</p>
           </div>
         )}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80 self-start">
+        <div className="flex items-center gap-1 p-1 bg-stone-100 rounded-xl border border-stone-200/80 self-start">
           {tab('text', compact ? 'Text' : 'Normal Text', Type)}
           {tab('html', compact ? 'HTML' : 'HTML Code', Code)}
           {showPreview && tab('preview', 'Preview', Eye)}
@@ -76,18 +76,18 @@ export function EmailDraftEditor({
 
       {draft.mode === 'html' && (
         <div>
-          <div className="flex items-center justify-between px-3.5 py-2 bg-slate-800 text-slate-300 text-xs font-mono rounded-t-xl border border-b-0 border-slate-700">
-            <span className="flex items-center gap-1.5 font-semibold text-slate-200">
+          <div className="flex items-center justify-between px-3.5 py-2 bg-stone-800 text-stone-300 text-xs font-mono rounded-t-xl border border-b-0 border-stone-700">
+            <span className="flex items-center gap-1.5 font-semibold text-stone-200">
               <Code className={`w-3.5 h-3.5 ${accentClass}`} />
               HTML Source Code
             </span>
-            <span className="text-2xs text-slate-400">Raw HTML mode</span>
+            <span className="text-2xs text-stone-400">Raw HTML mode</span>
           </div>
           <textarea
             value={draft.html}
             onChange={(e) => draft.setHtml(e.target.value)}
             rows={rows}
-            className="w-full p-4 font-mono text-xs bg-slate-900 text-slate-100 rounded-b-xl border border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 leading-relaxed resize-y"
+            className="w-full p-4 font-mono text-xs bg-stone-900 text-stone-100 rounded-b-xl border border-stone-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 leading-relaxed resize-y"
             placeholder="<html>...write or paste email template code...</html>"
           />
         </div>
@@ -97,7 +97,7 @@ export function EmailDraftEditor({
         <iframe
           title="Email Preview"
           srcDoc={previewHtml(draft.html)}
-          className="w-full min-h-[420px] rounded-2xl border border-slate-200 bg-white"
+          className="w-full min-h-[420px] rounded-2xl border border-stone-200 bg-white"
         />
       )}
     </div>

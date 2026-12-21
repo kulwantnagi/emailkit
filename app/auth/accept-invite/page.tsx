@@ -69,13 +69,13 @@ export default function AcceptInvitePage({
   }, [token]);
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#F7F7F2] relative overflow-hidden">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-[#F7F5F2] relative overflow-hidden">
       {/* Background ambient accents */}
-      <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-[#8BE600]/10 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-[#8BE600]/15 blur-[140px] pointer-events-none" />
+      <div className="hidden absolute top-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-[#E9F4EC] blur-[120px] pointer-events-none" />
+      <div className="hidden absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-[#E9F4EC] blur-[140px] pointer-events-none" />
 
       <div className="relative w-full max-w-md">
-        <div className="bg-white border border-[#E5E5DF] rounded-3xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative z-10">
+        <div className="bg-white border border-[#E9E4DD] rounded-2xl p-8 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] relative z-10">
           {/* Logo Header */}
           <div className="text-center mb-6">
             <div className="inline-flex items-center justify-center mb-4">
@@ -86,12 +86,12 @@ export default function AcceptInvitePage({
               />
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#8BE600]/15 text-[#1B3600] border border-[#8BE600]/30 mb-2">
-              <Users className="w-3.5 h-3.5 text-[#1B3600]" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium  bg-[#E9F4EC] text-[#1F7A43] border border-[#CFE5D5] mb-2">
+              <Users className="w-3.5 h-3.5 text-[#1F7A43]" />
               Team Invitation
             </div>
 
-            <h1 className="text-2xl font-black tracking-tight text-[#111111]">
+            <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A]">
               Accept Team Invitation
             </h1>
           </div>
@@ -99,8 +99,8 @@ export default function AcceptInvitePage({
           {/* Loading State */}
           {loading && (
             <div className="py-12 flex flex-col items-center justify-center gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#1B3600]" />
-              <p className="text-xs font-semibold text-slate-500">Verifying your invitation...</p>
+              <Loader2 className="w-8 h-8 animate-spin text-[#1F7A43]" />
+              <p className="text-xs font-semibold text-stone-500">Verifying your invitation...</p>
             </div>
           )}
 
@@ -112,10 +112,10 @@ export default function AcceptInvitePage({
               </div>
 
               <div>
-                <h2 className="text-base font-bold text-slate-900 mb-2">
+                <h2 className="text-base font-medium text-stone-900 mb-2">
                   Invitation Unavailable
                 </h2>
-                <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                <p className="text-xs text-stone-600 leading-relaxed font-medium">
                   {verifyError}
                 </p>
               </div>
@@ -123,7 +123,7 @@ export default function AcceptInvitePage({
               <div className="pt-2">
                 <Link
                   href="/auth/sign-in"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#8BE600] hover:bg-[#7cd400] text-[#0B0B0B] font-bold text-xs shadow-xs transition-all"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#1A1A1A] hover:bg-black text-white font-medium text-xs  transition-all"
                 >
                   <span>Go to Sign In</span>
                   <ArrowRight className="w-4 h-4" />
@@ -136,20 +136,20 @@ export default function AcceptInvitePage({
           {!loading && !verifyError && invitation && (
             <div className="space-y-6">
               {/* Role preview box */}
-              <div className="p-4 rounded-2xl bg-[#F7F7F2] border border-[#E5E5DF] text-left">
+              <div className="p-4 rounded-2xl bg-[#F7F5F2] border border-[#E9E4DD] text-left">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-medium  text-stone-500">
                     Role Assigned
                   </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#8BE600]/25 text-[#1B3600]">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#E9F4EC] text-[#1F7A43]">
                     {invitation.roleName}
                   </span>
                 </div>
-                <p className="text-xs text-slate-700 font-medium">
+                <p className="text-xs text-stone-700 font-medium">
                   {invitation.roleDesc}
                 </p>
-                <div className="mt-2 pt-2 border-t border-[#E5E5DF] text-[11px] text-slate-500">
-                  Invited by: <strong className="text-slate-800">{invitation.inviterEmail}</strong>
+                <div className="mt-2 pt-2 border-t border-[#E9E4DD] text-[11px] text-stone-500">
+                  Invited by: <strong className="text-stone-800">{invitation.inviterEmail}</strong>
                 </div>
               </div>
 
@@ -166,16 +166,16 @@ export default function AcceptInvitePage({
 
                 {/* Pre-filled Email (Read-only) */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-medium text-stone-700  mb-1.5">
                     Your Work Email
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                     <input
                       type="email"
                       value={invitation.email}
                       disabled
-                      className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E5DF] bg-slate-100/70 text-slate-700 text-xs cursor-not-allowed font-medium"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E9E4DD] bg-stone-100/70 text-stone-700 text-xs cursor-not-allowed font-medium"
                     />
                   </div>
                 </div>
@@ -184,12 +184,12 @@ export default function AcceptInvitePage({
                 <div>
                   <label
                     htmlFor="name"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+                    className="block text-xs font-medium text-stone-700  mb-1.5"
                   >
                     Your Full Name
                   </label>
                   <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                     <input
                       id="name"
                       name="name"
@@ -197,7 +197,7 @@ export default function AcceptInvitePage({
                       required
                       defaultValue={invitation.name || ''}
                       placeholder="Jane Doe"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E5DF] bg-[#FDFDFB] text-slate-900 placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#8BE600] focus:border-transparent transition-all"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E9E4DD] bg-[#FDFDFB] text-stone-900 placeholder:text-stone-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent transition-all"
                     />
                   </div>
                 </div>
@@ -206,12 +206,12 @@ export default function AcceptInvitePage({
                 <div>
                   <label
                     htmlFor="password"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+                    className="block text-xs font-medium text-stone-700  mb-1.5"
                   >
                     Choose Password (min. 10 characters)
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                     <input
                       id="password"
                       name="password"
@@ -220,12 +220,12 @@ export default function AcceptInvitePage({
                       minLength={10}
                       autoComplete="new-password"
                       placeholder="••••••••••••"
-                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-[#E5E5DF] bg-[#FDFDFB] text-slate-900 placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#8BE600] focus:border-transparent transition-all"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-[#E9E4DD] bg-[#FDFDFB] text-stone-900 placeholder:text-stone-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent transition-all"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
                       tabIndex={-1}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -237,12 +237,12 @@ export default function AcceptInvitePage({
                 <div>
                   <label
                     htmlFor="confirmPassword"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+                    className="block text-xs font-medium text-stone-700  mb-1.5"
                   >
                     Confirm Password
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
                     <input
                       id="confirmPassword"
                       name="confirmPassword"
@@ -251,7 +251,7 @@ export default function AcceptInvitePage({
                       minLength={10}
                       autoComplete="new-password"
                       placeholder="••••••••••••"
-                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-[#E5E5DF] bg-[#FDFDFB] text-slate-900 placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#8BE600] focus:border-transparent transition-all"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-2xl border border-[#E9E4DD] bg-[#FDFDFB] text-stone-900 placeholder:text-stone-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent transition-all"
                     />
                   </div>
                 </div>
@@ -260,11 +260,11 @@ export default function AcceptInvitePage({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#8BE600] hover:bg-[#7cd400] text-[#0B0B0B] font-bold text-xs shadow-xs hover:shadow-md transition-all group disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full mt-2 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#1A1A1A] hover:bg-black text-white font-medium text-xs   transition-all group disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isPending ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#0B0B0B]" />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                       <span>Activating your account...</span>
                     </>
                   ) : (
@@ -276,12 +276,12 @@ export default function AcceptInvitePage({
                 </button>
               </form>
 
-              <div className="pt-4 border-t border-[#E5E5DF] text-center">
-                <p className="text-xs text-slate-500 font-medium">
+              <div className="pt-4 border-t border-[#E9E4DD] text-center">
+                <p className="text-xs text-stone-500 font-medium">
                   Already have an account?{' '}
                   <Link
                     href="/auth/sign-in"
-                    className="font-bold text-slate-900 hover:text-[#528a00] underline underline-offset-4"
+                    className="font-medium text-stone-900 hover:text-[#528a00] underline underline-offset-4"
                   >
                     Sign in here
                   </Link>
@@ -292,7 +292,7 @@ export default function AcceptInvitePage({
         </div>
 
         {/* Footer */}
-        <div className="text-center mt-6 text-[11px] font-medium text-slate-400">
+        <div className="text-center mt-6 text-[11px] font-medium text-stone-400">
           <span>&copy; {new Date().getFullYear()} {process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit'}. All rights reserved.</span>
         </div>
       </div>

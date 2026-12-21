@@ -29,8 +29,8 @@ export default function GlobalError({
         alignItems: 'center',
         justifyContent: 'center',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        background: '#F7F7F2',
-        color: '#111111',
+        background: '#F7F5F2',
+        color: '#1A1A1A',
       }}>
         <div style={{
           maxWidth: '460px',
@@ -38,11 +38,11 @@ export default function GlobalError({
           padding: '32px',
           background: '#FFFFFF',
           borderRadius: '24px',
-          border: '1px solid #E5E5DF',
+          border: '1px solid #E9E4DD',
           textAlign: 'center',
           boxShadow: '0 10px 30px rgba(0,0,0,0.04)',
         }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 8px', color: '#111111' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 500, margin: '0 0 8px', color: '#1A1A1A' }}>
             System Notice
           </h2>
           <p style={{ fontSize: '13px', color: '#666660', lineHeight: 1.6, margin: '0 0 20px' }}>
@@ -61,8 +61,8 @@ export default function GlobalError({
                 padding: '10px 18px',
                 borderRadius: '12px',
                 border: 'none',
-                background: '#8BE600',
-                color: '#0B0B0B',
+                background: '#1A1A1A',
+                color: '#FFFFFF',
                 fontWeight: 700,
                 fontSize: '13px',
                 cursor: 'pointer',
@@ -75,9 +75,9 @@ export default function GlobalError({
               style={{
                 padding: '10px 18px',
                 borderRadius: '12px',
-                border: '1px solid #E5E5DF',
-                background: '#F7F7F2',
-                color: '#111111',
+                border: '1px solid #E9E4DD',
+                background: '#F7F5F2',
+                color: '#1A1A1A',
                 textDecoration: 'none',
                 fontWeight: 600,
                 fontSize: '13px',

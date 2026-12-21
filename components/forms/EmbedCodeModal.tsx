@@ -45,15 +45,15 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
       {/* Content */}
       <ModalBody className="space-y-4 sm:space-y-5">
         {/* Format selector */}
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3 overflow-x-auto">
+        <div className="flex items-center gap-2 border-b border-stone-100 pb-3 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('script')}
             aria-pressed={activeTab === 'script'}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'script'
-                ? 'bg-[#0B0B0B] text-[#8BE600]'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-[#1A1A1A] text-[#2E9E5B]'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
             <span>1-Line JavaScript</span>
@@ -63,10 +63,10 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
             type="button"
             onClick={() => setActiveTab('html')}
             aria-pressed={activeTab === 'html'}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'html'
-                ? 'bg-[#0B0B0B] text-[#8BE600]'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-[#1A1A1A] text-[#2E9E5B]'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
             Raw HTML Form
@@ -74,13 +74,13 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
         </div>
 
         {/* Code block */}
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xs">
-          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-950/80 border-b border-slate-800/80">
+        <div className="rounded-2xl bg-stone-900 border border-stone-800 overflow-hidden ">
+          <div className="flex items-center justify-between px-4 py-2.5 bg-stone-950/80 border-b border-stone-800/80">
             <div className="flex items-center gap-2">
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
               <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
-              <span className="ml-2 text-[11px] font-mono text-slate-400">
+              <span className="ml-2 text-[11px] font-mono text-stone-400">
                 {activeTab === 'script' ? 'JavaScript Snippet' : 'HTML Form Snippet'}
               </span>
             </div>
@@ -91,25 +91,25 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#8BE600]" aria-hidden="true" />
-                  <span className="text-[#8BE600]">Copied!</span>
+                  <Check className="w-3.5 h-3.5 text-[#2E9E5B]" aria-hidden="true" />
+                  <span className="text-[#2E9E5B]">Copied!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />
+                  <Copy className="w-3.5 h-3.5 text-stone-300" aria-hidden="true" />
                   <span>Copy Code</span>
                 </>
               )}
             </button>
           </div>
-          <pre className="p-4 text-[#8BE600] text-xs font-mono overflow-x-auto leading-relaxed">
+          <pre className="p-4 text-[#2E9E5B] text-xs font-mono overflow-x-auto leading-relaxed">
             <code>{currentCode}</code>
           </pre>
         </div>
 
         {/* Guide tip */}
-        <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-600 space-y-1">
-          <span className="font-bold text-slate-800">💡 Installation Instructions:</span>
+        <div className="p-3.5 bg-stone-50 border border-stone-200/80 rounded-2xl text-xs text-stone-600 space-y-1">
+          <span className="font-medium text-stone-800">💡 Installation Instructions:</span>
           {activeTab === 'script' ? (
             <p>
               Add this single line of code into your WordPress, Webflow, Squarespace, Ghost, or custom HTML website.
@@ -123,16 +123,16 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
         </div>
 
         {/* Live Preview Card */}
-        <div className="border border-slate-200 rounded-2xl p-5 bg-[#F7F7F2]">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-3">
+        <div className="border border-stone-200 rounded-2xl p-5 bg-[#F7F5F2]">
+          <span className="text-[10px] font-medium text-stone-400  block mb-3">
             Live Form Preview
           </span>
-          <div className="bg-white border border-[#E5E5DF] rounded-2xl p-6 shadow-sm max-w-sm mx-auto text-left">
-            <h4 className="font-extrabold text-slate-900 text-base leading-tight mb-1">
+          <div className="bg-white border border-[#E9E4DD] rounded-2xl p-6  max-w-sm mx-auto text-left">
+            <h4 className="font-semibold text-stone-900 text-base leading-tight mb-1">
               {form.title}
             </h4>
             {form.description && (
-              <p className="text-xs text-slate-500 mb-4">{form.description}</p>
+              <p className="text-xs text-stone-500 mb-4">{form.description}</p>
             )}
             <div className="space-y-2">
               <input
@@ -140,19 +140,19 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
                 disabled
                 aria-label="First name (preview)"
                 placeholder="First Name (optional)"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-400"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50 text-stone-400"
               />
               <input
                 type="email"
                 disabled
                 aria-label="Email (preview)"
                 placeholder="Enter your email"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-400"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50 text-stone-400"
               />
               <button
                 type="button"
                 disabled
-                className="w-full py-2.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] opacity-90 cursor-default"
+                className="w-full py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white opacity-90 cursor-default"
               >
                 {form.buttonText || 'Subscribe'}
               </button>
@@ -166,7 +166,7 @@ export function EmbedCodeModal({ form, isOpen, onClose }: EmbedCodeModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+          className="px-5 py-2.5 rounded-xl text-xs font-medium bg-stone-900 text-white hover:bg-stone-800 transition-colors cursor-pointer"
         >
           Done
         </button>

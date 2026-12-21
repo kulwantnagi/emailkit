@@ -98,21 +98,21 @@ export default function SegmentsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="min-h-screen">
       <Header />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Kit-Style Top Navigation Tabs */}
         <SubscriberNavTabs />
 
         {/* Top Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <h2 className="text-xl font-medium tracking-tight text-stone-900 flex items-center gap-2.5">
               <Layers className="w-5 h-5 text-purple-600" />
               Audience Segments
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-stone-500 mt-0.5">
               Fluid, auto-updating saved filters combining multiple tags, dates, and subscriber conditions
             </p>
           </div>
@@ -120,9 +120,9 @@ export default function SegmentsPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/contacts"
-              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-2 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold rounded-xl border border-stone-200  flex items-center gap-1.5 transition-all"
             >
-              <Users className="w-3.5 h-3.5 text-slate-500" />
+              <Users className="w-3.5 h-3.5 text-stone-500" />
               View All Subscribers
             </Link>
             <button
@@ -130,7 +130,7 @@ export default function SegmentsPage() {
                 setEditingSegment(null);
                 setShowSegmentModal(true);
               }}
-              className="px-4 py-2 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
+              className="px-4 py-2 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl  flex items-center gap-1.5 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
               Create Segment
@@ -140,29 +140,29 @@ export default function SegmentsPage() {
 
         {/* Search bar */}
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search segments..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 text-slate-800 shadow-xs"
+            className="w-full pl-9 pr-4 py-2 bg-white border border-stone-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 text-stone-800 "
           />
         </div>
 
         {/* Segments Grid */}
         {loading ? (
-          <div className="p-16 text-center text-slate-400">
+          <div className="p-16 text-center text-stone-400">
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-600" />
             Loading segments...
           </div>
         ) : filteredSegments.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center shadow-xs">
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-12 text-center ">
             <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto mb-3">
               <Layers className="w-6 h-6" />
             </div>
-            <h3 className="font-semibold text-slate-800 text-base">No segments found</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
+            <h3 className="font-semibold text-stone-800 text-base">No segments found</h3>
+            <p className="text-xs text-stone-500 max-w-md mx-auto mt-1 mb-4">
               In Kit, Segments are fluid groups based on rules (such as matching multiple tags or excluding buyers). They update automatically!
             </p>
             <button
@@ -170,7 +170,7 @@ export default function SegmentsPage() {
                 setEditingSegment(null);
                 setShowSegmentModal(true);
               }}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold shadow-sm inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-semibold  inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               Create First Segment
@@ -182,7 +182,7 @@ export default function SegmentsPage() {
               return (
                 <div
                   key={segment.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all p-5 flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-stone-200/80   transition-all p-5 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3 mb-2">
@@ -190,7 +190,7 @@ export default function SegmentsPage() {
                         <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                           <Layers className="w-4 h-4" />
                         </div>
-                        <h3 className="font-bold text-slate-900 text-sm">{segment.name}</h3>
+                        <h3 className="font-medium text-stone-900 text-sm">{segment.name}</h3>
                       </div>
 
                       <div className="flex items-center gap-1">
@@ -199,14 +199,14 @@ export default function SegmentsPage() {
                             setEditingSegment(segment);
                             setShowSegmentModal(true);
                           }}
-                          className="p-1 rounded-lg text-slate-400 hover:text-purple-600 hover:bg-purple-50 transition-colors"
+                          className="p-1 rounded-lg text-stone-400 hover:text-purple-600 hover:bg-purple-50 transition-colors"
                           title="Edit Segment"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteSegment(segment.id, segment.name)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          className="p-1 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                           title="Delete Segment"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -215,7 +215,7 @@ export default function SegmentsPage() {
                     </div>
 
                     {segment.description && (
-                      <p className="text-xs text-slate-500 mb-4 line-clamp-2">
+                      <p className="text-xs text-stone-500 mb-4 line-clamp-2">
                         {segment.description}
                       </p>
                     )}
@@ -224,18 +224,18 @@ export default function SegmentsPage() {
                     <div className="flex items-center gap-2 p-3 bg-purple-50/60 rounded-xl border border-purple-100 mb-4">
                       <Users className="w-4 h-4 text-purple-600 shrink-0" />
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-bold text-purple-900">
+                        <span className="text-lg font-medium text-purple-900">
                           {segment.subscriberCount ?? 0}
                         </span>
-                        <span className="text-[11px] font-medium text-purple-700">
+                        <span className="text-[11px] font-medium text-[#6E6A64]">
                           active subscribers
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 text-[11px]">
+                  <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
+                    <span className="text-stone-400 text-[11px]">
                       Created {formatDate(segment.createdAt)}
                     </span>
                     <Link

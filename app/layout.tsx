@@ -30,12 +30,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <meta name="theme-color" content="#F7F7F2" />
+        <meta name="theme-color" content="#F5F2EE" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
       </head>
-      <body className="min-h-screen bg-[#F7F7F2] text-[#111111] flex antialiased overflow-x-hidden">
+      <body className="min-h-screen bg-white text-[#1A1A1A] flex antialiased overflow-x-hidden">
         <NavStateProvider>
           <Sidebar />
           <main className="flex-1 flex flex-col min-w-0 overflow-y-auto w-full">

@@ -160,7 +160,7 @@ export default function CreateCampaignPage() {
       const res = await fetch('/api/tags', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: tagSearch.trim(), color: '#8BE600' }),
+        body: JSON.stringify({ name: tagSearch.trim(), color: '#2E9E5B' }),
       });
       const data = await res.json();
       if (data.success && data.data) {
@@ -344,11 +344,11 @@ export default function CreateCampaignPage() {
     <>
       <Header title="New Email Campaign" subtitle="Compose and broadcast your newsletter" />
 
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6 sm:space-y-8">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Link
             href="/campaigns"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Campaigns</span>
@@ -357,9 +357,9 @@ export default function CreateCampaignPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => setShowPreviewModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-200 rounded-xl  transition-all"
             >
-              <Eye className="w-3.5 h-3.5 text-slate-500" />
+              <Eye className="w-3.5 h-3.5 text-stone-500" />
               <span>Preview</span>
             </button>
             <button
@@ -372,25 +372,25 @@ export default function CreateCampaignPage() {
             <button
               onClick={handleSaveDraft}
               disabled={isSavingDraft}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-200 rounded-xl  transition-all"
             >
-              <Save className="w-3.5 h-3.5 text-slate-500" />
+              <Save className="w-3.5 h-3.5 text-stone-500" />
               <span>{isSavingDraft ? 'Saving...' : 'Save Draft'}</span>
             </button>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl shadow-sm">
-              <span className="text-slate-500">Send at</span>
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 bg-white border border-stone-200 rounded-xl ">
+              <span className="text-stone-500">Send at</span>
               <input
                 type="datetime-local"
                 value={scheduleAt}
                 onChange={(e) => setScheduleAt(e.target.value)}
                 aria-label="Scheduled send time (leave empty to send now)"
-                className="bg-transparent text-xs text-slate-800 focus:outline-none"
+                className="bg-transparent text-xs text-stone-800 focus:outline-none"
               />
               {scheduleAt && (
                 <button
                   type="button"
                   onClick={() => setScheduleAt('')}
-                  className="text-slate-400 hover:text-slate-700"
+                  className="text-stone-400 hover:text-stone-700"
                   aria-label="Clear scheduled time"
                 >
                   ×
@@ -400,11 +400,11 @@ export default function CreateCampaignPage() {
             <button
               onClick={handleSendBroadcast}
               disabled={isSending || recipientCount === 0}
-              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-[#0B0B0B] bg-[#8BE600] hover:bg-[#7cd300] disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-xs transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#1A1A1A] hover:bg-black disabled:opacity-50 disabled:cursor-not-allowed rounded-xl  transition-all "
             >
               {isSending ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B0B0B]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>{scheduleAt ? 'Scheduling...' : 'Broadcasting...'}</span>
                 </>
               ) : (
@@ -428,46 +428,46 @@ export default function CreateCampaignPage() {
           {/* Main Column: Subject & Editor */}
           <div className="lg:col-span-2 space-y-6">
             {/* Subject and Title */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+            <div className="bg-white p-6 rounded-2xl border border-stone-200/80  space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Campaign Name (Internal)</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1.5">Campaign Name (Internal)</label>
                 <input
                   type="text"
                   placeholder="e.g. October Feature Announcement"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-slate-700">Subject Line</label>
-                  <span className="text-[11px] text-slate-400">Supports merge fields</span>
+                  <label className="text-xs font-medium text-stone-700">Subject Line</label>
+                  <span className="text-[11px] text-stone-400">Supports merge fields</span>
                 </div>
                 <input
                   type="text"
                   placeholder="e.g. Special update for {{firstName}}! 🌟"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
+                  className="w-full px-3.5 py-2 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Preview Text (Inbox Snippet)</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1.5">Preview Text (Inbox Snippet)</label>
                 <input
                   type="text"
                   placeholder="Brief preview visible in inbox preview before opening..."
                   value={previewText}
                   onChange={(e) => setPreviewText(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
             </div>
 
             {/* Email Content Editor */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div className="bg-white p-6 rounded-2xl border border-stone-200/80 ">
               <EmailDraftEditor draft={draft} rows={16} showPreview={false} />
             </div>
           </div>
@@ -475,13 +475,13 @@ export default function CreateCampaignPage() {
           {/* Sidebar: Audience & Sender */}
           <div className="space-y-6">
             {/* Audience Card */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+            <div className="bg-white p-6 rounded-2xl border border-stone-200/80  space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <h3 className="text-sm font-medium text-stone-800 flex items-center gap-2">
                   <Users className="w-4 h-4 text-indigo-600" />
                   Audience Targeting
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
                   {isCalculatingCount ? (
                     <Loader2 className="w-3 h-3 animate-spin text-indigo-600" />
                   ) : (
@@ -496,7 +496,7 @@ export default function CreateCampaignPage() {
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
                     audienceType === 'ALL'
                       ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      : 'border-stone-200 hover:bg-stone-50 text-stone-700'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -516,7 +516,7 @@ export default function CreateCampaignPage() {
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
                     audienceType === 'TAGS'
                       ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      : 'border-stone-200 hover:bg-stone-50 text-stone-700'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -536,7 +536,7 @@ export default function CreateCampaignPage() {
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
                     audienceType === 'SEGMENT'
                       ? 'border-indigo-600 bg-indigo-50/40 text-indigo-900'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      : 'border-stone-200 hover:bg-stone-50 text-stone-700'
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -554,13 +554,13 @@ export default function CreateCampaignPage() {
 
               {/* Searchable Tag Picker from Database */}
               {audienceType === 'TAGS' && (
-                <div className="p-4 bg-slate-50/90 rounded-2xl border border-slate-200/90 space-y-3">
+                <div className="p-4 bg-stone-50/90 rounded-2xl border border-stone-200/90 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider block">
+                      <span className="text-[11px] font-semibold text-stone-700  block">
                         Search &amp; Select Tags
                       </span>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-stone-400 mt-0.5">
                         Target subscribers attached to any of the selected database tags
                       </p>
                     </div>
@@ -568,7 +568,7 @@ export default function CreateCampaignPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedTags([])}
-                        className="text-[11px] font-bold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
+                        className="text-[11px] font-medium text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
                       >
                         Clear All ({selectedTags.length})
                       </button>
@@ -577,14 +577,14 @@ export default function CreateCampaignPage() {
 
                   {/* Selected Tags Dismissible Chips */}
                   {selectedTags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+                    <div className="flex flex-wrap items-center gap-1.5 p-2 bg-white rounded-xl border border-stone-200/80 ">
                       {selectedTags.map((tagName) => {
                         const tagObj = availableTags.find((t) => t.name === tagName);
                         const tagColor = tagObj?.color || '#6366f1';
                         return (
                           <span
                             key={tagName}
-                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-900 border border-indigo-200/80 shadow-2xs group"
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-900 border border-indigo-200/80  group"
                           >
                             <span
                               className="w-2 h-2 rounded-full shrink-0"
@@ -609,21 +609,21 @@ export default function CreateCampaignPage() {
 
                   {/* Database Search Input */}
                   <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={tagSearch}
                       onChange={(e) => setTagSearch(e.target.value)}
                       placeholder="Search tags from database (e.g. newsletter, vip, customer)..."
-                      className="w-full pl-9 pr-9 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] transition-all shadow-2xs"
+                      className="w-full pl-9 pr-9 py-2 text-xs font-semibold bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 transition-all "
                     />
                     {isSearchingTags ? (
-                      <Loader2 className="w-3.5 h-3.5 text-[#8BE600] animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+                      <Loader2 className="w-3.5 h-3.5 text-[#2E9E5B] animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
                     ) : tagSearch ? (
                       <button
                         type="button"
                         onClick={() => setTagSearch('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -637,17 +637,17 @@ export default function CreateCampaignPage() {
                     );
 
                     return (
-                      <div className="max-h-52 overflow-y-auto space-y-1 rounded-xl bg-white border border-slate-200/80 p-2 divide-y divide-slate-100">
+                      <div className="max-h-52 overflow-y-auto space-y-1 rounded-xl bg-white border border-stone-200/80 p-2 divide-y divide-stone-100">
                         {filtered.length === 0 ? (
-                          <div className="py-6 text-center text-xs text-slate-500">
+                          <div className="py-6 text-center text-xs text-stone-500">
                             {tagSearch ? (
                               <div className="space-y-2">
-                                <p className="text-slate-600">No tag found matching &quot;{tagSearch}&quot;</p>
+                                <p className="text-stone-600">No tag found matching &quot;{tagSearch}&quot;</p>
                                 <button
                                   type="button"
                                   onClick={handleQuickCreateTag}
                                   disabled={isCreatingTag}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-colors  disabled:opacity-50 cursor-pointer"
                                 >
                                   {isCreatingTag ? (
                                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -677,8 +677,8 @@ export default function CreateCampaignPage() {
                                 }}
                                 className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors ${
                                   isSelected
-                                    ? 'bg-indigo-50/70 text-indigo-950 font-bold'
-                                    : 'hover:bg-slate-50 text-slate-700'
+                                    ? 'bg-indigo-50/70 text-indigo-950 font-medium'
+                                    : 'hover:bg-stone-50 text-stone-700'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
@@ -686,7 +686,7 @@ export default function CreateCampaignPage() {
                                     className={`w-4 h-4 rounded-md flex items-center justify-center border transition-all ${
                                       isSelected
                                         ? 'bg-indigo-600 border-indigo-600 text-white'
-                                        : 'border-slate-300 bg-white'
+                                        : 'border-stone-300 bg-white'
                                     }`}
                                   >
                                     {isSelected && <Check className="w-3 h-3" />}
@@ -701,7 +701,7 @@ export default function CreateCampaignPage() {
                                 </div>
 
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                                  <span className="text-[11px] font-semibold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">
                                     {contactCount} {contactCount === 1 ? 'contact' : 'contacts'}
                                   </span>
                                 </div>
@@ -713,12 +713,12 @@ export default function CreateCampaignPage() {
                     );
                   })()}
 
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-stone-400">
                     <span>Targeting tags: {selectedTags.length} active</span>
                     <Link
                       href="/tags"
                       target="_blank"
-                      className="font-bold text-slate-600 hover:text-slate-900 underline flex items-center gap-1"
+                      className="font-medium text-stone-600 hover:text-stone-900 underline flex items-center gap-1"
                     >
                       Manage Tags Page
                     </Link>
@@ -728,15 +728,15 @@ export default function CreateCampaignPage() {
 
               {/* Segment Picker */}
               {audienceType === 'SEGMENT' && (
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Choose Segment</span>
+                <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 space-y-2">
+                  <span className="text-[11px] font-medium text-stone-500  block">Choose Segment</span>
                   {availableSegments.length === 0 ? (
-                    <p className="text-xs text-slate-400">No saved segments. Create one in Segments tab.</p>
+                    <p className="text-xs text-stone-400">No saved segments. Create one in Segments tab.</p>
                   ) : (
                     <select
                       value={selectedSegmentId}
                       onChange={(e) => setSelectedSegmentId(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="w-full px-3 py-2 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     >
                       <option value="">Select a segment...</option>
                       {availableSegments.map((s) => (
@@ -751,26 +751,26 @@ export default function CreateCampaignPage() {
             </div>
 
             {/* Sender Identity Card */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-slate-800">Sender Identity</h3>
+            <div className="bg-white p-6 rounded-2xl border border-stone-200/80  space-y-4">
+              <h3 className="text-sm font-medium text-stone-800">Sender Identity</h3>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">From Name</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">From Name</label>
                 <input
                   type="text"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-3.5 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">From Email Address</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1">From Email Address</label>
                 <input
                   type="email"
                   value={senderEmail}
                   onChange={(e) => setSenderEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full px-3.5 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
             </div>
@@ -786,13 +786,13 @@ export default function CreateCampaignPage() {
         icon={<Eye />}
         size="2xl"
         headerExtra={
-          <div className="flex items-center bg-white p-1 rounded-lg border border-slate-200" role="group" aria-label="Preview device">
+          <div className="flex items-center bg-white p-1 rounded-lg border border-stone-200" role="group" aria-label="Preview device">
             <button
               type="button"
               onClick={() => setPreviewDevice('desktop')}
               aria-pressed={previewDevice === 'desktop'}
               className={`px-2.5 py-1 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
-                previewDevice === 'desktop' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                previewDevice === 'desktop' ? 'bg-indigo-600 text-white' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Monitor className="w-3 h-3" aria-hidden="true" />
@@ -803,7 +803,7 @@ export default function CreateCampaignPage() {
               onClick={() => setPreviewDevice('mobile')}
               aria-pressed={previewDevice === 'mobile'}
               className={`px-2.5 py-1 text-xs font-medium rounded-md flex items-center gap-1 transition-colors ${
-                previewDevice === 'mobile' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                previewDevice === 'mobile' ? 'bg-indigo-600 text-white' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Smartphone className="w-3 h-3" aria-hidden="true" />
@@ -812,14 +812,14 @@ export default function CreateCampaignPage() {
           </div>
         }
       >
-        <ModalBody className="bg-slate-100 flex justify-center">
+        <ModalBody className="bg-stone-100 flex justify-center">
           <div
-            className={`bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden transition-all duration-200 ${
+            className={`bg-white rounded-xl shadow-lg border border-stone-200 overflow-hidden transition-all duration-200 ${
               previewDevice === 'mobile' ? 'w-[375px]' : 'w-full max-w-2xl'
             }`}
           >
             {/* Mock Browser/Client Header */}
-            <div className="p-3 bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+            <div className="p-3 bg-stone-50 border-b border-stone-200 text-xs text-stone-600">
               <p>
                 <strong>From:</strong> {senderName} &lt;{senderEmail}&gt;
               </p>
@@ -848,14 +848,14 @@ export default function CreateCampaignPage() {
       >
         <ModalBody className="space-y-4">
           <div>
-            <label htmlFor="test-email" className="block text-xs font-bold text-slate-700 mb-1">Destination Email</label>
+            <label htmlFor="test-email" className="block text-xs font-medium text-stone-700 mb-1">Destination Email</label>
             <input
               id="test-email"
               type="email"
               placeholder="you@example.com"
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full px-3.5 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
 
@@ -882,7 +882,7 @@ export default function CreateCampaignPage() {
           <button
             type="button"
             onClick={() => setShowTestModal(false)}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+            className="px-4 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 rounded-xl transition-colors"
           >
             Close
           </button>
@@ -890,7 +890,7 @@ export default function CreateCampaignPage() {
             type="button"
             onClick={handleSendTest}
             disabled={isSendingTest}
-            className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shadow-md shadow-indigo-600/20 transition-all"
+            className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shadow-md shadow-indigo-600/20 transition-all"
           >
             {isSendingTest ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Send className="w-3.5 h-3.5" aria-hidden="true" />}
             <span>Send Test Now</span>

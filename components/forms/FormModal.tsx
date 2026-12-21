@@ -169,7 +169,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
 
           {/* Form Type Selection */}
           <fieldset>
-            <legend className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+            <legend className="block text-xs font-medium text-stone-700  mb-2">
               Form Format
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
@@ -185,19 +185,19 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                   aria-pressed={type === opt.id}
                   className={`p-3 rounded-2xl border text-left transition-all ${
                     type === opt.id
-                      ? 'border-[#8BE600] bg-[#8BE600]/10 ring-2 ring-[#8BE600]'
-                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      ? 'border-[#1A1A1A] bg-[#E9F4EC] ring-2 ring-[#1A1A1A]/15'
+                      : 'border-stone-200 hover:border-stone-300 bg-white'
                   }`}
                 >
-                  <p className="text-xs font-bold text-slate-900">{opt.title}</p>
-                  <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">{opt.desc}</p>
+                  <p className="text-xs font-medium text-stone-900">{opt.title}</p>
+                  <p className="text-[10px] text-stone-500 mt-0.5 leading-tight">{opt.desc}</p>
                 </button>
               ))}
             </div>
           </fieldset>
 
           <div>
-            <label htmlFor="form-name" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor="form-name" className="block text-xs font-medium text-stone-700  mb-1.5">
               Internal Form Name
             </label>
             <input
@@ -207,13 +207,13 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Blog Sidebar Newsletter Form"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="form-title" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="form-title" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Headline Title
               </label>
               <input
@@ -223,12 +223,12 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Subscribe to our newsletter"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
               />
             </div>
 
             <div>
-              <label htmlFor="form-button-text" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="form-button-text" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Button Text
               </label>
               <input
@@ -238,13 +238,13 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                 value={buttonText}
                 onChange={(e) => setButtonText(e.target.value)}
                 placeholder="Subscribe"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="form-description" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor="form-description" className="block text-xs font-medium text-stone-700  mb-1.5">
               Description / Value Proposition
             </label>
             <textarea
@@ -253,20 +253,20 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Join 10,000+ creators getting our weekly actionable advice."
-              className="w-full px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+              className="w-full px-4 py-2 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="form-tag" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="form-tag" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Auto-Assign Tag to Subscribers
               </label>
               <select
                 id="form-tag"
                 value={tagId}
                 onChange={(e) => setTagId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
               >
                 <option value="">-- No Tag (General List) --</option>
                 {tags.map((t) => (
@@ -278,7 +278,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
             </div>
 
             <div>
-              <label htmlFor="form-redirect-url" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label htmlFor="form-redirect-url" className="block text-xs font-medium text-stone-700  mb-1.5">
                 Redirect URL (Optional)
               </label>
               <input
@@ -287,21 +287,21 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                 value={redirectUrl}
                 onChange={(e) => setRedirectUrl(e.target.value)}
                 placeholder="https://yoursite.com/thank-you"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
               />
             </div>
           </div>
 
-          <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 cursor-pointer">
+          <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-4 cursor-pointer">
             <input
               type="checkbox"
               checked={doubleOptIn}
               onChange={(e) => setDoubleOptIn(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#518a00]"
+              className="mt-0.5 h-4 w-4 accent-[#1F7A43]"
             />
             <span>
-              <span className="block text-sm font-bold text-slate-900">Require email confirmation (double opt-in)</span>
-              <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
+              <span className="block text-sm font-medium text-stone-900">Require email confirmation (double opt-in)</span>
+              <span className="block text-xs text-stone-500 mt-0.5 leading-relaxed">
                 New signups get a confirmation email and only join your list, receive the tag and start automations
                 after they click the link. Keeps typos and fake addresses out.
               </span>
@@ -309,12 +309,12 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
           </label>
 
           {doubleOptIn && (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+            <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 space-y-3.5">
               <div>
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                <h4 className="text-xs font-medium text-stone-900 ">
                   Customize Confirmation Email
                 </h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-stone-500 mt-0.5">
                   Customize the confirmation email for this form. Leave blank to use global default settings.
                 </p>
               </div>
@@ -322,7 +322,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               <div>
                 <label
                   htmlFor="form-opt-in-template"
-                  className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                  className="block text-xs font-medium text-stone-700  mb-1"
                 >
                   Pre-created Email Template (Optional)
                 </label>
@@ -339,7 +339,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                       }
                     }
                   }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
                 >
                   <option value="">-- Use Default Confirmation Layout --</option>
                   {templates.map((t) => (
@@ -349,11 +349,11 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                   ))}
                 </select>
                 {optInTemplateId ? (
-                  <p className="text-[11px] text-emerald-700 mt-1">
+                  <p className="text-[11px] text-[#6E6A64] mt-1">
                     ✓ Using pre-created template design. Confirmation link will be auto-injected if not present.
                   </p>
                 ) : (
-                  <p className="text-[10px] text-slate-400 mt-1">
+                  <p className="text-[10px] text-stone-400 mt-1">
                     Select a saved template from your library, or customize the fields below.
                   </p>
                 )}
@@ -362,7 +362,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               <div>
                 <label
                   htmlFor="form-opt-in-subject"
-                  className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                  className="block text-xs font-medium text-stone-700  mb-1"
                 >
                   Confirmation Email Subject
                 </label>
@@ -372,16 +372,16 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                   value={optInSubject}
                   onChange={(e) => setOptInSubject(e.target.value)}
                   placeholder="Please confirm your subscription to {{senderName}}"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                  className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">Available variables: <code>{'{{senderName}}'}</code>, <code>{'{{firstName}}'}</code></p>
+                <p className="text-[10px] text-stone-400 mt-1">Available variables: <code>{'{{senderName}}'}</code>, <code>{'{{firstName}}'}</code></p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="form-opt-in-heading"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                    className="block text-xs font-medium text-stone-700  mb-1"
                   >
                     Email Heading
                   </label>
@@ -391,14 +391,14 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                     value={optInHeading}
                     onChange={(e) => setOptInHeading(e.target.value)}
                     placeholder="Confirm your subscription"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                    className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="form-opt-in-button-text"
-                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                    className="block text-xs font-medium text-stone-700  mb-1"
                   >
                     Confirmation Button Text
                   </label>
@@ -408,7 +408,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                     value={optInButtonText}
                     onChange={(e) => setOptInButtonText(e.target.value)}
                     placeholder="Yes, subscribe me"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                    className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
                   />
                 </div>
               </div>
@@ -416,7 +416,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               <div>
                 <label
                   htmlFor="form-opt-in-message"
-                  className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1"
+                  className="block text-xs font-medium text-stone-700  mb-1"
                 >
                   Custom Message / Instructions
                 </label>
@@ -426,14 +426,14 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
                   value={optInMessage}
                   onChange={(e) => setOptInMessage(e.target.value)}
                   placeholder="Please confirm that you want to receive emails from {{senderName}}."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent bg-white"
+                  className="w-full px-3.5 py-2 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent bg-white"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label htmlFor="form-success-message" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor="form-success-message" className="block text-xs font-medium text-stone-700  mb-1.5">
               Success Message
             </label>
             <input
@@ -442,7 +442,7 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
               value={successMessage}
               onChange={(e) => setSuccessMessage(e.target.value)}
               placeholder="Thank you for subscribing! Check your inbox."
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#8BE600] focus:border-transparent"
+              className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm font-medium text-stone-900 focus:outline-hidden focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-transparent"
             />
           </div>
         </ModalBody>
@@ -452,14 +452,14 @@ export function FormModal({ isOpen, onClose, onSaved, form }: FormModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-all disabled:opacity-50 shadow-sm cursor-pointer"
+            className="px-5 py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-all disabled:opacity-50  cursor-pointer"
           >
             {saving ? 'Saving...' : form ? 'Update Form' : 'Create Form'}
           </button>

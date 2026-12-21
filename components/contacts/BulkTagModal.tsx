@@ -79,7 +79,7 @@ export function BulkTagModal({
           )}
 
           <fieldset>
-            <legend className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
+            <legend className="block text-xs font-semibold  text-stone-600 mb-2">
               Action
             </legend>
             <div className="grid grid-cols-2 gap-2">
@@ -89,8 +89,8 @@ export function BulkTagModal({
                 aria-pressed={action === 'add'}
                 className={`py-2 px-3 text-xs font-medium rounded-xl border transition-all ${
                   action === 'add'
-                    ? 'bg-[#8BE600]/15 border-[#8BE600] text-[#111111] font-bold'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-[#E9F4EC] border-[#1A1A1A] text-[#1A1A1A] font-medium'
+                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
                 }`}
               >
                 + Add Tag to selected
@@ -102,7 +102,7 @@ export function BulkTagModal({
                 className={`py-2 px-3 text-xs font-medium rounded-xl border transition-all ${
                   action === 'remove'
                     ? 'bg-rose-50 border-rose-500 text-rose-700 font-semibold'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
                 }`}
               >
                 - Remove Tag from selected
@@ -111,14 +111,14 @@ export function BulkTagModal({
           </fieldset>
 
           <div>
-            <label htmlFor="bulk-tag-select" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="bulk-tag-select" className="block text-xs font-semibold  text-stone-600 mb-1.5">
               Select Tag
             </label>
             <select
               id="bulk-tag-select"
               value={selectedTagId}
               onChange={(e) => setSelectedTagId(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white text-slate-800"
+              className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white text-stone-800"
             >
               {availableTags.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -133,16 +133,16 @@ export function BulkTagModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 font-medium transition-colors"
+            className="px-4 py-2 text-sm text-stone-600 hover:text-stone-800 font-medium transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !selectedTagId}
-            className="px-5 py-2.5 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 disabled:opacity-50"
+            className="px-5 py-2.5 bg-[#1A1A1A] hover:bg-black text-white rounded-xl text-sm font-medium  transition-all flex items-center gap-2 disabled:opacity-50"
           >
-            {isSubmitting && <Loader2 className="w-4 h-4 animate-spin text-[#0B0B0B]" aria-hidden="true" />}
+            {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             {action === 'add' ? 'Apply Tag' : 'Remove Tag'}
           </button>
         </ModalFooter>

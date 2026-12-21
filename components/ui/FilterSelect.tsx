@@ -22,17 +22,17 @@ export function FilterSelect({ label, value, onChange, emptyValue = 'ALL', class
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full h-10 appearance-none truncate rounded-xl border pl-3.5 pr-10 text-xs font-semibold shadow-xs transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4d7f00]/40 ${
+        className={`w-full h-10 appearance-none truncate rounded-xl border pl-3.5 pr-10 text-xs font-semibold  transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1F7A43]/40 ${
           active
-            ? 'border-[#8BE600] bg-[#8BE600]/10 text-[#111111]'
-            : 'border-[#E5E5DF] bg-white text-slate-700 hover:border-slate-300'
+            ? 'border-[#1A1A1A] bg-[#E9F4EC] text-[#1A1A1A]'
+            : 'border-[#E9E4DD] bg-white text-stone-700 hover:border-stone-300'
         }`}
       >
         {children}
       </select>
       <ChevronDown
         aria-hidden="true"
-        className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 ${active ? 'text-[#3d6b00]' : 'text-slate-400'}`}
+        className={`pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 ${active ? 'text-[#1F7A43]' : 'text-stone-400'}`}
       />
     </div>
   );

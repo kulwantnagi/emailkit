@@ -346,7 +346,7 @@ export default function ContactsPage() {
       title: 'Delete subscriber?',
       description: (
         <>
-          <span className="font-semibold text-slate-900">{contact.email}</span> will be permanently
+          <span className="font-semibold text-stone-900">{contact.email}</span> will be permanently
           removed from your list. This cannot be undone.
         </>
       ),
@@ -370,7 +370,7 @@ export default function ContactsPage() {
       title: 'Delete tag?',
       description: (
         <>
-          The tag <span className="font-semibold text-slate-900">{tag.name}</span> will be removed
+          The tag <span className="font-semibold text-stone-900">{tag.name}</span> will be removed
           from every subscriber that has it. The subscribers themselves are not deleted.
         </>
       ),
@@ -395,7 +395,7 @@ export default function ContactsPage() {
       title: 'Delete segment?',
       description: (
         <>
-          The segment <span className="font-semibold text-slate-900">{seg.name}</span> will be
+          The segment <span className="font-semibold text-stone-900">{seg.name}</span> will be
           deleted. Subscribers in it are not deleted.
         </>
       ),
@@ -468,10 +468,10 @@ export default function ContactsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="min-h-screen">
       <Header title="Subscribers" subtitle="Single-list audience management with Kit-style static Tags and dynamic Segments" />
 
-      <main className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Kit-Style Top Navigation Tabs */}
         <SubscriberNavTabs
           totalSubscribers={stats.total}
@@ -481,22 +481,22 @@ export default function ContactsPage() {
         {/* Clean Single-Row Action Toolbar */}
         <div className="flex items-center justify-end gap-2.5 flex-wrap sm:flex-nowrap">
             {/* Unified Segmented Data & Taxonomy Tools */}
-            <div className="inline-flex items-center bg-white rounded-xl border border-slate-200/90 p-0.5 shadow-2xs divide-x divide-slate-100">
+            <div className="inline-flex items-center bg-white rounded-xl border border-stone-200/90 p-0.5  divide-x divide-stone-100">
               <button
                 onClick={() => setShowImportModal(true)}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-700 hover:text-stone-950 hover:bg-stone-50 rounded-lg transition-colors flex items-center gap-1.5"
                 title="Import subscribers from CSV"
               >
-                <Upload className="w-3.5 h-3.5 text-slate-400" />
+                <Upload className="w-3.5 h-3.5 text-stone-400" />
                 <span>Import</span>
               </button>
 
               <button
                 onClick={handleExportCSV}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-700 hover:text-stone-950 hover:bg-stone-50 rounded-lg transition-colors flex items-center gap-1.5"
                 title="Export subscribers as CSV"
               >
-                <Download className="w-3.5 h-3.5 text-slate-400" />
+                <Download className="w-3.5 h-3.5 text-stone-400" />
                 <span>Export</span>
               </button>
 
@@ -505,10 +505,10 @@ export default function ContactsPage() {
                   setEditingTag(null);
                   setShowTagModal(true);
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-700 hover:text-stone-950 hover:bg-stone-50 rounded-lg transition-colors flex items-center gap-1.5"
                 title="Create a new tag"
               >
-                <TagIcon className="w-3.5 h-3.5 text-slate-400" />
+                <TagIcon className="w-3.5 h-3.5 text-stone-400" />
                 <span>Tag</span>
               </button>
 
@@ -517,22 +517,22 @@ export default function ContactsPage() {
                   setEditingSegment(null);
                   setShowSegmentModal(true);
                 }}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-700 hover:text-stone-950 hover:bg-stone-50 rounded-lg transition-colors flex items-center gap-1.5"
                 title="Create a new dynamic segment"
               >
-                <Layers className="w-3.5 h-3.5 text-slate-400" />
+                <Layers className="w-3.5 h-3.5 text-stone-400" />
                 <span>Segment</span>
               </button>
 
               <button
                 onClick={() => setShowColdPruningModal(true)}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-cyan-700 hover:bg-cyan-50/60 rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 text-xs font-semibold text-stone-700 hover:text-cyan-700 hover:bg-cyan-50/60 rounded-lg transition-colors flex items-center gap-1.5"
                 title="Clean cold/inactive subscribers to protect deliverability"
               >
                 <Snowflake className="w-3.5 h-3.5 text-cyan-600" />
                 <span>Clean Cold</span>
                 {coldCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-cyan-100 text-cyan-800 border border-cyan-200">
                     {coldCount}
                   </span>
                 )}
@@ -541,12 +541,12 @@ export default function ContactsPage() {
               <button
                 onClick={handleRefreshScores}
                 disabled={refreshingScores}
-                className="px-2.5 py-1.5 text-xs font-semibold text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50"
+                className="px-2.5 py-1.5 text-xs font-semibold text-stone-400 hover:text-stone-900 hover:bg-stone-50 rounded-lg transition-colors disabled:opacity-50"
                 title="Recalculate 1-5 Star Engagement Scores"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
-                    refreshingScores ? 'animate-spin text-[#8BE600]' : ''
+                    refreshingScores ? 'animate-spin text-[#2E9E5B]' : ''
                   }`}
                 />
               </button>
@@ -555,7 +555,7 @@ export default function ContactsPage() {
             {/* Standout Primary Action CTA */}
             <button
               onClick={() => setShowAddContactModal(true)}
-              className="px-4 py-2 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 transition-all active:scale-95 shrink-0"
+              className="px-4 py-2 bg-[#1A1A1A] hover:bg-black text-white text-xs font-medium rounded-xl  flex items-center gap-2 transition-all  shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               <span>Add Subscriber</span>
@@ -564,29 +564,29 @@ export default function ContactsPage() {
 
         {/* Quick KPI stats row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-stone-500">
               Total Subscribers
             </p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">{stats.total}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{stats.total}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <UserCheck className="w-3.5 h-3.5" /> Active Subscribed
             </p>
-            <p className="text-2xl font-bold text-emerald-700 mt-1">{stats.subscribed}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{stats.subscribed}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-purple-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <Layers className="w-3.5 h-3.5" /> Segments
             </p>
-            <p className="text-2xl font-bold text-purple-700 mt-1">{segments.length}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{segments.length}</p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 flex items-center gap-1">
+          <div className="bg-white p-4 rounded-xl border border-stone-200/80 ">
+            <p className="text-[11px] font-semibold  text-[#6E6A64] flex items-center gap-1">
               <TagIcon className="w-3.5 h-3.5" /> Tags
             </p>
-            <p className="text-2xl font-bold text-indigo-700 mt-1">{tags.length}</p>
+            <p className="text-2xl font-medium text-[#1A1A1A] mt-1">{tags.length}</p>
           </div>
         </div>
 
@@ -595,15 +595,15 @@ export default function ContactsPage() {
           {/* Main Table Column */}
           <div className="flex-1 min-w-0 space-y-4 w-full">
             {/* Active Audience Banner / Context */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white p-4 rounded-2xl border border-stone-200/80  flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {activeFilter.type === 'all' && (
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-medium text-stone-900">
                       All Subscribers
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 font-semibold">
                       {stats.filteredCount.toLocaleString()} {stats.filteredCount === 1 ? 'subscriber' : 'subscribers'}
                     </span>
                   </div>
@@ -615,10 +615,10 @@ export default function ContactsPage() {
                       className="w-3 h-3 rounded-full"
                       style={{ backgroundColor: activeFilter.tag.color }}
                     />
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-medium text-stone-900">
                       Tag: {activeFilter.tag.name}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/60">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium border border-indigo-200/60">
                       {stats.filteredCount.toLocaleString()} subscribers
                     </span>
                     <button
@@ -626,7 +626,7 @@ export default function ContactsPage() {
                         setEditingTag(activeFilter.tag);
                         setShowTagModal(true);
                       }}
-                      className="text-xs text-slate-500 hover:text-indigo-600 font-medium flex items-center gap-1 ml-1"
+                      className="text-xs text-stone-500 hover:text-indigo-600 font-medium flex items-center gap-1 ml-1"
                     >
                       <Edit2 className="w-3 h-3" /> Edit Tag
                     </button>
@@ -636,10 +636,10 @@ export default function ContactsPage() {
                 {activeFilter.type === 'segment' && (
                   <div className="flex items-center gap-2 flex-wrap">
                     <div className="w-3 h-3 rounded-full bg-purple-600" />
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-medium text-stone-900">
                       Segment: {activeFilter.segment.name}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-bold border border-purple-200/60">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-medium border border-purple-200/60">
                       {stats.filteredCount.toLocaleString()} subscribers
                     </span>
                     <button
@@ -647,7 +647,7 @@ export default function ContactsPage() {
                         setEditingSegment(activeFilter.segment);
                         setShowSegmentModal(true);
                       }}
-                      className="text-xs text-slate-500 hover:text-purple-600 font-medium flex items-center gap-1 ml-1"
+                      className="text-xs text-stone-500 hover:text-purple-600 font-medium flex items-center gap-1 ml-1"
                     >
                       <Edit2 className="w-3 h-3" /> Edit Segment
                     </button>
@@ -658,7 +658,7 @@ export default function ContactsPage() {
               {activeFilter.type !== 'all' && (
                 <button
                   onClick={() => setActiveFilter({ type: 'all' })}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 self-start sm:self-auto"
+                  className="text-xs font-semibold text-stone-500 hover:text-stone-800 bg-stone-100 hover:bg-stone-200 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1 self-start sm:self-auto"
                 >
                   <X className="w-3.5 h-3.5" /> Back to All Subscribers
                 </button>
@@ -668,13 +668,13 @@ export default function ContactsPage() {
             {/* Filter & Search Bar */}
             <div className="flex flex-col gap-2.5">
               <form onSubmit={handleSearchSubmit} className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search by email or name..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-800 shadow-xs"
+                  className="w-full pl-9 pr-4 py-2 bg-white border border-stone-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-stone-800 "
                 />
               </form>
 
@@ -745,7 +745,7 @@ export default function ContactsPage() {
                       setSourceFilter('ALL');
                       setValidationFilter('ALL');
                     }}
-                    className="self-start inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900"
+                    className="self-start inline-flex items-center gap-1 text-xs font-semibold text-stone-500 hover:text-stone-900"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                     Clear filters
@@ -756,7 +756,7 @@ export default function ContactsPage() {
 
             {/* Floating Bulk Action Bar */}
             {selectedContactIds.length > 0 && (
-              <div className="p-3 bg-slate-900 text-white rounded-xl shadow-lg flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              <div className="p-3 bg-stone-900 text-white rounded-xl shadow-lg flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-150">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-xs font-semibold">
@@ -782,7 +782,7 @@ export default function ContactsPage() {
                   </button>
                   <button
                     onClick={() => setSelectedContactIds([])}
-                    className="text-xs text-slate-400 hover:text-white px-2 py-1"
+                    className="text-xs text-stone-400 hover:text-white px-2 py-1"
                   >
                     Deselect
                   </button>
@@ -791,11 +791,11 @@ export default function ContactsPage() {
             )}
 
             {/* Subscribers Table */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500 uppercase tracking-wider font-semibold">
+                    <tr className="border-b border-stone-100 bg-stone-50/70 text-stone-500  font-semibold">
                       <th className="py-2.5 pl-3.5 pr-2 w-8">
                         <input
                           type="checkbox"
@@ -804,7 +804,7 @@ export default function ContactsPage() {
                             selectedContactIds.length === contacts.length
                           }
                           onChange={(e) => handleSelectAll(e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500"
                         />
                       </th>
                       <th className="py-2.5 px-3">Subscriber</th>
@@ -818,20 +818,20 @@ export default function ContactsPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-stone-100">
                     {loading ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center text-slate-400">
+                        <td colSpan={8} className="py-12 text-center text-stone-400">
                           <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-600" />
                           Loading subscribers...
                         </td>
                       </tr>
                     ) : contacts.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center text-slate-500">
-                          <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                          <p className="font-semibold text-slate-700">No subscribers found</p>
-                          <p className="text-xs text-slate-400 mt-0.5">
+                        <td colSpan={8} className="py-12 text-center text-stone-500">
+                          <Users className="w-8 h-8 text-stone-300 mx-auto mb-2" />
+                          <p className="font-semibold text-stone-700">No subscribers found</p>
+                          <p className="text-xs text-stone-400 mt-0.5">
                             {scoreFilter !== 'ALL'
                               ? `No subscribers with ${scoreFilter} star rating.`
                               : activeFilter.type !== 'all'
@@ -847,7 +847,7 @@ export default function ContactsPage() {
                           <tr
                             key={contact.id}
                             onClick={() => setSelectedContactForDetail(contact.id)}
-                            className={`hover:bg-[#8BE600]/10 cursor-pointer transition-colors group ${
+                            className={`hover:bg-[#E9F4EC] cursor-pointer transition-colors group ${
                               isSelected ? 'bg-indigo-50/40' : ''
                             }`}
                           >
@@ -856,34 +856,34 @@ export default function ContactsPage() {
                                 type="checkbox"
                                 checked={isSelected}
                                 onChange={() => handleSelectOne(contact.id)}
-                                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                className="rounded border-stone-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                               />
                             </td>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-black flex items-center justify-center text-[10px] shrink-0 border border-slate-200 group-hover:bg-[#8BE600] group-hover:text-[#0B0B0B] transition-colors">
+                                <div className="w-7 h-7 rounded-full bg-stone-100 text-stone-700 font-semibold flex items-center justify-center text-[10px] shrink-0 border border-stone-200 group-hover:bg-[#1A1A1A] group-hover:text-[#1A1A1A] transition-colors">
                                   {(contact.firstName?.[0] || contact.email[0]).toUpperCase()}
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
-                                    <p className="font-bold text-slate-900 group-hover:text-black group-hover:underline truncate max-w-[130px] sm:max-w-[170px] xl:max-w-[220px]">
+                                    <p className="font-medium text-stone-900 group-hover:text-black group-hover:underline truncate max-w-[130px] sm:max-w-[170px] xl:max-w-[220px]">
                                       {contact.firstName || contact.lastName
                                         ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim()
                                         : contact.email}
                                     </p>
-                                    <span className="opacity-0 group-hover:opacity-100 text-[10px] font-bold text-slate-400 group-hover:text-[#0B0B0B] transition-opacity shrink-0">
+                                    <span className="opacity-0 group-hover:opacity-100 text-[10px] font-medium text-stone-400 group-hover:text-[#1A1A1A] transition-opacity shrink-0">
                                       View →
                                     </span>
                                   </div>
                                   {(contact.firstName || contact.lastName) && (
-                                    <p className="text-[11px] text-slate-400 truncate max-w-[130px] sm:max-w-[170px] xl:max-w-[220px]">
+                                    <p className="text-[11px] text-stone-400 truncate max-w-[130px] sm:max-w-[170px] xl:max-w-[220px]">
                                       {contact.email}
                                     </p>
                                   )}
                                   {contact.emailValidation === 'INVALID' && (
                                     <span
                                       title="A validator found this address undeliverable. It is never emailed."
-                                      className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-50 text-rose-700 border border-rose-200"
+                                      className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium bg-rose-50 text-rose-700 border border-rose-200"
                                     >
                                       Invalid address
                                     </span>
@@ -891,7 +891,7 @@ export default function ContactsPage() {
                                   {contact.emailValidation === 'RISKY' && (
                                     <span
                                       title="Unverifiable, disposable or role address (info@, sales@). Still emailed."
-                                      className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                                      className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber-50 text-amber-700 border border-amber-200"
                                     >
                                       Risky address
                                     </span>
@@ -903,7 +903,7 @@ export default function ContactsPage() {
                               <div className="flex items-center gap-1">
                                 <StarRating score={contact.engagementScore ?? 3} size="sm" />
                                 {contact.engagementScore === 1 && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-cyan-100 text-cyan-800 border border-cyan-200">
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-cyan-100 text-cyan-800 border border-cyan-200">
                                     Cold
                                   </span>
                                 )}
@@ -911,11 +911,11 @@ export default function ContactsPage() {
                             </td>
                             <td className="py-2.5 px-2 whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
                                   contact.status === 'SUBSCRIBED'
                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                                     : contact.status === 'UNSUBSCRIBED'
-                                    ? 'bg-slate-100 text-slate-600'
+                                    ? 'bg-stone-100 text-stone-600'
                                     : 'bg-rose-50 text-rose-700'
                                 }`}
                               >
@@ -924,7 +924,7 @@ export default function ContactsPage() {
                                     contact.status === 'SUBSCRIBED'
                                       ? 'bg-emerald-500'
                                       : contact.status === 'UNSUBSCRIBED'
-                                      ? 'bg-slate-400'
+                                      ? 'bg-stone-400'
                                       : 'bg-rose-500'
                                   }`}
                                 />
@@ -934,7 +934,7 @@ export default function ContactsPage() {
                             <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
                               <div className="flex flex-wrap gap-1 max-w-[130px]">
                                 {contact.tags.length === 0 ? (
-                                  <span className="text-slate-400 italic text-[11px]">No tags</span>
+                                  <span className="text-stone-400 italic text-[11px]">No tags</span>
                                 ) : (
                                   contact.tags.map(({ tag }) => (
                                     <button
@@ -960,22 +960,22 @@ export default function ContactsPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="py-2.5 px-2 text-slate-600 text-[11px] whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-stone-600 text-[11px] whitespace-nowrap">
                               {contact.country ? (
                                 <span title={[contact.city, countryName(contact.country)].filter(Boolean).join(', ')}>
                                   {contact.city ? `${contact.city}, ` : ''}
                                   {contact.country}
                                 </span>
                               ) : (
-                                <span className="text-slate-300">—</span>
+                                <span className="text-stone-300">—</span>
                               )}
                             </td>
-                            <td className="py-2.5 px-2 text-slate-500 text-[11px] whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-stone-500 text-[11px] whitespace-nowrap">
                               <span title={formatDate(contact.createdAt)}>
                                 {formatDateShort(contact.createdAt)}
                               </span>
                               {contact.source && (
-                                <p className="text-[10px] text-slate-400 truncate max-w-[120px]" title={`Source: ${contact.source}`}>
+                                <p className="text-[10px] text-stone-400 truncate max-w-[120px]" title={`Source: ${contact.source}`}>
                                   {contact.source}
                                 </p>
                               )}
@@ -986,7 +986,7 @@ export default function ContactsPage() {
                                   e.stopPropagation();
                                   handleDeleteContact(contact);
                                 }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                 title="Delete subscriber"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1000,8 +1000,8 @@ export default function ContactsPage() {
                 </table>
               </div>
               {pageCount > 1 && (
-                <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 bg-slate-50/50 text-xs">
-                  <span className="text-slate-500">
+                <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-stone-100 bg-stone-50/50 text-xs">
+                  <span className="text-stone-500">
                     Showing {((page - 1) * PAGE_SIZE + 1).toLocaleString()}–
                     {Math.min(page * PAGE_SIZE, stats.filteredCount).toLocaleString()} of{' '}
                     {stats.filteredCount.toLocaleString()}
@@ -1011,18 +1011,18 @@ export default function ContactsPage() {
                       type="button"
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       disabled={page <= 1 || loading}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                      className="px-3 py-1.5 rounded-lg border border-stone-200 bg-white font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
                     >
                       Previous
                     </button>
-                    <span className="px-2 text-slate-500">
+                    <span className="px-2 text-stone-500">
                       Page {page} of {pageCount}
                     </span>
                     <button
                       type="button"
                       onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                       disabled={page >= pageCount || loading}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                      className="px-3 py-1.5 rounded-lg border border-stone-200 bg-white font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
                     >
                       Next
                     </button>
@@ -1039,19 +1039,19 @@ export default function ContactsPage() {
               onClick={() => setActiveFilter({ type: 'all' })}
               className={`w-full p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between ${
                 activeFilter.type === 'all'
-                  ? 'bg-[#8BE600] text-[#0B0B0B] border-[#8BE600] shadow-md shadow-[#8BE600]/20 font-bold'
-                  : 'bg-white hover:bg-[#F7F7F2] text-[#111111] border-[#E5E5DF] shadow-xs'
+                  ? 'bg-[#1A1A1A] text-white border-[#1A1A1A] shadow-md  font-medium'
+                  : 'bg-white hover:bg-[#F7F5F2] text-[#1A1A1A] border-[#E9E4DD] '
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Users className={`w-4 h-4 ${activeFilter.type === 'all' ? 'text-[#0B0B0B]' : 'text-[#73736C]'}`} />
-                <span className="text-xs font-bold">All Subscribers</span>
+                <Users className={`w-4 h-4 ${activeFilter.type === 'all' ? 'text-[#1A1A1A]' : 'text-[#6E6A64]'}`} />
+                <span className="text-xs font-medium">All Subscribers</span>
               </div>
               <span
-                className={`text-xs px-2 py-0.5 rounded-full font-bold ${
+                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                   activeFilter.type === 'all'
-                    ? 'bg-black/15 text-[#0B0B0B]'
-                    : 'bg-[#F7F7F2] text-[#73736C]'
+                    ? 'bg-black/15 text-[#1A1A1A]'
+                    : 'bg-[#F7F5F2] text-[#6E6A64]'
                 }`}
               >
                 {stats.total}
@@ -1059,20 +1059,20 @@ export default function ContactsPage() {
             </button>
 
             {/* Segments Section (Kit style) */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
+              <div className="p-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
                 <button
                   onClick={() => setSegmentsExpanded(!segmentsExpanded)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-purple-600 transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-medium text-stone-800 hover:text-purple-600 transition-colors"
                 >
                   {segmentsExpanded ? (
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                    <ChevronDown className="w-4 h-4 text-stone-400" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
                   )}
                   <Layers className="w-3.5 h-3.5 text-purple-600" />
                   <span>All Segments</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-700 font-bold">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-700 font-medium">
                     {segments.length}
                   </span>
                 </button>
@@ -1098,14 +1098,14 @@ export default function ContactsPage() {
                         placeholder="Filter segments..."
                         value={segmentSearch}
                         onChange={(e) => setSegmentSearch(e.target.value)}
-                        className="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
+                        className="w-full px-2.5 py-1 text-xs bg-stone-50 border border-stone-200 rounded-lg text-stone-700"
                       />
                     </div>
                   )}
 
                   {filteredSegments.length === 0 ? (
                     <div className="p-4 text-center">
-                      <p className="text-xs text-slate-400">No segments created</p>
+                      <p className="text-xs text-stone-400">No segments created</p>
                       <button
                         onClick={() => {
                           setEditingSegment(null);
@@ -1126,8 +1126,8 @@ export default function ContactsPage() {
                           onClick={() => setActiveFilter({ type: 'segment', segment: seg })}
                           className={`group flex items-center justify-between p-2 rounded-xl text-xs cursor-pointer transition-all ${
                             isActive
-                              ? 'bg-purple-50 border border-purple-200 text-purple-900 font-bold'
-                              : 'hover:bg-slate-50 text-slate-700'
+                              ? 'bg-purple-50 border border-purple-200 text-purple-900 font-medium'
+                              : 'hover:bg-stone-50 text-stone-700'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -1136,7 +1136,7 @@ export default function ContactsPage() {
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0 ml-2">
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 font-medium">
                               {seg.subscriberCount ?? 0}
                             </span>
                             <button
@@ -1145,14 +1145,14 @@ export default function ContactsPage() {
                                 setEditingSegment(seg);
                                 setShowSegmentModal(true);
                               }}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-purple-600 transition-opacity"
+                              className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-purple-600 transition-opacity"
                               title="Edit Segment"
                             >
                               <Edit2 className="w-3 h-3" />
                             </button>
                             <button
                               onClick={(e) => handleDeleteSegment(seg, e)}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition-opacity"
+                              className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-rose-600 transition-opacity"
                               title="Delete Segment"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1167,20 +1167,20 @@ export default function ContactsPage() {
             </div>
 
             {/* Tags Section (Kit style) */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
+              <div className="p-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
                 <button
                   onClick={() => setTagsExpanded(!tagsExpanded)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-800 hover:text-indigo-600 transition-colors"
+                  className="flex items-center gap-1.5 text-xs font-medium text-stone-800 hover:text-indigo-600 transition-colors"
                 >
                   {tagsExpanded ? (
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                    <ChevronDown className="w-4 h-4 text-stone-400" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
                   )}
                   <TagIcon className="w-3.5 h-3.5 text-indigo-600" />
                   <span>All Tags</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 font-bold">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 font-medium">
                     {tags.length}
                   </span>
                 </button>
@@ -1206,14 +1206,14 @@ export default function ContactsPage() {
                         placeholder="Filter tags..."
                         value={tagSearch}
                         onChange={(e) => setTagSearch(e.target.value)}
-                        className="w-full px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700"
+                        className="w-full px-2.5 py-1 text-xs bg-stone-50 border border-stone-200 rounded-lg text-stone-700"
                       />
                     </div>
                   )}
 
                   {filteredTags.length === 0 ? (
                     <div className="p-4 text-center">
-                      <p className="text-xs text-slate-400">No tags created</p>
+                      <p className="text-xs text-stone-400">No tags created</p>
                       <button
                         onClick={() => {
                           setEditingTag(null);
@@ -1234,8 +1234,8 @@ export default function ContactsPage() {
                           onClick={() => setActiveFilter({ type: 'tag', tag })}
                           className={`group flex items-center justify-between p-2 rounded-xl text-xs cursor-pointer transition-all ${
                             isActive
-                              ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold'
-                              : 'hover:bg-slate-50 text-slate-700'
+                              ? 'bg-indigo-50 border border-indigo-200 text-indigo-900 font-medium'
+                              : 'hover:bg-stone-50 text-stone-700'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -1247,7 +1247,7 @@ export default function ContactsPage() {
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0 ml-2">
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 font-medium">
                               {tag._count?.contacts ?? 0}
                             </span>
                             <button
@@ -1256,14 +1256,14 @@ export default function ContactsPage() {
                                 setEditingTag(tag);
                                 setShowTagModal(true);
                               }}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 transition-opacity"
+                              className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-indigo-600 transition-opacity"
                               title="Edit Tag"
                             >
                               <Edit2 className="w-3 h-3" />
                             </button>
                             <button
                               onClick={(e) => handleDeleteTag(tag, e)}
-                              className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition-opacity"
+                              className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-rose-600 transition-opacity"
                               title="Delete Tag"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1292,7 +1292,7 @@ export default function ContactsPage() {
         <form onSubmit={handleAddContactSubmit} className="modal-form">
           <ModalBody className="space-y-4">
             <div>
-              <label htmlFor="add-contact-email" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+              <label htmlFor="add-contact-email" className="block text-xs font-semibold  text-stone-600 mb-1">
                 Email Address *
               </label>
               <input
@@ -1302,13 +1302,13 @@ export default function ContactsPage() {
                 placeholder="subscriber@example.com"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="add-contact-first" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                <label htmlFor="add-contact-first" className="block text-xs font-semibold  text-stone-600 mb-1">
                   First Name
                 </label>
                 <input
@@ -1317,11 +1317,11 @@ export default function ContactsPage() {
                   placeholder="John"
                   value={newFirstName}
                   onChange={(e) => setNewFirstName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800"
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800"
                 />
               </div>
               <div>
-                <label htmlFor="add-contact-last" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                <label htmlFor="add-contact-last" className="block text-xs font-semibold  text-stone-600 mb-1">
                   Last Name
                 </label>
                 <input
@@ -1330,20 +1330,20 @@ export default function ContactsPage() {
                   placeholder="Doe"
                   value={newLastName}
                   onChange={(e) => setNewLastName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800"
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="add-contact-status" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+              <label htmlFor="add-contact-status" className="block text-xs font-semibold  text-stone-600 mb-1">
                 Status
               </label>
               <select
                 id="add-contact-status"
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800"
+                className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-800"
               >
                 <option value="SUBSCRIBED">Subscribed (Active)</option>
                 <option value="UNSUBSCRIBED">Unsubscribed</option>
@@ -1352,12 +1352,12 @@ export default function ContactsPage() {
             </div>
 
             <fieldset>
-              <legend className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              <legend className="block text-xs font-semibold  text-stone-600 mb-1.5">
                 Attach Tags
               </legend>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-stone-50 rounded-xl border border-stone-200">
                 {tags.length === 0 ? (
-                  <span className="text-xs text-slate-400 italic">No tags created yet.</span>
+                  <span className="text-xs text-stone-400 italic">No tags created yet.</span>
                 ) : (
                   tags.map((tag) => {
                     const selected = newSelectedTagIds.includes(tag.id);
@@ -1376,7 +1376,7 @@ export default function ContactsPage() {
                         className={`px-2 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 transition-all ${
                           selected
                             ? 'bg-indigo-600 text-white'
-                            : 'bg-white text-slate-600 border border-slate-200'
+                            : 'bg-white text-stone-600 border border-stone-200'
                         }`}
                       >
                         <span
@@ -1397,7 +1397,7 @@ export default function ContactsPage() {
             <button
               type="button"
               onClick={() => setShowAddContactModal(false)}
-              className="px-4 py-2 text-xs text-slate-600 font-medium hover:text-slate-800"
+              className="px-4 py-2 text-xs text-stone-600 font-medium hover:text-stone-800"
             >
               Cancel
             </button>

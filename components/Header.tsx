@@ -1,109 +1,121 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Send, Zap, UserPlus, Menu, LogOut, Loader2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Menu } from 'lucide-react';
 import { useNavState } from './navigation/NavStateContext';
-import { authClient } from '@/lib/auth/client';
+import type { HealthSummary } from '@/lib/dashboard/health';
+import { PAGE_CLASS } from '@/lib/ui/page';
 
-export function Header({ title, subtitle }: { title?: string; subtitle?: string }) {
-  const pathname = usePathname();
+/* Kept for the whole visit: the strip shows on every page and needn't refetch on each one. */
+let cachedHealth: HealthSummary | null = null;
+let pendingHealth: Promise<HealthSummary | null> | null = null;
+
+function loadHealth(): Promise<HealthSummary | null> {
+  if (cachedHealth) return Promise.resolve(cachedHealth);
+  pendingHealth ??= fetch('/api/health-summary')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((json) => (cachedHealth = json?.data ?? null))
+    .catch(() => null)
+    .finally(() => (pendingHealth = null));
+  return pendingHealth;
+}
+
+function pct(value: number) {
+  if (value === 0 || value >= 99.95) return `${Math.round(value)}%`;
+  const s = value < 10 ? value.toFixed(1) : String(Math.round(value));
+  return `${s.replace(/\.0$/, '')}%`;
+}
+
+function StatusStrip() {
   const { toggleMobile } = useNavState();
-  const isContacts = pathname === '/contacts';
-  const { data: session } = authClient.useSession();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [health, setHealth] = useState<HealthSummary | null>(cachedHealth);
 
-  const handleSignOut = async () => {
-    try {
-      setIsLoggingOut(true);
-      await authClient.signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            window.location.href = '/auth/sign-in';
-          },
-        },
-      });
-    } catch {
-      window.location.href = '/auth/sign-in';
-    }
-  };
+  useEffect(() => {
+    let live = true;
+    loadHealth().then((h) => live && setHealth(h));
+    return () => {
+      live = false;
+    };
+  }, []);
 
+  const items = health
+    ? [
+        ['Delivered', pct(health.deliveredPct)],
+        ['Bounces', pct(health.bouncePct)],
+        ['Complaints', pct(health.complaintPct)],
+        ['Unsubscribes', pct(health.unsubscribePct)],
+      ]
+    : [];
 
   return (
-    <header className="h-16 bg-white/80 backdrop-blur-md border-b border-[#E5E5DF] px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        {/* Mobile Hamburger Menu Toggle */}
+    <div className="sticky top-0 z-30 h-11 shrink-0 bg-white/90 backdrop-blur border-b border-[#ECE8E2] px-4 sm:px-6 flex items-center justify-between gap-4 text-[13px]">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={toggleMobile}
-          className="lg:hidden p-2 -ml-1 text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
-          aria-label="Open mobile navigation"
+          aria-label="Open navigation"
+          className="lg:hidden -ml-1.5 rounded-lg p-1.5 text-[#6E6A64] hover:bg-[#F5F2EE] hover:text-[#1A1A1A]"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="h-[18px] w-[18px]" />
         </button>
 
-        <div className="min-w-0">
-          <h1 className="text-sm sm:text-base font-extrabold text-[#111111] tracking-tight truncate max-w-[180px] xs:max-w-[260px] sm:max-w-none">
-            {title || 'Dashboard'}
-          </h1>
-          {subtitle && (
-            <p className="text-[10px] sm:text-[11px] font-medium text-[#73736C] truncate max-w-[200px] xs:max-w-[280px] sm:max-w-none hidden xs:block">
-              {subtitle}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {!isContacts && (
-          <Link
-            href="/contacts"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#111111] bg-[#F7F7F2] hover:bg-[#EBEBE5] border border-[#E5E5DF] rounded-xl transition-colors whitespace-nowrap shrink-0"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-[#73736C] shrink-0" />
-            <span className="whitespace-nowrap">Add Subscriber</span>
-          </Link>
-        )}
-        <Link
-          href="/automations"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#111111] bg-[#F7F7F2] hover:bg-[#EBEBE5] border border-[#E5E5DF] rounded-xl transition-colors whitespace-nowrap shrink-0"
-        >
-          <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          <span className="whitespace-nowrap">Automations</span>
-        </Link>
-        <Link
-          href="/campaigns/create"
-          className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 text-xs font-bold text-[#0B0B0B] bg-[#8BE600] hover:bg-[#7cd300] rounded-xl shadow-xs transition-all active:scale-95 whitespace-nowrap shrink-0"
-        >
-          <Send className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden xs:inline whitespace-nowrap">New Campaign</span>
-          <span className="xs:hidden whitespace-nowrap">New</span>
-        </Link>
-
-        {session?.user && (
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="hidden md:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-[#8BE600]/15 text-[#1B3600] border border-[#8BE600]/30 whitespace-nowrap shrink-0">
-              {(session.user as any).role === 'super_admin' ? 'Super Admin' : ((session.user as any).role || 'Member')}
+        {health ? (
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap">
+            <span className="flex items-center gap-1.5 font-medium text-[#1A1A1A]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${health.healthy ? 'bg-[#2E9E5B]' : 'bg-[#D97706]'}`}
+              />
+              {health.healthy ? 'Healthy' : 'Needs attention'}
             </span>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={isLoggingOut}
-              title={`Logged in as ${session.user.email} - Click to Logout`}
-              aria-label="Logout"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-600 bg-[#F7F7F2] hover:bg-rose-50 border border-[#E5E5DF] hover:border-rose-200 rounded-xl transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              {isLoggingOut ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600 shrink-0" />
-              ) : (
-                <LogOut className="w-3.5 h-3.5 text-slate-400 hover:text-rose-600 shrink-0" />
-              )}
-              <span className="hidden sm:inline whitespace-nowrap">Logout</span>
-            </button>
+            {items.map(([label, value]) => (
+              <span key={label} className="hidden sm:flex items-center gap-2 text-[#6E6A64]">
+                <span className="text-[#CFC9C1]">·</span>
+                <span>
+                  {label} <span className="font-medium text-[#1A1A1A]">{value}</span>
+                </span>
+              </span>
+            ))}
           </div>
+        ) : (
+          <span className="h-3 w-40 rounded bg-[#F3EFEA]" aria-hidden />
         )}
       </div>
-    </header>
+      <span className="hidden sm:block shrink-0 text-[#8C877F]">Last 30 days</span>
+    </div>
+  );
+}
+
+/**
+ * Top of every app page: the deliverability strip, then the page title.
+ * Pages put their content under it in PAGE_CLASS (lib/ui/page.ts).
+ */
+export function Header({
+  title,
+  subtitle,
+  actions,
+  hideTitle = false,
+}: {
+  title?: React.ReactNode;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+  hideTitle?: boolean;
+}) {
+  return (
+    <>
+      <StatusStrip />
+      {!hideTitle && title && (
+        <div className={`${PAGE_CLASS} pt-8 sm:pt-10 pb-0`}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h1 className="text-[26px] sm:text-[30px] leading-tight font-normal tracking-[-0.02em] text-[#1A1A1A]">
+                {title}
+              </h1>
+              {subtitle && <p className="mt-1.5 text-sm text-[#6E6A64]">{subtitle}</p>}
+            </div>
+            {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

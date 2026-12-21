@@ -35,8 +35,8 @@ export function StarRating({ score = 3, size = 'sm', showLabel = false }: StarRa
                 isFilled
                   ? safeScore === 1
                     ? 'fill-cyan-400 text-cyan-500'
-                    : 'fill-[#8BE600] text-[#71be00]'
-                  : 'fill-slate-100 text-slate-300'
+                    : 'fill-[#2E9E5B] text-[#71be00]'
+                  : 'fill-stone-100 text-stone-300'
               } transition-colors`}
             />
           );
@@ -44,12 +44,12 @@ export function StarRating({ score = 3, size = 'sm', showLabel = false }: StarRa
       </div>
       {showLabel && (
         <span
-          className={`text-[11px] font-bold ${
+          className={`text-[11px] font-medium ${
             safeScore === 1
               ? 'text-cyan-700'
               : safeScore >= 4
               ? 'text-[#2e5900]'
-              : 'text-slate-600'
+              : 'text-stone-600'
           }`}
         >
           {labelText}

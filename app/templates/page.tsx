@@ -49,7 +49,7 @@ const DEFAULT_TEMPLATES: Template[] = [
     Thank you for requesting to join <strong>{{senderName}}</strong>. To make sure we have the right email address and keep your inbox secure, please confirm your subscription below.
   </p>
   <div style="text-align: center; margin: 32px 0;">
-    <a href="{{confirmUrl}}" style="display: inline-block; background: #8BE600; color: #0B0B0B; font-weight: 700; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06);">
+    <a href="{{confirmUrl}}" style="display: inline-block; background: #2E9E5B; color: #1A1A1A; font-weight: 700; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06);">
       Yes, confirm my subscription
     </a>
   </div>
@@ -185,7 +185,7 @@ export default function TemplatesPage() {
       case 'announcement':
         return 'bg-indigo-50 text-indigo-800 border-indigo-200';
       default:
-        return 'bg-slate-100 text-slate-800 border-slate-300';
+        return 'bg-stone-100 text-stone-800 border-stone-300';
     }
   };
 
@@ -196,19 +196,19 @@ export default function TemplatesPage() {
         subtitle="Visual, code, or markdown responsive templates for campaigns, double opt-in, and workflows"
       />
 
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Template Library</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="text-xl font-medium text-stone-900 tracking-tight">Template Library</h2>
+            <p className="text-xs text-stone-500 mt-0.5">
               Build and customize responsive email layouts for campaigns and double opt-in verification.
             </p>
           </div>
 
           <Link
             href="/templates/create"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] shadow-xs transition-all active:scale-95 self-start sm:self-auto cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-xs bg-[#1A1A1A] text-white hover:bg-black  transition-all  self-start sm:self-auto cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Create in Builder</span>
@@ -216,7 +216,7 @@ export default function TemplatesPage() {
         </div>
 
         {/* Filter and Search Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-2.5 rounded-2xl border border-stone-200 ">
           <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
             {CATEGORY_TABS.map((tab) => (
               <button
@@ -225,8 +225,8 @@ export default function TemplatesPage() {
                 onClick={() => setActiveCategory(tab.id)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   activeCategory === tab.id
-                    ? 'bg-[#8BE600] text-[#0B0B0B] font-bold shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'bg-[#1A1A1A] text-white font-medium '
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
                 }`}
               >
                 {tab.label}
@@ -235,13 +235,13 @@ export default function TemplatesPage() {
           </div>
 
           <div className="relative min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="Search templates..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white"
+              className="w-full pl-9 pr-3.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white"
             />
           </div>
         </div>
@@ -251,35 +251,35 @@ export default function TemplatesPage() {
           {filteredTemplates.map((tmpl) => (
             <div
               key={tmpl.id}
-              className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition-all group"
+              className="bg-white rounded-2xl border border-stone-200 p-6  flex flex-col justify-between  hover:border-stone-300 transition-all group"
             >
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
                   <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${categoryColor(
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-medium  border ${categoryColor(
                       tmpl.category
                     )}`}
                   >
                     {tmpl.category}
                   </span>
                   {tmpl.isDefault ? (
-                    <span className="text-[10px] font-semibold text-slate-400">Starter Template</span>
+                    <span className="text-[10px] font-semibold text-stone-400">Starter Template</span>
                   ) : (
-                    <span className="text-[10px] text-slate-400 font-medium">Custom</span>
+                    <span className="text-[10px] text-stone-400 font-medium">Custom</span>
                   )}
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-base text-slate-900 group-hover:text-slate-700 transition-colors line-clamp-1">
+                  <h3 className="font-medium text-base text-stone-900 group-hover:text-stone-700 transition-colors line-clamp-1">
                     {tmpl.name}
                   </h3>
-                  <p className="text-xs text-slate-500 font-normal truncate mt-1">
+                  <p className="text-xs text-stone-500 font-normal truncate mt-1">
                     Subject: <strong>{tmpl.subject}</strong>
                   </p>
                 </div>
 
                 {/* Scaled Preview Box */}
-                <div className="h-44 rounded-2xl bg-slate-50 border border-slate-100 overflow-hidden relative p-3 text-[11px] text-slate-400 select-none pointer-events-none">
+                <div className="h-44 rounded-2xl bg-stone-50 border border-stone-100 overflow-hidden relative p-3 text-[11px] text-stone-400 select-none pointer-events-none">
                   <div
                     dangerouslySetInnerHTML={{
                       __html: sanitizeEmailHtml(
@@ -296,7 +296,7 @@ export default function TemplatesPage() {
               </div>
 
               {/* Card Footer Actions */}
-              <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="pt-4 mt-4 border-t border-stone-100 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -304,17 +304,17 @@ export default function TemplatesPage() {
                       setPreviewTemplate(tmpl);
                       setShowPreviewModal(true);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5 text-slate-400" />
+                    <Eye className="w-3.5 h-3.5 text-stone-400" />
                     <span>Preview</span>
                   </button>
 
                   <Link
                     href={tmpl.isDefault ? `/templates/create` : `/templates/${tmpl.id}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-stone-700 hover:text-stone-900 hover:bg-stone-100 transition-colors"
                   >
-                    <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                    <Edit3 className="w-3.5 h-3.5 text-stone-500" />
                     <span>{tmpl.isDefault ? 'Customize' : 'Edit'}</span>
                   </Link>
                 </div>
@@ -324,7 +324,7 @@ export default function TemplatesPage() {
                     <button
                       type="button"
                       onClick={() => handleDelete(tmpl.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Delete template"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -333,7 +333,7 @@ export default function TemplatesPage() {
 
                   <Link
                     href={`/campaigns/create?template=${tmpl.id}`}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] transition-all shadow-2xs"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black transition-all "
                   >
                     <span>Use</span>
                     <Send className="w-3 h-3" />
@@ -354,14 +354,14 @@ export default function TemplatesPage() {
         icon={<Eye />}
         size="xl"
       >
-        <ModalBody className="bg-slate-100">
+        <ModalBody className="bg-stone-100">
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-stone-200 ">
               <button
                 type="button"
                 onClick={() => setPreviewDevice('desktop')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                  previewDevice === 'desktop' ? 'bg-[#8BE600] text-[#0B0B0B]' : 'text-slate-600 hover:text-slate-900'
+                  previewDevice === 'desktop' ? 'bg-[#1A1A1A] text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <Monitor className="w-3.5 h-3.5" />
@@ -371,7 +371,7 @@ export default function TemplatesPage() {
                 type="button"
                 onClick={() => setPreviewDevice('mobile')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                  previewDevice === 'mobile' ? 'bg-[#8BE600] text-[#0B0B0B]' : 'text-slate-600 hover:text-slate-900'
+                  previewDevice === 'mobile' ? 'bg-[#1A1A1A] text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
@@ -397,7 +397,7 @@ export default function TemplatesPage() {
                       .replace(/\{\{\s*senderName\s*\}\}/g, process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit')
                       .replace(/\{\{\s*confirmUrl\s*\}\}/g, `${process.env.NEXT_PUBLIC_APP_URL || 'https://emailkit.online'}/confirm?c=demo`)
                   )}
-                  className="w-full min-h-[500px] bg-white rounded-2xl shadow-sm border border-slate-200"
+                  className="w-full min-h-[500px] bg-white rounded-2xl  border border-stone-200"
                 />
               )}
             </div>

@@ -34,11 +34,11 @@ export default async function PreferencesPage({
     return (
       <PublicCard>
         <div className="px-6 sm:px-10 py-10 text-center">
-          <div className="mx-auto mb-5 w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center">
-            <MailX className="w-7 h-7 text-slate-500" />
+          <div className="mx-auto mb-5 w-14 h-14 rounded-full bg-stone-100 flex items-center justify-center">
+            <MailX className="w-7 h-7 text-stone-500" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#111111]">This link isn&rsquo;t valid</h1>
-          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A]">This link isn&rsquo;t valid</h1>
+          <p className="mt-3 text-sm text-stone-600 leading-relaxed">
             To manage your subscription, use the Preferences link at the bottom of a recent email from us.
           </p>
         </div>
@@ -49,9 +49,9 @@ export default async function PreferencesPage({
   return (
     <PublicCard>
       <div className="px-6 sm:px-10 py-9">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#111111] text-center">Email preferences</h1>
+        <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A] text-center">Email preferences</h1>
         <p className="mt-3 text-center">
-          <span className="inline-block max-w-full break-all rounded-full bg-[#F7F7F2] border border-[#E5E5DF] px-4 py-1.5 text-sm font-semibold text-[#111111]">
+          <span className="inline-block max-w-full break-all rounded-full bg-[#F7F5F2] border border-[#E9E4DD] px-4 py-1.5 text-sm font-semibold text-[#1A1A1A]">
             {email}
           </span>
         </p>

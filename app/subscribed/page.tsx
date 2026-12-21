@@ -17,15 +17,15 @@ export default async function SubscribedPage({ searchParams }: { searchParams: P
       <div className="px-6 sm:px-10 py-10 text-center">
         <div
           className={`mx-auto mb-5 w-14 h-14 rounded-full flex items-center justify-center ${
-            ok ? 'bg-[#8BE600] shadow-[0_8px_20px_rgba(139,230,0,0.35)]' : 'bg-slate-100'
+            ok ? 'bg-[#1A1A1A]' : 'bg-stone-100'
           }`}
         >
-          {ok ? <Check className="w-7 h-7 text-[#0B0B0B]" strokeWidth={3} /> : <MailX className="w-7 h-7 text-slate-500" />}
+          {ok ? <Check className="w-7 h-7 text-[#1A1A1A]" strokeWidth={3} /> : <MailX className="w-7 h-7 text-stone-500" />}
         </div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#111111]">
+        <h1 className="text-2xl font-medium tracking-[-0.02em] tracking-tight text-[#1A1A1A]">
           {ok ? 'You’re subscribed' : status === 'error' ? 'Something went wrong' : 'This link isn’t valid'}
         </h1>
-        <p className="mt-3 text-sm text-slate-600 leading-relaxed">
+        <p className="mt-3 text-sm text-stone-600 leading-relaxed">
           {ok
             ? 'Thanks for confirming. You’ll start receiving our emails from now on.'
             : status === 'error'

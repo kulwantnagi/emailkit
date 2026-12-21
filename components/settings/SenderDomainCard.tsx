@@ -39,7 +39,7 @@ export function SenderDomainCard() {
         type="button"
         onClick={run}
         disabled={loading}
-        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-800 bg-[#F7F7F2] hover:bg-white border border-[#E5E5DF] rounded-xl transition-colors disabled:opacity-50"
+        className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#F7F5F2] hover:bg-white border border-[#E9E4DD] rounded-xl transition-colors disabled:opacity-50"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
         {checks ? 'Check again' : 'Check my domain'}
@@ -48,7 +48,7 @@ export function SenderDomainCard() {
       {error && <p className="mt-3 text-xs text-rose-700">{error}</p>}
 
       {checks && (
-        <ul className="mt-4 divide-y divide-slate-100 border border-slate-100 rounded-2xl">
+        <ul className="mt-4 divide-y divide-stone-100 border border-stone-100 rounded-2xl">
           {checks.map((check) => (
             <li key={check.key} className="p-4 flex items-start gap-3">
               {check.state === 'pass' ? (
@@ -56,26 +56,26 @@ export function SenderDomainCard() {
               ) : check.state === 'fail' ? (
                 <AlertTriangle className="w-[18px] h-[18px] text-rose-600 shrink-0 mt-0.5" />
               ) : (
-                <HelpCircle className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5" />
+                <HelpCircle className="w-[18px] h-[18px] text-stone-400 shrink-0 mt-0.5" />
               )}
               <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900">
+                <p className="text-sm font-medium text-stone-900">
                   {check.label}{' '}
                   <span
                     className={`ml-1 text-xs font-semibold ${
-                      check.state === 'pass' ? 'text-emerald-700' : check.state === 'fail' ? 'text-rose-700' : 'text-slate-500'
+                      check.state === 'pass' ? 'text-emerald-700' : check.state === 'fail' ? 'text-rose-700' : 'text-stone-500'
                     }`}
                   >
                     {check.state === 'pass' ? 'Found' : check.state === 'fail' ? 'Needs attention' : 'Could not check'}
                   </span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500 leading-relaxed break-words">{check.detail}</p>
+                <p className="mt-0.5 text-xs text-stone-500 leading-relaxed break-words">{check.detail}</p>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {domain && <p className="mt-2 text-[11px] text-slate-400">Checked {domain} through public DNS.</p>}
+      {domain && <p className="mt-2 text-[11px] text-stone-400">Checked {domain} through public DNS.</p>}
     </div>
   );
 }

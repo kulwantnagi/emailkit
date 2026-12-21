@@ -34,16 +34,16 @@ export default async function CampaignsPage() {
     <>
       <Header title="Campaigns" subtitle="Manage and monitor all your email marketing broadcasts" />
 
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto w-full">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Email Campaigns</h2>
-            <p className="text-xs text-slate-500">Send one-off newsletters, product releases, or promotional broadcasts.</p>
+            <h2 className="text-xl font-medium text-stone-900 tracking-tight">Email Campaigns</h2>
+            <p className="text-xs text-stone-500">Send one-off newsletters, product releases, or promotional broadcasts.</p>
           </div>
           <Link
             href="/campaigns/create"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] shadow-xs transition-all active:scale-95 self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-xs bg-[#1A1A1A] hover:bg-black text-white  transition-all  self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
             <span>Create New Campaign</span>
@@ -52,39 +52,39 @@ export default async function CampaignsPage() {
 
         {/* 4 Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Campaigns</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-2">{formatNumber(totalBroadcasts)}</p>
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80 ">
+            <span className="text-[11px] font-medium text-stone-400 ">Total Campaigns</span>
+            <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-2">{formatNumber(totalBroadcasts)}</p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Recipients</span>
-            <p className="text-2xl font-extrabold text-slate-900 mt-2">{formatNumber(totalSent)}</p>
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80 ">
+            <span className="text-[11px] font-medium text-stone-400 ">Total Recipients</span>
+            <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-2">{formatNumber(totalSent)}</p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Successfully Delivered</span>
-            <p className="text-2xl font-extrabold text-emerald-600 mt-2">{formatNumber(totalDelivered)}</p>
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80 ">
+            <span className="text-[11px] font-medium text-stone-400 ">Successfully Delivered</span>
+            <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-2">{formatNumber(totalDelivered)}</p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Average Open Rate</span>
-            <p className="text-2xl font-extrabold text-purple-600 mt-2">{avgOpenRate}%</p>
+          <div className="bg-white rounded-2xl p-5 border border-stone-200/80 ">
+            <span className="text-[11px] font-medium text-stone-400 ">Average Open Rate</span>
+            <p className="text-2xl font-medium tracking-[-0.02em] text-[#1A1A1A] mt-2">{avgOpenRate}%</p>
           </div>
         </div>
 
         {/* Campaigns Table */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
           {broadcasts.length === 0 ? (
             <div className="p-16 text-center">
-              <Send className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-slate-800">No campaigns created yet</h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+              <Send className="w-12 h-12 text-stone-300 mx-auto mb-3" />
+              <h3 className="text-base font-medium text-stone-800">No campaigns created yet</h3>
+              <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
                 Ready to reach your audience? Build and broadcast your first campaign now.
               </p>
               <Link
                 href="/campaigns/create"
-                className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] shadow-xs transition-all active:scale-95"
+                className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black  transition-all "
               >
                 <Plus className="w-4 h-4" />
                 Create Campaign
@@ -94,7 +94,7 @@ export default async function CampaignsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-slate-50/60 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr className="border-b border-stone-200/80 bg-stone-50/60 text-[11px] font-medium text-stone-500 ">
                     <th className="py-3.5 px-6">Campaign</th>
                     <th className="py-3.5 px-6">Audience</th>
                     <th className="py-3.5 px-6">Recipients</th>
@@ -104,29 +104,29 @@ export default async function CampaignsPage() {
                     <th className="py-3.5 px-6 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-stone-100 text-sm">
                   {broadcasts.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-4 px-6 font-semibold text-slate-900">
+                    <tr key={b.id} className="hover:bg-stone-50/60 transition-colors">
+                      <td className="py-4 px-6 font-semibold text-stone-900">
                         <Link href={`/campaigns/${b.id}`} className="hover:text-indigo-600 transition-colors">
                           {b.title || b.subject}
                         </Link>
-                        <p className="text-xs text-slate-400 font-normal truncate max-w-xs">{b.subject}</p>
+                        <p className="text-xs text-stone-400 font-normal truncate max-w-xs">{b.subject}</p>
                       </td>
-                      <td className="py-4 px-6 text-slate-600">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
+                      <td className="py-4 px-6 text-stone-600">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-stone-100 text-stone-700">
                           {b.audienceType}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-slate-700 font-medium">{formatNumber(b.recipientsCount)}</td>
+                      <td className="py-4 px-6 text-stone-700 font-medium">{formatNumber(b.recipientsCount)}</td>
                       <td className="py-4 px-6 text-emerald-600 font-semibold">{formatNumber(b.deliveredCount)}</td>
                       <td className="py-4 px-6">
                         <CampaignStatusBadge status={b.status} />
                         {b.status === 'SCHEDULED' && b.scheduledAt && (
-                          <p className="text-[11px] text-slate-400 mt-1">for {formatDate(b.scheduledAt)}</p>
+                          <p className="text-[11px] text-stone-400 mt-1">for {formatDate(b.scheduledAt)}</p>
                         )}
                       </td>
-                      <td className="py-4 px-6 text-slate-500 text-xs">{formatDate(b.sentAt || b.createdAt)}</td>
+                      <td className="py-4 px-6 text-stone-500 text-xs">{formatDate(b.sentAt || b.createdAt)}</td>
                       <td className="py-4 px-6 text-right">
                         <Link
                           href={`/campaigns/${b.id}`}

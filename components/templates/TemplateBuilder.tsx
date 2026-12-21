@@ -49,7 +49,7 @@ const CATEGORIES = [
   { id: 'onboarding', label: 'Onboarding', desc: 'Welcome sequences and getting started', color: 'bg-blue-50 text-blue-800 border-blue-200' },
   { id: 'marketing', label: 'Marketing', desc: 'Promotions, offers and announcements', color: 'bg-amber-50 text-amber-800 border-amber-200' },
   { id: 'announcement', label: 'Announcement', desc: 'Product releases and company updates', color: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
-  { id: 'transactional', label: 'Transactional', desc: 'Notifications and operational emails', color: 'bg-slate-100 text-slate-800 border-slate-300' },
+  { id: 'transactional', label: 'Transactional', desc: 'Notifications and operational emails', color: 'bg-stone-100 text-stone-800 border-stone-300' },
 ];
 
 const MERGE_TAGS = [
@@ -72,7 +72,7 @@ const DEFAULT_STARTER_HTML = `<div style="max-width: 600px; margin: 0 auto; font
   </p>
 
   <div style="text-align: center; margin: 32px 0;">
-    <a href="{{confirmUrl}}" style="display: inline-block; background: #8BE600; color: #0B0B0B; font-weight: 700; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06);">
+    <a href="{{confirmUrl}}" style="display: inline-block; background: #2E9E5B; color: #1A1A1A; font-weight: 700; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06);">
       Yes, confirm my subscription
     </a>
   </div>
@@ -226,12 +226,12 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
         subtitle="Visual, code, or markdown builder for responsive email templates"
       />
 
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6 sm:space-y-8">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Link
             href="/templates"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-800 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Templates</span>
@@ -241,9 +241,9 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
             <button
               type="button"
               onClick={() => setShowPreviewModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-200 rounded-xl  transition-all cursor-pointer"
             >
-              <Eye className="w-3.5 h-3.5 text-slate-500" />
+              <Eye className="w-3.5 h-3.5 text-stone-500" />
               <span>Preview</span>
             </button>
 
@@ -272,11 +272,11 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
               type="button"
               onClick={handleSave}
               disabled={isSaving}
-              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-[#0B0B0B] bg-[#8BE600] hover:bg-[#7cd300] disabled:opacity-50 rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#1A1A1A] hover:bg-black disabled:opacity-50 rounded-xl  transition-all  cursor-pointer"
             >
               {isSaving ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B0B0B]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving...</span>
                 </>
               ) : (
@@ -294,9 +294,9 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
           {/* Main Editing Column (2 cols) */}
           <div className="lg:col-span-2 space-y-6">
             {/* Template Header Settings Card */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-stone-200  space-y-4">
               <div>
-                <label htmlFor="template-name" className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label htmlFor="template-name" className="block text-xs font-medium text-stone-700 mb-1.5">
                   Template Name (Internal)
                 </label>
                 <input
@@ -305,16 +305,16 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
                   placeholder="e.g. Double Opt-in Confirmation Email"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white font-medium"
+                  className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white font-medium"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="template-subject" className="text-xs font-bold text-slate-700">
+                  <label htmlFor="template-subject" className="text-xs font-medium text-stone-700">
                     Default Subject Line
                   </label>
-                  <span className="text-[11px] text-slate-400">Supports variables like {'{{firstName}}'}</span>
+                  <span className="text-[11px] text-stone-400">Supports variables like {'{{firstName}}'}</span>
                 </div>
                 <input
                   id="template-subject"
@@ -322,12 +322,12 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
                   placeholder="e.g. Please confirm your subscription to {{senderName}}"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600]/30 focus:border-[#8BE600] focus:bg-white font-medium"
+                  className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:border-[#1A1A1A] focus:bg-white font-medium"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Category</label>
+                <label className="block text-xs font-medium text-stone-700 mb-1.5">Category</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {CATEGORIES.map((cat) => (
                     <button
@@ -336,12 +336,12 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
                       onClick={() => setCategory(cat.id)}
                       className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                         category === cat.id
-                          ? 'border-[#8BE600] bg-[#8BE600]/10 ring-2 ring-[#8BE600]/40'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                          ? 'border-[#1A1A1A] bg-[#E9F4EC] ring-2 ring-[#1A1A1A]/15'
+                          : 'border-stone-200 hover:border-stone-300 bg-white'
                       }`}
                     >
-                      <p className="text-xs font-bold text-slate-900">{cat.label}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">{cat.desc}</p>
+                      <p className="text-xs font-medium text-stone-900">{cat.label}</p>
+                      <p className="text-[10px] text-stone-500 mt-0.5 leading-tight">{cat.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -349,13 +349,13 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
             </div>
 
             {/* Email Draft Editor Card */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-stone-200 ">
               <EmailDraftEditor
                 draft={draft}
                 rows={18}
                 title="Email Template Body & Layout"
                 showPreview={true}
-                accentClass="text-[#1B3600]"
+                accentClass="text-[#1F7A43]"
               />
             </div>
           </div>
@@ -363,41 +363,41 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
           {/* Right Sidebar Column (1 col) */}
           <div className="space-y-6">
             {/* Category & Status Info Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div className="bg-white p-5 rounded-2xl border border-stone-200  space-y-3">
               <div className="flex items-center gap-2">
-                <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${activeCategoryInfo.color}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${activeCategoryInfo.color}`}>
                   {activeCategoryInfo.label}
                 </span>
-                <span className="text-xs text-slate-400">• Ready for deployment</span>
+                <span className="text-xs text-stone-400">• Ready for deployment</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-stone-600 leading-relaxed">
                 This template can be called when configuring double opt-in forms, in campaigns, or within automated sequences.
               </p>
             </div>
 
             {/* Double Opt-In Special Features */}
             {category === 'double-opt-in' && (
-              <div className="bg-[#8BE600]/10 border border-[#8BE600]/30 p-5 rounded-2xl space-y-2.5">
-                <div className="flex items-center gap-2 text-[#1B3600]">
-                  <Sparkles className="w-4 h-4 shrink-0 text-[#518a00]" />
-                  <h4 className="text-xs font-bold uppercase tracking-wider">Double Opt-In Ready</h4>
+              <div className="bg-[#E9F4EC] border border-[#CFE5D5] p-5 rounded-2xl space-y-2.5">
+                <div className="flex items-center gap-2 text-[#1F7A43]">
+                  <Sparkles className="w-4 h-4 shrink-0 text-[#1F7A43]" />
+                  <h4 className="text-xs font-medium ">Double Opt-In Ready</h4>
                 </div>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  Use the variable <code className="bg-white/80 px-1 py-0.5 rounded text-[11px] font-mono font-bold text-slate-900">{'{{confirmUrl}}'}</code> anywhere in your buttons or links.
+                <p className="text-xs text-stone-700 leading-relaxed">
+                  Use the variable <code className="bg-white/80 px-1 py-0.5 rounded text-[11px] font-mono font-medium text-stone-900">{'{{confirmUrl}}'}</code> anywhere in your buttons or links.
                 </p>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
+                <p className="text-[11px] text-stone-600 leading-relaxed">
                   💡 <em>If you omit the variable, the system will automatically inject an optimized confirmation CTA button before the footer.</em>
                 </p>
               </div>
             )}
 
             {/* Personalization Merge Variables Helper */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+            <div className="bg-white p-5 rounded-2xl border border-stone-200  space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Merge Variables</h4>
-                <span className="text-[11px] text-slate-400">Click to copy</span>
+                <h4 className="text-xs font-medium text-stone-900 ">Merge Variables</h4>
+                <span className="text-[11px] text-stone-400">Click to copy</span>
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-stone-500 leading-relaxed">
                 Personalize your subject line and email body with subscriber details:
               </p>
               <div className="space-y-2">
@@ -406,13 +406,13 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
                     key={item.tag}
                     type="button"
                     onClick={() => copyToClipboard(item.tag)}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:border-slate-300 bg-slate-50 hover:bg-white text-left transition-all group cursor-pointer"
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-stone-100 hover:border-stone-300 bg-stone-50 hover:bg-white text-left transition-all group cursor-pointer"
                   >
                     <div>
-                      <p className="text-xs font-mono font-bold text-slate-800">{item.tag}</p>
-                      <p className="text-[10px] text-slate-500">{item.label}</p>
+                      <p className="text-xs font-mono font-medium text-stone-800">{item.tag}</p>
+                      <p className="text-[10px] text-stone-500">{item.label}</p>
                     </div>
-                    <span className="text-slate-400 group-hover:text-slate-800">
+                    <span className="text-stone-400 group-hover:text-stone-800">
                       {copiedTag === item.tag ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     </span>
                   </button>
@@ -421,12 +421,12 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
             </div>
 
             {/* Template Best Practices */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-slate-400" />
+            <div className="bg-white p-5 rounded-2xl border border-stone-200  space-y-2.5">
+              <h4 className="text-xs font-medium text-stone-900  flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-stone-400" />
                 <span>Deliverability Tips</span>
               </h4>
-              <ul className="text-xs text-slate-600 space-y-1.5 list-disc list-inside leading-relaxed">
+              <ul className="text-xs text-stone-600 space-y-1.5 list-disc list-inside leading-relaxed">
                 <li>Keep subject lines under 60 characters for mobile display.</li>
                 <li>Avoid spam-trigger words like FREE, $$$ or all-caps.</li>
                 <li>Always provide clear CTA buttons with high contrast.</li>
@@ -445,14 +445,14 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
         icon={<Eye />}
         size="xl"
       >
-        <ModalBody className="bg-slate-100">
+        <ModalBody className="bg-stone-100">
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-stone-200 ">
               <button
                 type="button"
                 onClick={() => setPreviewDevice('desktop')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                  previewDevice === 'desktop' ? 'bg-[#8BE600] text-[#0B0B0B]' : 'text-slate-600 hover:text-slate-900'
+                  previewDevice === 'desktop' ? 'bg-[#1A1A1A] text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <Monitor className="w-3.5 h-3.5" />
@@ -462,14 +462,14 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
                 type="button"
                 onClick={() => setPreviewDevice('mobile')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                  previewDevice === 'mobile' ? 'bg-[#8BE600] text-[#0B0B0B]' : 'text-slate-600 hover:text-slate-900'
+                  previewDevice === 'mobile' ? 'bg-[#1A1A1A] text-white' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
                 <span>Mobile (375px)</span>
               </button>
             </div>
-            <span className="text-xs text-slate-500 font-medium truncate max-w-xs">
+            <span className="text-xs text-stone-500 font-medium truncate max-w-xs">
               Subject: <strong>{subject || '(No subject specified)'}</strong>
             </span>
           </div>
@@ -483,7 +483,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
               <iframe
                 title="Email Live Preview"
                 srcDoc={previewHtml(draft.html)}
-                className="w-full min-h-[500px] bg-white rounded-2xl shadow-sm border border-slate-200"
+                className="w-full min-h-[500px] bg-white rounded-2xl  border border-stone-200"
               />
             </div>
           </div>
@@ -504,7 +504,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
       >
         <ModalBody className="space-y-4">
           <div>
-            <label htmlFor="test-recipient" className="block text-xs font-bold text-slate-700 mb-1.5">
+            <label htmlFor="test-recipient" className="block text-xs font-medium text-stone-700 mb-1.5">
               Recipient Email
             </label>
             <input
@@ -513,7 +513,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
               placeholder="you@example.com"
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#8BE600] focus:bg-white"
+              className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1A1A1A]/15 focus:bg-white"
             />
           </div>
 
@@ -539,7 +539,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
           <button
             type="button"
             onClick={() => setShowTestModal(false)}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100"
           >
             Close
           </button>
@@ -547,7 +547,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
             type="button"
             onClick={handleSendTest}
             disabled={isSendingTest}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#8BE600] text-[#0B0B0B] hover:bg-[#7cd300] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-medium bg-[#1A1A1A] text-white hover:bg-black disabled:opacity-50"
           >
             {isSendingTest ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
             <span>Send Test</span>

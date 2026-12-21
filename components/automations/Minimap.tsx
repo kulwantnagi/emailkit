@@ -25,11 +25,11 @@ export function Minimap({ nodes, selectedNodeId }: MinimapProps) {
   const scale = Math.min(mapWidth / width, mapHeight / height);
 
   return (
-    <div className="absolute bottom-6 left-6 z-10 w-36 h-28 bg-white/95 backdrop-blur-xs rounded-xl border border-slate-200/90 shadow-sm p-2.5 flex flex-col pointer-events-none select-none">
-      <div className="text-[10px] font-semibold text-slate-400 mb-1">
+    <div className="absolute bottom-6 left-6 z-10 w-36 h-28 bg-white/95 backdrop-blur-xs rounded-xl border border-stone-200/90  p-2.5 flex flex-col pointer-events-none select-none">
+      <div className="text-[10px] font-semibold text-stone-400 mb-1">
         Minimap
       </div>
-      <div className="flex-1 relative w-full h-full bg-slate-50/70 rounded-lg overflow-hidden border border-slate-100">
+      <div className="flex-1 relative w-full h-full bg-stone-50/70 rounded-lg overflow-hidden border border-stone-100">
         {nodes.map((node) => {
           const left = (node.x - minX + 50) * scale;
           const top = (node.y - minY + 50) * scale;
@@ -49,7 +49,7 @@ export function Minimap({ nodes, selectedNodeId }: MinimapProps) {
               className={`absolute rounded-xs transition-colors ${
                 isSelected
                   ? 'bg-purple-500 ring-1 ring-purple-600'
-                  : 'bg-slate-300'
+                  : 'bg-stone-300'
               }`}
             />
           );

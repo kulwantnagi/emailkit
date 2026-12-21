@@ -12,8 +12,8 @@ interface TagModalProps {
 }
 
 const PRESET_COLORS = [
-  { value: '#8BE600', name: 'Lime' },
-  { value: '#111111', name: 'Black' },
+  { value: '#2E9E5B', name: 'Lime' },
+  { value: '#1A1A1A', name: 'Black' },
   { value: '#3b82f6', name: 'Blue' },
   { value: '#06b6d4', name: 'Cyan' },
   { value: '#10b981', name: 'Emerald' },
@@ -27,17 +27,17 @@ const PRESET_COLORS = [
 
 export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps) {
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#8BE600');
+  const [color, setColor] = useState('#2E9E5B');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialTag) {
       setName(initialTag.name);
-      setColor(initialTag.color || '#8BE600');
+      setColor(initialTag.color || '#2E9E5B');
     } else {
       setName('');
-      setColor('#8BE600');
+      setColor('#2E9E5B');
     }
     setError(null);
   }, [initialTag, isOpen]);
@@ -94,7 +94,7 @@ export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps
           )}
 
           <div>
-            <label htmlFor="tag-name" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="tag-name" className="block text-xs font-semibold  text-stone-600 mb-1.5">
               Tag name
             </label>
             <input
@@ -104,14 +104,14 @@ export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps
               placeholder="e.g. Webinar Attendee, Purchased Course, VIP"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#4d7f00]/30 focus:border-[#4d7f00] focus:bg-white transition-all text-slate-800"
+              className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7A43]/30 focus:border-[#1F7A43] focus:bg-white transition-all text-stone-800"
               autoFocus
             />
           </div>
 
           <fieldset>
-            <legend className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2 flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <legend className="text-xs font-semibold  text-stone-600 mb-2 flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5 text-stone-400" aria-hidden="true" />
               Tag colour
             </legend>
             <div className="flex flex-wrap gap-2 items-center">
@@ -122,8 +122,8 @@ export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps
                   onClick={() => setColor(c.value)}
                   aria-label={c.name}
                   aria-pressed={color.toLowerCase() === c.value.toLowerCase()}
-                  className={`w-7 h-7 rounded-full transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4d7f00] ${
-                    color.toLowerCase() === c.value.toLowerCase() ? 'scale-110 ring-2 ring-offset-2 ring-slate-800' : 'hover:scale-105'
+                  className={`w-7 h-7 rounded-full transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#1F7A43] ${
+                    color.toLowerCase() === c.value.toLowerCase() ? 'scale-110 ring-2 ring-offset-2 ring-stone-800' : 'hover:scale-105'
                   }`}
                   style={{ backgroundColor: c.value }}
                 />
@@ -133,7 +133,7 @@ export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
                 aria-label="Custom colour"
-                className="w-8 h-8 rounded-full border border-slate-200 cursor-pointer p-0 overflow-hidden"
+                className="w-8 h-8 rounded-full border border-stone-200 cursor-pointer p-0 overflow-hidden"
                 title="Custom colour"
               />
             </div>
@@ -144,16 +144,16 @@ export function TagModal({ isOpen, onClose, onSaved, initialTag }: TagModalProps
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 font-medium transition-colors"
+            className="px-4 py-2 text-sm text-stone-600 hover:text-stone-800 font-medium transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSaving}
-            className="px-5 py-2.5 bg-[#8BE600] hover:bg-[#7cd300] text-[#0B0B0B] rounded-xl text-sm font-bold shadow-xs transition-all flex items-center gap-2 disabled:opacity-50"
+            className="px-5 py-2.5 bg-[#1A1A1A] hover:bg-black text-white rounded-xl text-sm font-medium  transition-all flex items-center gap-2 disabled:opacity-50"
           >
-            {isSaving && <Loader2 className="w-4 h-4 animate-spin text-[#0B0B0B]" />}
+            {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
             {initialTag ? 'Update tag' : 'Save tag'}
           </button>
         </ModalFooter>

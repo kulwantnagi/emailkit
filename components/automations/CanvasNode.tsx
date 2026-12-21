@@ -93,7 +93,7 @@ export function getNodeVisuals(type: CanvasNodeType) {
     default:
       return {
         icon: Zap,
-        color: 'text-slate-600',
+        color: 'text-stone-600',
         defaultTitle: 'Node',
       };
   }
@@ -181,7 +181,7 @@ export function CanvasNode({
         className={`relative w-64 bg-white rounded-2xl border transition-all duration-150 p-4 ${
           isSelected
             ? 'border-purple-400 ring-2 ring-purple-500/80 shadow-lg'
-            : 'border-slate-200/90 shadow-xs hover:border-slate-300 hover:shadow-sm'
+            : 'border-stone-200/90  hover:border-stone-300 '
         } ${isConnecting ? 'hover:ring-2 hover:ring-purple-400/60' : ''}`}
       >
         {/* ======================================================== */}
@@ -227,7 +227,7 @@ export function CanvasNode({
               {isConnecting ? (
                 <div
                   title={`Connect to ${side}`}
-                  className="w-3.5 h-3.5 rounded-full border-2 bg-white border-purple-500 hover:bg-purple-600 hover:scale-130 transition-transform cursor-pointer shadow-xs"
+                  className="w-3.5 h-3.5 rounded-full border-2 bg-white border-purple-500 hover:bg-purple-600 hover:scale-130 transition-transform cursor-pointer "
                 />
               ) : isConnected ? (
                 <div
@@ -235,7 +235,7 @@ export function CanvasNode({
                   className="relative flex items-center justify-center"
                 >
                   {/* Default state: connected purple dot */}
-                  <div className="w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-purple-700 shadow-xs group-hover/dot:hidden transition-transform" />
+                  <div className="w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-purple-700  group-hover/dot:hidden transition-transform" />
                   {/* Hover state: Delete icon button */}
                   <div
                     className="hidden group-hover/dot:flex items-center justify-center w-5 h-5 rounded-full bg-rose-500 hover:bg-rose-600 text-white shadow-md hover:scale-115 transition-transform cursor-pointer animate-in fade-in zoom-in-75 duration-100"
@@ -247,7 +247,7 @@ export function CanvasNode({
               ) : (
                 <div
                   title={`Connect ${side}`}
-                  className="w-3.5 h-3.5 rounded-full border-2 bg-white border-purple-500 hover:bg-purple-600 hover:scale-130 transition-transform cursor-crosshair shadow-xs"
+                  className="w-3.5 h-3.5 rounded-full border-2 bg-white border-purple-500 hover:bg-purple-600 hover:scale-130 transition-transform cursor-crosshair "
                 />
               )}
             </div>
@@ -257,7 +257,7 @@ export function CanvasNode({
         {/* Header: Icon & Title */}
         <div className="flex items-center gap-2 mb-1.5">
           <Icon className={`w-4 h-4 shrink-0 ${visuals.color}`} />
-          <h4 className="text-xs font-bold text-slate-800 tracking-tight truncate">
+          <h4 className="text-xs font-medium text-stone-800 tracking-tight truncate">
             {node.title || visuals.defaultTitle}
           </h4>
         </div>
@@ -267,9 +267,9 @@ export function CanvasNode({
           <span
             className={
               isConfigured
-                ? 'text-slate-600 font-medium'
+                ? 'text-stone-600 font-medium'
                 : subtitle === '0 conditions'
-                ? 'text-slate-400 font-medium'
+                ? 'text-stone-400 font-medium'
                 : 'text-amber-600 font-medium'
             }
           >
@@ -280,7 +280,7 @@ export function CanvasNode({
         {/* Branch Outputs (Yes/No for Filter, A/B for A/B Test, List Status) */}
         {isBranchNode ? (
           <div
-            className={`mt-3 pt-2.5 border-t border-slate-100 grid ${
+            className={`mt-3 pt-2.5 border-t border-stone-100 grid ${
               NODE_DEFINITIONS[node.type].outputPorts.length > 2
                 ? 'grid-cols-3 gap-1.5'
                 : 'grid-cols-2 gap-2'
@@ -306,7 +306,7 @@ export function CanvasNode({
                   ? 'bg-purple-50 text-purple-700 border-purple-200'
                   : isNonActive
                   ? 'bg-amber-50 text-amber-700 border-amber-200'
-                  : 'bg-slate-50 text-slate-700 border-slate-200';
+                  : 'bg-stone-50 text-stone-700 border-stone-200';
 
               const displayLabel =
                 isA && node.config.splitPercent !== undefined
@@ -318,10 +318,10 @@ export function CanvasNode({
               return (
                 <div
                   key={port.id}
-                  className="flex flex-col items-center justify-between p-2 rounded-xl bg-slate-50/80 border border-slate-100 hover:border-slate-200 transition-colors"
+                  className="flex flex-col items-center justify-between p-2 rounded-xl bg-stone-50/80 border border-stone-100 hover:border-stone-200 transition-colors"
                 >
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeStyle} shadow-2xs whitespace-nowrap`}
+                    className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${badgeStyle}  whitespace-nowrap`}
                   >
                     {displayLabel}
                   </span>
@@ -349,7 +349,7 @@ export function CanvasNode({
                       {isConnected ? (
                         <div className="relative flex items-center justify-center">
                           <div
-                            className={`w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs ${
+                            className={`w-3.5 h-3.5 rounded-full border-2 border-white  ${
                               isYes || isActive
                                 ? 'bg-emerald-600'
                                 : isNo
@@ -368,7 +368,7 @@ export function CanvasNode({
                         </div>
                       ) : (
                         <div
-                          className={`w-3.5 h-3.5 rounded-full border-2 bg-white shadow-xs hover:scale-125 transition-transform ${
+                          className={`w-3.5 h-3.5 rounded-full border-2 bg-white  hover:scale-125 transition-transform ${
                             isYes || isActive
                               ? 'border-emerald-500 hover:bg-emerald-600'
                               : isNo
@@ -388,7 +388,7 @@ export function CanvasNode({
                         e.stopPropagation();
                         onQuickAdd?.(node.id, port.id);
                       }}
-                      className="w-5 h-5 rounded-full bg-slate-200 hover:bg-purple-600 text-slate-700 hover:text-white flex items-center justify-center shadow-2xs hover:scale-115 active:scale-95 transition-all"
+                      className="w-5 h-5 rounded-full bg-stone-200 hover:bg-purple-600 text-stone-700 hover:text-white flex items-center justify-center  hover:scale-115  transition-all"
                       title={`Add step after ${port.label}`}
                     >
                       <Plus className="w-3 h-3 stroke-[2.5]" />
@@ -407,7 +407,7 @@ export function CanvasNode({
                 e.stopPropagation();
                 onQuickAdd?.(node.id, 'bottom');
               }}
-              className="w-5 h-5 rounded-full bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center shadow-xs hover:scale-115 active:scale-95 transition-transform"
+              className="w-5 h-5 rounded-full bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center  hover:scale-115  transition-transform"
               title="Quick add next step"
             >
               <Plus className="w-3 h-3 stroke-[2.5]" />
@@ -428,7 +428,7 @@ export function CanvasNode({
             e.preventDefault();
             onDelete(node.id);
           }}
-          className="absolute -right-9 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-all shadow-sm z-30 cursor-pointer pointer-events-auto"
+          className="absolute -right-9 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-lg bg-white border border-stone-200 text-stone-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-all  z-30 cursor-pointer pointer-events-auto"
           title="Delete Node"
         >
           <Trash2 className="w-3.5 h-3.5" />
