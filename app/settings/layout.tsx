@@ -103,13 +103,13 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   return (
     <>
       <Header title="Settings" subtitle="Email delivery, sender identity, branding and compliance" />
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
+      <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8">
         <SettingsProvider>
-          <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
-            <aside className="lg:w-56 shrink-0 lg:sticky lg:top-6 lg:self-start">
+          <div className="flex flex-col lg:flex-row gap-5 lg:gap-6">
+            <aside className="lg:w-52 shrink-0 lg:sticky lg:top-6 lg:self-start">
               <SettingsNav />
             </aside>
-            <div className="flex-1 min-w-0 max-w-3xl space-y-6">{children}</div>
+            <div className="flex-1 min-w-0 space-y-5">{children}</div>
           </div>
         </SettingsProvider>
       </div>

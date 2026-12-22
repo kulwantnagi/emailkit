@@ -20,9 +20,9 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-white p-5 sm:p-6 rounded-2xl border border-[#E9E4DD]">
+    <section className="bg-white p-5 rounded-2xl border border-[#E9E4DD]">
       {(title || description) && (
-        <div className="mb-5">
+        <div className="mb-4">
           {title && <h2 className="font-medium text-[15px] text-stone-900">{title}</h2>}
           {description && <p className="text-xs text-stone-500 mt-1 leading-relaxed">{description}</p>}
         </div>
