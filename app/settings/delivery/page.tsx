@@ -1,0 +1,157 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
+import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
+import { PROVIDERS, type EmailSettingsForm } from '@/lib/email/settings';
+import { SaveBar, SettingsInput, useSettings } from '../_components/SettingsContext';
+import { PageIntro } from '../_components/PageIntro';
+import { Card, Field, INPUT_CLASS, SECONDARY_BUTTON } from '../_components/ui';
+
+function TestEmail() {
+  const { isDirty } = useSettings();
+  const [to, setTo] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  const send = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) {
+      setResult({ success: false, message: 'Enter a valid email address to send the test to.' });
+      return;
+    }
+    setTesting(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/settings/email/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toEmail: to.trim() }),
+      });
+      const data = await res.json();
+      setResult(data.success ? { success: true, message: data.message } : { success: false, message: data.error || 'Test delivery failed' });
+    } catch (err) {
+      setResult({ success: false, message: err instanceof Error ? err.message : 'Test delivery failed' });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <Card title="Send a test email" description="Sends one real message with your saved settings.">
+      {isDirty && (
+        <p className="mb-3 text-xs text-amber-700 flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          Save your changes first. The test uses the saved settings.
+        </p>
+      )}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <input
+          type="email"
+          aria-label="Test recipient email"
+          placeholder="you@example.com"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          className={`${INPUT_CLASS} border-stone-200 flex-1`}
+        />
+        <button type="button" onClick={send} disabled={testing} className={SECONDARY_BUTTON}>
+          {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          <span>Send test</span>
+        </button>
+      </div>
+      {result && (
+        <div
+          role="status"
+          className={`mt-3 p-3.5 rounded-2xl text-xs flex items-start gap-2 ${
+            result.success ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+          }`}
+        >
+          {result.success ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+          <span className="break-words min-w-0">{result.message}</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export default function DeliverySettingsPage() {
+  const { form, errors, update, save } = useSettings();
+
+  return (
+    <>
+      <PageIntro slug="delivery" />
+      <form onSubmit={save} noValidate>
+        <Card>
+          <RadioGroup
+            aria-label="Delivery provider"
+            value={form.provider}
+            onValueChange={(next) => {
+              if (next) update('provider', next as EmailSettingsForm['provider']);
+            }}
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          >
+            {PROVIDERS.map((p) => (
+              <label
+                key={p.id}
+                className="cursor-pointer text-left p-4 rounded-2xl border border-stone-200 text-stone-700 transition-colors hover:bg-stone-50 has-[[data-checked]]:border-[#1A1A1A] has-[[data-checked]]:bg-[#E9F4EC] has-[[data-checked]]:text-[#1A1A1A] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1F7A43]"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-sm">{p.name}</span>
+                  <Radio value={p.id}>
+                    <RadioIndicator />
+                  </Radio>
+                </span>
+                <span className="text-xs text-stone-500 mt-0.5 block">{p.description}</span>
+              </label>
+            ))}
+          </RadioGroup>
+
+          {form.provider === 'SES' && (
+            <div className="mt-6 pt-6 border-t border-stone-100 space-y-4">
+              <p className="text-xs text-stone-500 leading-relaxed">
+                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span>. Your From address or its domain must be
+                verified in the same region.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field id="settings-sesAccessKeyId" label="Access key ID" required error={errors.sesAccessKeyId}>
+                  <SettingsInput field="sesAccessKeyId" placeholder="AKIA..." mono />
+                </Field>
+                <Field id="settings-sesSecretAccessKey" label="Secret access key" required error={errors.sesSecretAccessKey}>
+                  <SettingsInput field="sesSecretAccessKey" mono secret />
+                </Field>
+                <Field id="settings-sesRegion" label="AWS region" required error={errors.sesRegion}>
+                  <SettingsInput field="sesRegion" placeholder="us-east-1" mono />
+                </Field>
+                <Field
+                  id="settings-sesConfigurationSet"
+                  label="Configuration set"
+                  hint="Only needed if you track SES events with one."
+                  error={errors.sesConfigurationSet}
+                >
+                  <SettingsInput field="sesConfigurationSet" placeholder="my-configuration-set" mono />
+                </Field>
+              </div>
+            </div>
+          )}
+
+          {form.provider === 'RESEND' && (
+            <div className="mt-6 pt-6 border-t border-stone-100">
+              <Field id="settings-resendApiKey" label="Resend API key" required error={errors.resendApiKey}>
+                <SettingsInput field="resendApiKey" placeholder="re_..." mono secret />
+              </Field>
+            </div>
+          )}
+
+          {form.provider === 'BREVO' && (
+            <div className="mt-6 pt-6 border-t border-stone-100">
+              <Field id="settings-brevoApiKey" label="Brevo API key (v3)" required error={errors.brevoApiKey}>
+                <SettingsInput field="brevoApiKey" placeholder="xkeysib-..." mono secret />
+              </Field>
+            </div>
+          )}
+        </Card>
+      </form>
+      <SaveBar always />
+      <TestEmail />
+    </>
+  );
+}

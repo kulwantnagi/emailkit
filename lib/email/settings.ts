@@ -198,7 +198,7 @@ export function setupChecklist(form: EmailSettingsForm, saved: SavedSecrets = {}
 
 /** Shown when a campaign is refused because no postal address is saved. */
 export const SENDER_ADDRESS_MISSING =
-  'Add your postal address in Settings, under "Email footer and compliance", before sending a campaign. Anti-spam laws such as CAN-SPAM require one in every marketing email.';
+  'Add your postal address in Settings → Footer & address before sending a campaign. Anti-spam laws such as CAN-SPAM require one in every marketing email.';
 
 /** Campaigns need a postal address in their footer; one that is blank or only spaces does not count. */
 export function senderAddressMissing(settings: { companyAddress?: string | null }): boolean {
