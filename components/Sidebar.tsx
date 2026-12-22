@@ -26,6 +26,8 @@ import {
 import { useNavState } from './navigation/NavStateContext';
 import { authClient } from '@/lib/auth/client';
 import { BrandMark } from './BrandLogo';
+import { useBrand } from './brand/useBrand';
+import { BrandFavicon } from './brand/BrandFavicon';
 
 const CUSTOM_MARK = Boolean((process.env.NEXT_PUBLIC_LOGO_URL || '').trim());
 
@@ -130,6 +132,8 @@ export function Sidebar() {
   const pathname = usePathname() || '/';
   const { isMobileOpen, closeMobile, isDesktopCollapsed, toggleDesktopCollapse } = useNavState();
   const { busy, signOut } = useSignOut();
+  // Logo and favicon uploaded in Settings take the place of the built-in mark.
+  const brand = useBrand();
 
   // No app chrome on the automation canvas, embeds, auth and the public subscriber pages.
   if (
@@ -144,6 +148,17 @@ export function Sidebar() {
   }
 
   const appName = process.env.NEXT_PUBLIC_APP_NAME || 'EmailKit';
+  const favicon = brand?.faviconUrl ?? null;
+  const logo = brand?.logoUrl ?? null;
+  const markTile = `flex shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+    CUSTOM_MARK || favicon ? 'bg-white border border-[#E6E0D8]' : ''
+  }`;
+  const mark = (tile: number, inner: number) =>
+    favicon ? (
+      <img src={favicon} alt="" style={{ width: inner, height: inner }} className="object-contain" />
+    ) : (
+      <BrandMark size={CUSTOM_MARK ? inner : tile} />
+    );
 
   /* Collapsed: icons only, names in tooltips. */
   const rail = (
@@ -151,9 +166,9 @@ export function Sidebar() {
       <Link
         href="/"
         aria-label={`${appName} dashboard`}
-        className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl ${CUSTOM_MARK ? 'bg-white border border-[#E6E0D8]' : ''}`}
+        className={`h-10 w-10 ${markTile}`}
       >
-        <BrandMark size={CUSTOM_MARK ? 24 : 40} />
+        {mark(40, 24)}
       </Link>
       <button
         type="button"
@@ -208,13 +223,20 @@ export function Sidebar() {
     return (
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-2 px-4 py-4">
-          <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl ${CUSTOM_MARK ? 'bg-white border border-[#E6E0D8]' : ''}`}
-            >
-              <BrandMark size={CUSTOM_MARK ? 20 : 36} />
-            </span>
-            <span className="truncate text-sm font-medium text-[#1A1A1A]">{appName}</span>
+          <Link
+            href="/"
+            onClick={onNavigate}
+            aria-label={logo ? `${appName} dashboard` : undefined}
+            className="flex min-w-0 items-center gap-2.5"
+          >
+            {logo ? (
+              <img src={logo} alt={appName} className="h-9 w-auto max-w-[160px] object-contain object-left" />
+            ) : (
+              <>
+                <span className={`h-9 w-9 ${markTile}`}>{mark(36, 20)}</span>
+                <span className="truncate text-sm font-medium text-[#1A1A1A]">{appName}</span>
+              </>
+            )}
           </Link>
           {mode === 'desktop' ? (
             <button
@@ -263,6 +285,7 @@ export function Sidebar() {
 
   return (
     <>
+      <BrandFavicon />
       <aside
         className={`hidden lg:block sticky top-0 h-screen shrink-0 bg-[#F5F2EE] border-r border-[#E9E4DD] ${
           isDesktopCollapsed ? 'w-16' : 'w-60'

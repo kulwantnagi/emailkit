@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { publishBrand } from '@/components/brand/useBrand';
 
 interface BrandData {
   logoUrl: string | null;
@@ -39,6 +40,7 @@ export function BrandingCard() {
   const apply = (data: any) => {
     if (!data?.success) throw new Error(data?.error || 'Something went wrong. Please try again.');
     setBrand(data.data);
+    publishBrand(data.data);
     setLimits(data.limits);
     setWidth(data.data.logoWidth);
   };
