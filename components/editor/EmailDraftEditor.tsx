@@ -4,6 +4,7 @@ import React from 'react';
 import { Code, Eye, Type } from 'lucide-react';
 import { EmailSlashEditor } from '@/components/editor/EmailSlashEditor';
 import { previewHtml } from '@/lib/email/render';
+import { useBrandHeaderLogo } from '@/components/editor/useBrandHeaderLogo';
 import type { DraftMode, EmailDraft } from '@/components/editor/useEmailDraft';
 
 interface EmailDraftEditorProps {
@@ -32,6 +33,7 @@ export function EmailDraftEditor({
   title = 'Email Body & Design',
   compact = false,
 }: EmailDraftEditorProps) {
+  const headerLogo = useBrandHeaderLogo();
   const tab = (mode: DraftMode, label: string, Icon: typeof Type) => {
     const active = draft.mode === mode;
     const activeClass = mode === 'html' ? 'bg-stone-900 text-white' : `bg-white ${accentClass}`;
@@ -96,7 +98,7 @@ export function EmailDraftEditor({
       {draft.mode === 'preview' && (
         <iframe
           title="Email Preview"
-          srcDoc={previewHtml(draft.html)}
+          srcDoc={previewHtml(draft.html, { headerLogo })}
           className="w-full min-h-[420px] rounded-2xl border border-stone-200 bg-white"
         />
       )}

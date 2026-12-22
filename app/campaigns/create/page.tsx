@@ -31,6 +31,7 @@ import {
 import { EmailDraftEditor } from '@/components/editor/EmailDraftEditor';
 import { useEmailDraft } from '@/components/editor/useEmailDraft';
 import { previewHtml } from '@/lib/email/render';
+import { useBrandHeaderLogo } from '@/components/editor/useBrandHeaderLogo';
 import { APP_NAME } from '@/lib/config/app';
 
 const DEFAULT_NORMAL_TEXT = `Hi {{firstName}},
@@ -48,6 +49,7 @@ Best regards,
 The ${APP_NAME} Team`;
 
 export default function CreateCampaignPage() {
+  const headerLogo = useBrandHeaderLogo();
   const router = useRouter();
 
   const [title, setTitle] = useState('');
@@ -830,7 +832,7 @@ export default function CreateCampaignPage() {
             </div>
             <iframe
               title="Email Preview"
-              srcDoc={previewHtml(draft.html)}
+              srcDoc={previewHtml(draft.html, { headerLogo })}
               className="w-full min-h-[500px] border-none"
             />
           </div>

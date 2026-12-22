@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { withBrandHeader } from '@/lib/brand/email';
 import { contactIntake } from '@/lib/contacts/intake';
 import { getSuppression, isHardSuppression, liftForOptIn } from '@/lib/contacts/suppression';
 import { sendEmail } from '@/lib/email/delivery';
@@ -165,7 +166,7 @@ export async function startDoubleOptIn(
   const result = await sendEmail({
     to: contact.email,
     subject,
-    html,
+    html: await withBrandHeader(html, senderName),
     text: textBody,
   });
   if (!result.ok) throw new Error('We could not send the confirmation email. Please try again in a moment.');

@@ -33,6 +33,7 @@ const PUBLIC_API = [
   /^\/api\/cron\//,
   /^\/api\/sequences\/process$/,
   /^\/api\/health$/,
+  /^\/api\/brand\/(logo|favicon)$/,
 ];
 
 async function hasValidSession(request: NextRequest): Promise<boolean> {

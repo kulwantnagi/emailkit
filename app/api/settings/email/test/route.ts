@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendEmail } from '@/lib/email/delivery';
+import { getEmailSettings, sendEmail } from '@/lib/email/delivery';
+import { withBrandHeader } from '@/lib/brand/email';
 import { route } from '@/lib/http/route';
 import { APP_NAME } from '@/lib/config/app';
 
@@ -26,10 +27,11 @@ async function handlePOST(req: NextRequest) {
   const subject = customSubject ? `[TEST] ${customSubject}` : `✅ ${APP_NAME} Email Test Message`;
   const html = customHtml || defaultHtml;
 
+  const settings = await getEmailSettings();
   const result = await sendEmail({
     to: toEmail,
     subject,
-    html,
+    html: await withBrandHeader(html, settings.companyName || settings.fromName || APP_NAME),
     text: `Test email from ${APP_NAME}: ${subject}`,
   });
 

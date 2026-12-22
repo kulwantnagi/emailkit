@@ -9,6 +9,7 @@ import { askConfirm, toast } from '@/lib/ui/feedback';
 import { EmailDraftEditor } from '@/components/editor/EmailDraftEditor';
 import { useEmailDraft } from '@/components/editor/useEmailDraft';
 import { previewHtml } from '@/lib/email/render';
+import { useBrandHeaderLogo } from '@/components/editor/useBrandHeaderLogo';
 import {
   ArrowLeft,
   Eye,
@@ -84,6 +85,7 @@ const DEFAULT_STARTER_HTML = `<div style="max-width: 600px; margin: 0 auto; font
 </div>`;
 
 export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
+  const headerLogo = useBrandHeaderLogo();
   const router = useRouter();
 
   const [name, setName] = useState(initialData?.name || '');
@@ -483,7 +485,7 @@ export function TemplateBuilder({ initialData, mode }: TemplateBuilderProps) {
             >
               <iframe
                 title="Email Live Preview"
-                srcDoc={previewHtml(draft.html)}
+                srcDoc={previewHtml(draft.html, { headerLogo })}
                 className="w-full min-h-[500px] bg-white rounded-2xl  border border-stone-200"
               />
             </div>

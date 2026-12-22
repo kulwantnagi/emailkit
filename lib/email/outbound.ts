@@ -1,7 +1,8 @@
 import { db } from '@/lib/db';
 import { getEmailSettings, createTransport, type Transport } from '@/lib/email/delivery';
 import { applyMergeFields, type MergeContext } from '@/lib/messaging/merge-fields';
-import { formatSenderAddress, renderForRecipient } from '@/lib/email/render';
+import { formatSenderAddress, renderForRecipient, type HeaderLogo } from '@/lib/email/render';
+import { emailHeaderLogo, getBrand } from '@/lib/brand/brand';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
 import { htmlToText } from '@/lib/email/plain-text';
@@ -58,6 +59,8 @@ export interface OutboxOptions {
   trackClicks: boolean;
   /** Company name and postal address line added to the bottom of every email. */
   senderAddress?: string;
+  /** The brand logo shown at the top of every email. */
+  headerLogo?: HeaderLogo;
 }
 
 export interface Outbox {
@@ -84,6 +87,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         baseUrl: options.baseUrl,
         trackOpens: options.trackOpens,
         senderAddress: options.senderAddress,
+        headerLogo: options.headerLogo,
       });
       const subject = rendered.subject;
       const html = signUnsubscribeLinks(rendered.html, {
@@ -163,7 +167,7 @@ export const prismaDeliveryLog: DeliveryLog = {
 
 /** Production outbox: provider settings are read once, so a whole batch reuses one transport. */
 export async function openOutbox(): Promise<Outbox> {
-  const settings = await getEmailSettings();
+  const [settings, brand] = await Promise.all([getEmailSettings(), getBrand()]);
   return createOutbox({
     transport: createTransport(settings),
     log: prismaDeliveryLog,
@@ -171,6 +175,7 @@ export async function openOutbox(): Promise<Outbox> {
     trackOpens: settings.trackOpens !== false,
     trackClicks: settings.trackClicks !== false,
     senderAddress: formatSenderAddress(settings.companyName, settings.companyAddress),
+    headerLogo: emailHeaderLogo(APP_URL, brand, settings.companyName || settings.fromName || ''),
   });
 }
 

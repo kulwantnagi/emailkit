@@ -148,6 +148,7 @@ Every campaign with its status, audience and results.
 | `CRON_SECRET` | Bearer secret for `/api/cron/tick` | *Required* |
 | `VAULT_KEY` | Encryption key for stored provider API keys | *Required* |
 | `LOG_RETENTION_MONTHS` | Delete send logs, link clicks and finished campaigns' recipient rows older than this many months (campaign totals are kept). `0` keeps everything | `24` |
+| `UPLOADS_DIR` | Node servers only: folder for the logo and favicon uploaded in Settings. Keep it on a persistent volume. On Cloudflare they go to the `ASSETS_BUCKET` R2 bucket | the SQLite database's folder + `/uploads`, else `./data/uploads` |
 
 ---
 

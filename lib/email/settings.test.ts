@@ -104,3 +104,44 @@ describe('senderAddressMissing', () => {
     expect(senderAddressMissing({ companyAddress: '1 Road, Delhi' })).toBe(false);
   });
 });
+
+describe('header logo in emails', () => {
+  const logo = { src: 'https://kit.x.co/api/brand/logo?v=1', alt: 'Acme "Co"', width: 180 };
+
+  it('puts the logo straight after the body tag, before the content', () => {
+    const { html } = renderForRecipient(
+      { subject: 's', html: '<html><body style="margin:0"><p>Hi {{firstName}}</p></body></html>' },
+      { email: 'a@x.co', firstName: 'Ana' },
+      { trackingId: 't', baseUrl: 'https://kit.x.co', trackOpens: false, headerLogo: logo }
+    );
+    expect(html.indexOf('<body style="margin:0"><div')).toBeGreaterThan(-1);
+    expect(html.indexOf('api/brand/logo')).toBeLessThan(html.indexOf('Hi Ana'));
+    expect(html).toContain('alt="Acme &quot;Co&quot;" width="180"');
+  });
+
+  it('starts a body-less email with the logo and leaves emails without one unchanged', () => {
+    const withLogo = renderForRecipient({ subject: 's', html: '<p>Hi</p>' }, { email: 'a@x.co' }, {
+      trackingId: 't',
+      baseUrl: '',
+      trackOpens: false,
+      headerLogo: logo,
+    }).html;
+    expect(withLogo.startsWith('<div style="max-width: 600px; margin: 0 auto; padding: 24px 0 16px')).toBe(true);
+    const without = renderForRecipient({ subject: 's', html: '<p>Hi</p>' }, { email: 'a@x.co' }, {
+      trackingId: 't',
+      baseUrl: '',
+      trackOpens: false,
+    }).html;
+    expect(without).not.toContain('api/brand/logo');
+  });
+
+  it('cannot be turned into a merge field by the alt text', () => {
+    const { html } = renderForRecipient({ subject: 's', html: '<p>x</p>' }, { email: 'a@x.co', firstName: 'Ana' }, {
+      trackingId: 't',
+      baseUrl: '',
+      trackOpens: false,
+      headerLogo: { ...logo, alt: '{{firstName}}' },
+    });
+    expect(html).toContain('alt="{{firstName}}"');
+  });
+});

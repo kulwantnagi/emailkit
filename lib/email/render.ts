@@ -29,6 +29,30 @@ function senderAddressBlock(address: string): string {
   return `<div style="max-width: 600px; margin: 12px auto 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; color: #94a3b8; text-align: center;">${escapeHtml(address)}</div>`;
 }
 
+export interface HeaderLogo {
+  src: string;
+  alt: string;
+  width: number;
+}
+
+function escapeAttr(value: string): string {
+  return escapeHtml(value).replace(/'/g, '&#39;');
+}
+
+/** The logo block that heads an email, centred above the content. */
+export function headerLogoBlock(logo: HeaderLogo): string {
+  const width = Math.max(1, Math.round(logo.width));
+  return `<div style="max-width: 600px; margin: 0 auto; padding: 24px 0 16px; text-align: center;"><img src="${escapeAttr(logo.src)}" alt="${escapeAttr(logo.alt)}" width="${width}" style="display: inline-block; width: ${width}px; max-width: 100%; height: auto; border: 0; outline: none; text-decoration: none;" /></div>`;
+}
+
+/** Puts a fragment straight after the opening <body> tag, or at the very start without one. */
+export function insertAfterBodyOpen(html: string, fragment: string): string {
+  const match = /<body\b[^>]*>/i.exec(html);
+  if (!match) return fragment + html;
+  const end = match.index + match[0].length;
+  return html.slice(0, end) + fragment + html.slice(end);
+}
+
 function insertBeforeBodyClose(html: string, fragment: string): string {
   const idx = html.toLowerCase().lastIndexOf('</body>');
   return idx === -1 ? html + fragment : html.slice(0, idx) + fragment + html.slice(idx);
@@ -38,7 +62,7 @@ function insertBeforeBodyClose(html: string, fragment: string): string {
 export function renderForRecipient(
   message: { subject: string; html: string },
   recipient: MergeContext,
-  opts: { trackingId: string; baseUrl: string; trackOpens: boolean; senderAddress?: string }
+  opts: { trackingId: string; baseUrl: string; trackOpens: boolean; senderAddress?: string; headerLogo?: HeaderLogo }
 ): { subject: string; html: string } {
   let html = message.html;
   if (!UNSUBSCRIBE_MARKER.test(html)) {
@@ -48,6 +72,9 @@ export function renderForRecipient(
   html = applyMergeFields(html, recipient, { html: true });
 
   // Added after merge fields so an address can never be read as one.
+  if (opts.headerLogo) {
+    html = insertAfterBodyOpen(html, headerLogoBlock(opts.headerLogo));
+  }
   if (opts.senderAddress) {
     html = insertBeforeBodyClose(html, senderAddressBlock(opts.senderAddress));
   }
@@ -70,7 +97,12 @@ export const SAMPLE_RECIPIENT: MergeContext = {
 };
 
 /** The email as a sample subscriber would see it (no tracking pixel, sanitized for safe preview). */
-export function previewHtml(html: string): string {
-  const rendered = renderForRecipient({ subject: '', html }, SAMPLE_RECIPIENT, { trackingId: '', baseUrl: '', trackOpens: false }).html;
+export function previewHtml(html: string, options: { headerLogo?: HeaderLogo } = {}): string {
+  const rendered = renderForRecipient({ subject: '', html }, SAMPLE_RECIPIENT, {
+    trackingId: '',
+    baseUrl: '',
+    trackOpens: false,
+    headerLogo: options.headerLogo,
+  }).html;
   return sanitizeEmailHtml(rendered);
 }
