@@ -324,6 +324,7 @@ model EmailLog {
   createdAt DateTime @default(now())
 
   @@index([toEmail])
+  @@index([origin, originId])
   @@index([createdAt])
   @@index([contactId, openedAt])
   @@index([messageId])

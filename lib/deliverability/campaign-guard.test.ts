@@ -27,7 +27,7 @@ describe('campaignCounts', () => {
     expect(counts).toEqual({ sent: 200, bounced: 6, complained: 1, refused: 0, unsubscribed: 2 });
     expect(mocked.$queryRawUnsafe).toHaveBeenCalledTimes(1);
     const [sql, ...params] = mocked.$queryRawUnsafe.mock.calls[0];
-    expect(sql).toContain('"BroadcastRecipient"');
+    expect(sql).toMatch(/FROM "BroadcastRecipient" r CROSS JOIN "EmailLog" l/);
     expect(params).toEqual(['b1']);
   });
 
@@ -36,8 +36,8 @@ describe('campaignCounts', () => {
     const since = new Date('2026-12-01T00:00:00Z');
     await campaignCounts('b1', since);
     const [sql, ...params] = mocked.$queryRawUnsafe.mock.calls[0];
-    expect(sql).toContain('"createdAt" >');
-    expect(params).toEqual(['b1', since]);
+    expect(sql).toContain('julianday');
+    expect(params).toEqual(['b1', since.getTime()]);
   });
 
   it('countsWhere with no scope has no broadcast join parameters', () => {
@@ -56,7 +56,8 @@ describe('checkCampaignHealth', () => {
     expect(call.data.status).toBe('PAUSED');
     expect(call.data.pausedReason).toContain('Bounce rate of 3.00%');
     expect(call.data.pausedAt).toBeInstanceOf(Date);
-    expect(call.data.lockedUntil).toBeNull();
+    // The running batch owns the lock; pausing must not free it for a second batch.
+    expect(call.data).not.toHaveProperty('lockedUntil');
     expect(raiseAlert).toHaveBeenCalledWith('campaign_paused', 'campaign_paused:b1', expect.stringContaining('Bounce rate'));
   });
 
@@ -80,7 +81,7 @@ describe('checkCampaignHealth', () => {
     mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: resumed });
     mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 50 }));
     await checkCampaignHealth('b1');
-    expect(mocked.$queryRawUnsafe.mock.calls[0].slice(1)).toEqual(['b1', resumed]);
+    expect(mocked.$queryRawUnsafe.mock.calls[0].slice(1)).toEqual(['b1', resumed.getTime()]);
   });
 
   it('does not raise an alert when the campaign stopped sending in the meantime', async () => {

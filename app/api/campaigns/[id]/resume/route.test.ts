@@ -38,7 +38,8 @@ describe('POST /api/campaigns/[id]/resume', () => {
     expect(res.status).toBe(200);
     const arg = updateMany.mock.calls[0][0];
     expect(arg.where).toEqual({ id: 'b1', status: 'PAUSED' });
-    expect(arg.data).toMatchObject({ status: 'SENDING', pausedReason: null, lockedUntil: null });
+    expect(arg.data).toMatchObject({ status: 'SENDING', pausedReason: null });
+    expect(arg.data).not.toHaveProperty('lockedUntil');
     expect(arg.data.pauseOverrideAt).toBeInstanceOf(Date);
     expect(resolveAlert).toHaveBeenCalledWith('campaign_paused:b1');
   });

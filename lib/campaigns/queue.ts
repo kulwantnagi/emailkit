@@ -84,11 +84,29 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
   if (budget.remaining <= 0) return idle;
 
   const now = new Date();
+  // The exact lock value this run wrote. It owns the campaign only while the row still holds it.
+  let lock = new Date(now.getTime() + LOCK_MS);
   const claimed = await db.broadcast.updateMany({
     where: { id: broadcastId, status: 'SENDING', OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
-    data: { lockedUntil: new Date(now.getTime() + LOCK_MS) },
+    data: { lockedUntil: lock },
   });
   if (claimed.count === 0) return idle;
+
+  /**
+   * Proves this run still owns the campaign, and extends the lock. False when the campaign was
+   * paused or cancelled, or when the lock lapsed and another run claimed it: stop at once, because
+   * two runs sending from overlapping positions would send the same email twice.
+   */
+  const stillOwned = async (): Promise<boolean> => {
+    const next = new Date(Date.now() + LOCK_MS);
+    const renewed = await db.broadcast.updateMany({
+      where: { id: broadcastId, status: 'SENDING', lockedUntil: lock },
+      data: { lockedUntil: next },
+    });
+    if (renewed.count === 0) return false;
+    lock = next;
+    return true;
+  };
 
   const broadcast = await db.broadcast.findUnique({ where: { id: broadcastId } });
   if (!broadcast) return idle;
@@ -101,7 +119,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       await finish(broadcast, 'FAILED');
       return { sent: 0, failed: 0, finished: true };
     }
-    await db.broadcast.update({ where: { id: broadcastId }, data: { lockedUntil: null } });
+    await db.broadcast.updateMany({ where: { id: broadcastId, lockedUntil: lock }, data: { lockedUntil: null } });
     throw error;
   }
 
@@ -138,6 +156,8 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
   };
 
   try {
+    if (!(await stillOwned())) return idle;
+
     // 1. Recipients left half-done by an interrupted run.
     const stranded = await db.broadcastRecipient.findMany({
       where: { broadcastId, status: 'PENDING' },
@@ -173,8 +193,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       // Before every page: a campaign past its bounce, complaint or unsubscribe limit pauses here
       // (or was paused or cancelled by someone else meanwhile), and nothing more goes out.
       await checkCampaignHealth(broadcastId);
-      const current = await db.broadcast.findUnique({ where: { id: broadcastId }, select: { status: true } });
-      if (current?.status !== 'SENDING') break;
+      if (!(await stillOwned())) break;
 
       const take = Math.min(budget.remaining, 25);
       const contacts = await db.contact.findMany({
@@ -218,11 +237,13 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       const status = totals?.status === 'SENDING' ? (delivered > 0 ? 'SENT' : 'FAILED') : totals?.status;
       await db.broadcast.update({
         where: { id: broadcastId },
-        data: { ...counters, status, sentAt: new Date(), lockedUntil: null, recipientsCount: delivered + failures },
+        data: { ...counters, status, sentAt: new Date(), recipientsCount: delivered + failures },
       });
     } else {
-      await db.broadcast.update({ where: { id: broadcastId }, data: { ...counters, lockedUntil: null } });
+      await db.broadcast.update({ where: { id: broadcastId }, data: counters });
     }
+    // Release the lock only if it is still ours: another run may hold it by now.
+    await db.broadcast.updateMany({ where: { id: broadcastId, lockedUntil: lock }, data: { lockedUntil: null } });
   }
 
   return { sent, failed, finished };

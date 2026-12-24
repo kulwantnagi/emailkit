@@ -23,38 +23,53 @@ import { processCampaign } from './queue';
 
 const mocked = db as any;
 const contacts = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${from + i}`, email: `c${from + i}@x.co` }));
-const outbox = { deliver: vi.fn().mockResolvedValue({ ok: true }) } as any;
+const outbox = { deliver: vi.fn() } as any;
 const budget = () => ({ remaining: 100, deadline: Date.now() + 60_000 });
+const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
+
+// A one-row stand-in for the Broadcast table: understands the where clauses the queue uses.
+let row: { status: string; lockedUntil: Date | null; deliveredCount: number; failedCount: number };
+const matches = (where: any) => {
+  if (where.status !== undefined && where.status !== row.status) return false;
+  if ('lockedUntil' in where && !(typeof where.lockedUntil === 'object' && where.lockedUntil && !(where.lockedUntil instanceof Date)) && !same(where.lockedUntil, row.lockedUntil)) return false;
+  if (where.OR) {
+    const free = row.lockedUntil === null || row.lockedUntil.getTime() < Date.now();
+    if (!free) return false;
+  }
+  return true;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.broadcast.updateMany.mockResolvedValue({ count: 1 });
-  mocked.broadcast.update.mockResolvedValue({});
-  mocked.broadcast.findUnique.mockResolvedValue({
+  row = { status: 'SENDING', lockedUntil: null, deliveredCount: 0, failedCount: 0 };
+  mocked.broadcast.updateMany.mockImplementation(async ({ where, data }: any) => {
+    if (!matches(where)) return { count: 0 };
+    if ('lockedUntil' in data) row.lockedUntil = data.lockedUntil;
+    return { count: 1 };
+  });
+  mocked.broadcast.findUnique.mockImplementation(async () => ({
     id: 'b1', subject: 's', htmlContent: 'h', senderName: null, senderEmail: null,
     audienceType: 'ALL', targetTags: '[]', segmentId: null, filterConfig: null, isResend: false, resendParentId: null,
-    status: 'SENDING', deliveredCount: 0, failedCount: 0,
+    ...row,
+  }));
+  mocked.broadcast.update.mockImplementation(async ({ data }: any) => {
+    if (data.status) row.status = data.status;
+    return {};
   });
   mocked.broadcastRecipient.findMany.mockResolvedValue([]);
   mocked.broadcastRecipient.findFirst.mockResolvedValue(null);
   mocked.broadcastRecipient.create.mockImplementation(async () => ({ id: 'r' }));
   mocked.broadcastRecipient.update.mockResolvedValue({});
+  checkCampaignHealth.mockResolvedValue(null);
   outbox.deliver.mockResolvedValue({ ok: true });
 });
 
 describe('processCampaign health check', () => {
   it('checks before each page and stops sending once the campaign is paused', async () => {
-    // Page 1 is full (25), the check before page 2 pauses the campaign.
     mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 25)).mockResolvedValue(contacts(26, 25));
-    let status = 'SENDING';
-    mocked.broadcast.findUnique.mockImplementation(async (args: any) =>
-      args?.select?.status && !args.select.htmlContent
-        ? { status, deliveredCount: 0, failedCount: 0 }
-        : { id: 'b1', subject: 's', htmlContent: 'h', audienceType: 'ALL', targetTags: '[]', isResend: false, status }
-    );
     checkCampaignHealth.mockImplementation(async () => {
       if (checkCampaignHealth.mock.calls.length >= 2) {
-        status = 'PAUSED';
+        row.status = 'PAUSED';
         return { level: 'pause' };
       }
       return null;
@@ -65,23 +80,54 @@ describe('processCampaign health check', () => {
     expect(checkCampaignHealth).toHaveBeenCalledTimes(2);
     expect(outbox.deliver).toHaveBeenCalledTimes(25);
     expect(result).toMatchObject({ sent: 25, finished: false });
-    // The closing update records progress and releases the lock but never touches the status.
+    // The closing update records progress but never touches the status.
     const closing = mocked.broadcast.update.mock.calls.at(-1)[0];
-    expect(closing.data).toMatchObject({ lockedUntil: null });
     expect(closing.data).not.toHaveProperty('status');
+    expect(row.status).toBe('PAUSED');
+    expect(row.lockedUntil).toBeNull(); // its own lock is released
   });
 
   it('does not mark a campaign that was paused while its last page went out as SENT', async () => {
     mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3)); // short page: the end of the list
-    checkCampaignHealth.mockResolvedValue(null);
-    mocked.broadcast.findUnique
-      .mockResolvedValueOnce({ id: 'b1', subject: 's', htmlContent: 'h', audienceType: 'ALL', targetTags: '[]', isResend: false, status: 'SENDING' }) // load
-      .mockResolvedValueOnce({ status: 'SENDING' }) // status check before the page
-      .mockResolvedValueOnce({ deliveredCount: 0, failedCount: 0, status: 'PAUSED' }); // totals in finally
+    outbox.deliver.mockImplementation(async () => {
+      row.status = 'PAUSED'; // a bounce webhook pauses it mid-page
+      return { ok: true };
+    });
 
     await processCampaign('b1', budget(), outbox);
 
-    const closing = mocked.broadcast.update.mock.calls.at(-1)[0];
-    expect(closing.data.status).toBe('PAUSED');
+    expect(row.status).toBe('PAUSED');
+  });
+});
+
+describe('processCampaign lock ownership', () => {
+  it('stops when the campaign was paused, resumed and claimed by another run, without sending the same contact twice', async () => {
+    const pages = [contacts(1, 25), contacts(26, 25)];
+    mocked.contact.findMany.mockImplementation(async () => pages.shift() ?? []);
+    const other = new Date(Date.now() + 999_000);
+    checkCampaignHealth.mockImplementation(async () => {
+      if (checkCampaignHealth.mock.calls.length === 2) {
+        // pause -> resume (the lock is left alone) -> the lock lapses -> batch B claims it
+        row.status = 'PAUSED';
+        row.status = 'SENDING';
+        row.lockedUntil = other;
+      }
+      return null;
+    });
+
+    const result = await processCampaign('b1', budget(), outbox);
+
+    expect(result).toMatchObject({ sent: 25, finished: false });
+    const delivered = outbox.deliver.mock.calls.map((c: any[]) => c[0].email);
+    expect(delivered).toHaveLength(25);
+    expect(new Set(delivered).size).toBe(25);
+    // A's cleanup must not release B's lock.
+    expect(row.lockedUntil).toBe(other);
+  });
+
+  it('does nothing when it cannot claim the campaign', async () => {
+    row.lockedUntil = new Date(Date.now() + 60_000);
+    expect(await processCampaign('b1', budget(), outbox)).toEqual({ sent: 0, failed: 0, finished: false });
+    expect(outbox.deliver).not.toHaveBeenCalled();
   });
 });

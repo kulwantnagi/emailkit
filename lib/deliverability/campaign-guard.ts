@@ -15,18 +15,33 @@ export type CountScope = {
   since?: Date | null;
 };
 
-/** The FROM/WHERE part of the counting query, with its bound `?` parameters in order. */
+/**
+ * "createdAt" as epoch milliseconds, whatever way it was written: Prisma on SQLite stores integer
+ * milliseconds, Prisma on D1 stores ISO text ("2026-12-20T10:00:00.123+00:00"), and a column default
+ * stores "YYYY-MM-DD HH:MM:SS" text. Comparing the raw column to a bound Date would silently
+ * match nothing when the formats differ.
+ */
+const CREATED_MS = `(CASE WHEN typeof(l."createdAt") = 'integer' THEN l."createdAt"
+  ELSE CAST(round((julianday(l."createdAt") - 2440587.5) * 86400000) AS INTEGER) END)`;
+
+/**
+ * The FROM/WHERE part of the counting query, with its bound `?` parameters in order.
+ * With a campaign it starts from that campaign's recipients (BroadcastRecipient_broadcastId index)
+ * (CROSS JOIN pins that order, which SQLite would otherwise pick without statistics) and looks each email up by EmailLog(origin, originId); without one it is every campaign email.
+ */
 export function countsWhere(scope: CountScope): { from: string; params: unknown[] } {
   const params: unknown[] = [];
-  let from = 'FROM "EmailLog" l';
+  let from: string;
   if (scope.broadcastId) {
-    from += ' JOIN "BroadcastRecipient" r ON l."originId" = r."id" AND r."broadcastId" = ?';
+    from = `FROM "BroadcastRecipient" r CROSS JOIN "EmailLog" l ON l."origin" = 'CAMPAIGN' AND l."originId" = r."id"
+     WHERE r."broadcastId" = ?`;
     params.push(scope.broadcastId);
+  } else {
+    from = `FROM "EmailLog" l WHERE l."origin" = 'CAMPAIGN'`;
   }
-  from += ` WHERE l."origin" = 'CAMPAIGN'`;
   if (scope.since) {
-    from += ' AND l."createdAt" > ?';
-    params.push(scope.since);
+    from += ` AND ${CREATED_MS} > ?`;
+    params.push(scope.since.getTime());
   }
   return { from, params };
 }
@@ -76,7 +91,7 @@ export async function checkCampaignHealth(broadcastId: string): Promise<RateVerd
   const reason = describeVerdict(verdict);
   const paused = await db.broadcast.updateMany({
     where: { id: broadcastId, status: 'SENDING' },
-    data: { status: 'PAUSED', pausedAt: new Date(), pausedReason: reason, lockedUntil: null },
+    data: { status: 'PAUSED', pausedAt: new Date(), pausedReason: reason },
   });
   if (paused.count > 0) {
     await raiseAlert('campaign_paused', `campaign_paused:${broadcastId}`, `A campaign was paused. ${reason}.`);
