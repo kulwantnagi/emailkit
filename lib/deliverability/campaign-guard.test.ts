@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/db', () => ({
+  db: {
+    broadcast: { findUnique: vi.fn(), updateMany: vi.fn() },
+    $queryRawUnsafe: vi.fn(),
+  },
+}));
+vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
+
+import { db } from '@/lib/db';
+import { raiseAlert } from './alerts';
+import { campaignCounts, checkCampaignHealth, countsWhere } from './campaign-guard';
+
+const mocked = db as any;
+const row = (o: Record<string, unknown> = {}) => [{ sent: 0, bounced: 0, complained: 0, unsubscribed: 0, ...o }];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocked.broadcast.updateMany.mockResolvedValue({ count: 1 });
+});
+
+describe('campaignCounts', () => {
+  it('counts sent, bounced, complained and unsubscribed in one query, as numbers', async () => {
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: BigInt(200), bounced: BigInt(6), complained: 1, unsubscribed: BigInt(2) }));
+    const counts = await campaignCounts('b1');
+    expect(counts).toEqual({ sent: 200, bounced: 6, complained: 1, refused: 0, unsubscribed: 2 });
+    expect(mocked.$queryRawUnsafe).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocked.$queryRawUnsafe.mock.calls[0];
+    expect(sql).toContain('"BroadcastRecipient"');
+    expect(params).toEqual(['b1']);
+  });
+
+  it('only counts emails created after `since`', async () => {
+    mocked.$queryRawUnsafe.mockResolvedValue(row());
+    const since = new Date('2026-12-01T00:00:00Z');
+    await campaignCounts('b1', since);
+    const [sql, ...params] = mocked.$queryRawUnsafe.mock.calls[0];
+    expect(sql).toContain('"createdAt" >');
+    expect(params).toEqual(['b1', since]);
+  });
+
+  it('countsWhere with no scope has no broadcast join parameters', () => {
+    expect(countsWhere({}).params).toEqual([]);
+  });
+});
+
+describe('checkCampaignHealth', () => {
+  it('pauses a sending campaign past the bounce level', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: null });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 200, bounced: 6 }));
+    const verdict = await checkCampaignHealth('b1');
+    expect(verdict).toMatchObject({ level: 'pause', metric: 'bounce' });
+    const call = mocked.broadcast.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'b1', status: 'SENDING' });
+    expect(call.data.status).toBe('PAUSED');
+    expect(call.data.pausedReason).toContain('Bounce rate of 3.00%');
+    expect(call.data.pausedAt).toBeInstanceOf(Date);
+    expect(call.data.lockedUntil).toBeNull();
+    expect(raiseAlert).toHaveBeenCalledWith('campaign_paused', 'campaign_paused:b1', expect.stringContaining('Bounce rate'));
+  });
+
+  it('leaves a healthy campaign alone', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: null });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 200, bounced: 1 }));
+    expect(await checkCampaignHealth('b1')).toBeNull();
+    expect(mocked.broadcast.updateMany).not.toHaveBeenCalled();
+    expect(raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('late bounce on a sent campaign does not pause it', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENT', pauseOverrideAt: null });
+    expect(await checkCampaignHealth('b1')).toBeNull();
+    expect(mocked.$queryRawUnsafe).not.toHaveBeenCalled();
+    expect(mocked.broadcast.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('resumed campaign judges only emails sent after resume', async () => {
+    const resumed = new Date('2026-12-20T10:00:00Z');
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: resumed });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 50 }));
+    await checkCampaignHealth('b1');
+    expect(mocked.$queryRawUnsafe.mock.calls[0].slice(1)).toEqual(['b1', resumed]);
+  });
+
+  it('does not raise an alert when the campaign stopped sending in the meantime', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: null });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 200, bounced: 6 }));
+    mocked.broadcast.updateMany.mockResolvedValue({ count: 0 });
+    await checkCampaignHealth('b1');
+    expect(raiseAlert).not.toHaveBeenCalled();
+  });
+});

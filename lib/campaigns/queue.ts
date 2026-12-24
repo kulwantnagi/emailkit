@@ -2,6 +2,7 @@ import type { Broadcast, Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
+import { checkCampaignHealth } from '@/lib/deliverability/campaign-guard';
 import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition } from '@/lib/segments/audience';
 
 /**
@@ -169,6 +170,12 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
     let cursor = last?.contactId ?? null;
 
     while (budget.remaining > 0 && Date.now() < budget.deadline) {
+      // Before every page: a campaign past its bounce, complaint or unsubscribe limit pauses here
+      // (or was paused or cancelled by someone else meanwhile), and nothing more goes out.
+      await checkCampaignHealth(broadcastId);
+      const current = await db.broadcast.findUnique({ where: { id: broadcastId }, select: { status: true } });
+      if (current?.status !== 'SENDING') break;
+
       const take = Math.min(budget.remaining, 25);
       const contacts = await db.contact.findMany({
         where: cursor ? { AND: [where, { id: { gt: cursor } }] } : where,

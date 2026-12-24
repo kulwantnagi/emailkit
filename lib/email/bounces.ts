@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { suppress } from '@/lib/contacts/suppression';
+import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
 
 /**
  * Bounce and spam-complaint handling: turns what Brevo, Amazon SES (via SNS) and
@@ -188,6 +189,7 @@ export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<v
         where: { id: recipient.broadcastId },
         data: kind === 'complaint' ? { complaintCount: { increment: 1 } } : { bouncedCount: { increment: 1 } },
       });
+      await checkCampaignHealthQuietly(recipient.broadcastId);
     }
   }
 }

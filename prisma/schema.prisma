@@ -146,9 +146,12 @@ model Broadcast {
   segmentId       String?
   segment         AudienceSegment?     @relation(fields: [segmentId], references: [id], onDelete: SetNull)
   filterConfig    Json?
-  status          String               @default("DRAFT") // DRAFT, SCHEDULED, SENDING, SENT, FAILED, CANCELLED
+  status          String               @default("DRAFT") // DRAFT, SCHEDULED, SENDING, PAUSED, SENT, FAILED, CANCELLED
   scheduledAt     DateTime? // when a SCHEDULED campaign starts sending
   lockedUntil     DateTime? // held by the tick that is currently sending a batch
+  pausedAt        DateTime? // when the send was paused for its bounce, complaint or unsubscribe rate
+  pausedReason    String? // why it was paused, in plain words
+  pauseOverrideAt DateTime? // when it was last resumed: only emails sent after this count towards the next pause
   recipientsCount Int                  @default(0)
   deliveredCount  Int                  @default(0)
   openedCount     Int                  @default(0)

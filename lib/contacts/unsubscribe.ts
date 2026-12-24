@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
 
 /**
  * Unsubscribes an address. When the link says which email it came from (and that
@@ -33,6 +34,7 @@ export async function unsubscribeAddress(email: string, opts: { trackingId?: str
           where: { id: recipient.broadcastId },
           data: { unsubscribedCount: { increment: 1 } },
         });
+        await checkCampaignHealthQuietly(recipient.broadcastId);
       }
     }
   } catch (error) {

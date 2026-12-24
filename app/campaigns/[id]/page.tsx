@@ -6,6 +6,7 @@ import { Header } from '@/components/Header';
 import { formatDate, formatNumber } from '@/lib/utils';
 import { ArrowLeft, CheckCircle2, AlertCircle, Clock, Send, Eye, Users, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
 import { CampaignActions } from '@/components/campaigns/CampaignActions';
+import { PausedBanner } from '@/components/campaigns/PausedBanner';
 import { CampaignStatusBadge } from '@/components/campaigns/StatusBadge';
 import { rate, summariseLinkClicks, type LinkStat } from '@/lib/analytics/reports';
 
@@ -105,6 +106,8 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
           </div>
         </div>
 
+        {broadcast.status === 'PAUSED' && <PausedBanner broadcastId={broadcast.id} reason={broadcast.pausedReason} />}
+
         {/* Campaign Header Card */}
         <div className="bg-white p-6 rounded-2xl border border-stone-200/80  flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1">
@@ -120,7 +123,9 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
                 ? `Scheduled for ${formatDate(broadcast.scheduledAt)}`
                 : broadcast.status === 'SENDING'
                   ? `Sending: ${formatNumber(processedCount)} of about ${formatNumber(broadcast.recipientsCount)} done`
-                  : `Sent at ${formatDate(broadcast.sentAt || broadcast.createdAt)}`}{' '}
+                  : broadcast.status === 'PAUSED'
+                    ? `Paused after ${formatNumber(processedCount)} sent`
+                    : `Sent at ${formatDate(broadcast.sentAt || broadcast.createdAt)}`}{' '}
               • Sender:{' '}
               {broadcast.senderName || 'Default'} ({broadcast.senderEmail || 'Default'})
             </p>
