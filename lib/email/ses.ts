@@ -1,4 +1,5 @@
 import { AwsClient } from 'aws4fetch';
+import { isRetryableSendError } from '@/lib/deliverability/transient';
 
 /**
  * Amazon SES adapter (SES API v2, SendEmail).
@@ -27,6 +28,12 @@ export interface SesResult {
   ok: boolean;
   messageId?: string;
   error?: string;
+  /** HTTP status of SES's reply, when there was one. */
+  status?: number;
+  /** SES error type from x-amzn-errortype, e.g. Throttling. */
+  errorType?: string;
+  /** True only when SES throttled us: the email was not accepted, so it may be tried again. */
+  retryable?: boolean;
 }
 
 // e.g. us-east-1, ap-south-1, us-gov-west-1. The region becomes part of the hostname.
@@ -105,7 +112,13 @@ export async function sendViaSes(
   if (!res.ok) {
     const type = (res.headers.get('x-amzn-errortype') || '').split(':')[0];
     const detail = data.message || data.Message || raw.slice(0, 300) || `HTTP ${res.status}`;
-    return { ok: false, error: type ? `Amazon SES ${type}: ${detail}` : `Amazon SES: ${detail}` };
+    return {
+      ok: false,
+      error: type ? `Amazon SES ${type}: ${detail}` : `Amazon SES: ${detail}`,
+      status: res.status,
+      errorType: type || undefined,
+      retryable: isRetryableSendError({ status: res.status, type, message: detail }),
+    };
   }
 
   return { ok: true, messageId: data.MessageId };

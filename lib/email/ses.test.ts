@@ -85,7 +85,29 @@ describe('sendViaSes', () => {
         headers: { 'x-amzn-errortype': 'MessageRejected:http://internal.amazon.com/' },
       })
     );
-    expect(result).toEqual({ ok: false, error: 'Amazon SES MessageRejected: Email address is not verified.' });
+    expect(result).toEqual({
+      ok: false,
+      error: 'Amazon SES MessageRejected: Email address is not verified.',
+      status: 400,
+      errorType: 'MessageRejected',
+      retryable: false,
+    });
+  });
+
+  it('a 429 response gives retryable', async () => {
+    const result = await sendViaSes(credentials, message, async () =>
+      new Response(JSON.stringify({ message: 'Too many requests' }), { status: 429 })
+    );
+    expect(result).toMatchObject({ ok: false, status: 429, retryable: true });
+  });
+
+  it('a Throttling error type is retryable, a 500 is not', async () => {
+    const throttled = await sendViaSes(credentials, message, async () =>
+      new Response('{}', { status: 400, headers: { 'x-amzn-errortype': 'Throttling:http://x/' } })
+    );
+    expect(throttled).toMatchObject({ retryable: true, errorType: 'Throttling' });
+    const broken = await sendViaSes(credentials, message, async () => new Response('{}', { status: 500 }));
+    expect(broken).toMatchObject({ ok: false, status: 500, retryable: false });
   });
 
   it('refuses an invalid region without calling out', async () => {

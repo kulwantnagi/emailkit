@@ -180,8 +180,10 @@ model BroadcastRecipient {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   email       String
   name        String?
-  status      String    @default("PENDING") // PENDING, DELIVERED, OPENED, CLICKED, FAILED
+  status      String    @default("PENDING") // PENDING, DELIVERED, OPENED, CLICKED, FAILED, RETRY (provider throttled; sent again at nextAttemptAt)
   error       String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
   deliveredAt DateTime?
   openedAt    DateTime?
   createdAt   DateTime  @default(now())

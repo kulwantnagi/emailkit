@@ -4,6 +4,8 @@ import { getEmailSettings } from '@/lib/email/delivery';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
 import { checkCampaignHealth } from '@/lib/deliverability/campaign-guard';
 import { sendingStopped } from '@/lib/deliverability/sending-stop';
+import { MAX_ATTEMPTS, RETRY_DELAYS_MIN } from '@/lib/deliverability/transient';
+import { suppressedAmong } from '@/lib/contacts/suppression';
 import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition } from '@/lib/segments/audience';
 
 /**
@@ -135,25 +137,80 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
   let failed = 0;
   let finished = false;
 
-  const deliverTo = async (recipientId: string, contact: Parameters<typeof recipientFromContact>[0]) => {
+  // Set when the provider throttled a send: the rest of this run waits for a later tick.
+  let throttled = false;
+
+  const deliverTo = async (recipientId: string, contact: Parameters<typeof recipientFromContact>[0], attempts = 0) => {
     const result = await outbox.deliver(recipientFromContact(contact), message, {
       kind: 'CAMPAIGN',
       broadcastRecipientId: recipientId,
     });
+    budget.remaining--;
     if (result.ok) {
       sent++;
       await db.broadcastRecipient.update({
         where: { id: recipientId },
         data: { status: 'DELIVERED', deliveredAt: new Date() },
       });
-    } else {
-      failed++;
+      return;
+    }
+    const error = (result.error || 'Delivery failed').slice(0, 500);
+    if (result.retryable && attempts + 1 < MAX_ATTEMPTS) {
+      // Not accepted, only slowed down: try again later, and stop hammering the provider now.
+      throttled = true;
       await db.broadcastRecipient.update({
         where: { id: recipientId },
-        data: { status: 'FAILED', error: (result.error || 'Delivery failed').slice(0, 500) },
+        data: {
+          status: 'RETRY',
+          error,
+          attempts: attempts + 1,
+          nextAttemptAt: new Date(Date.now() + RETRY_DELAYS_MIN[attempts] * 60_000),
+        },
       });
+      return;
     }
-    budget.remaining--;
+    failed++;
+    await db.broadcastRecipient.update({ where: { id: recipientId }, data: { status: 'FAILED', error } });
+  };
+
+  /** Sends the RETRY rows that have come due, unless the contact is no longer sendable. */
+  const sendDueRetries = async () => {
+    const due = await db.broadcastRecipient.findMany({
+      where: { broadcastId, status: 'RETRY', nextAttemptAt: { lte: new Date() } },
+      orderBy: { nextAttemptAt: 'asc' },
+      take: Math.min(25, budget.remaining),
+      select: { id: true, attempts: true, contactId: true, email: true },
+    });
+    if (due.length === 0) return;
+
+    // Same gate as before each page: a campaign past its limits pauses here, and nothing more goes out.
+    await checkCampaignHealth(broadcastId);
+    if (!(await stillOwned())) return;
+
+    // The contact may have unsubscribed, bounced or been suppressed since the first attempt.
+    const ids = due.map((r) => r.contactId).filter((id): id is string => Boolean(id));
+    const sendable = ids.length
+      ? await db.contact.findMany({ where: { AND: [SENDABLE_CONTACT, { id: { in: ids } }] }, select: CONTACT_FIELDS })
+      : [];
+    const byId = new Map(sendable.map((c) => [c.id, c]));
+    const suppressed = await suppressedAmong(sendable.map((c) => c.email));
+
+    for (const retry of due) {
+      if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) break;
+      const contact = retry.contactId ? byId.get(retry.contactId) : undefined;
+      if (!contact || suppressed.has(contact.email.trim().toLowerCase())) {
+        failed++;
+        await db.broadcastRecipient.update({
+          where: { id: retry.id },
+          data: { status: 'FAILED', error: 'No longer subscribed when retried' },
+        });
+        continue;
+      }
+      // Out of RETRY before it goes out: if this run dies mid-send, the stranded-row rule finds the
+      // email log and fails the row instead of sending it again.
+      await db.broadcastRecipient.update({ where: { id: retry.id }, data: { status: 'PENDING' } });
+      await deliverTo(retry.id, contact, retry.attempts);
+    }
   };
 
   try {
@@ -177,10 +234,13 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
           where: { id: row.id },
           data: { status: 'FAILED', error: 'Interrupted while sending; delivery could not be confirmed.' },
         });
-      } else if (budget.remaining > 0 && Date.now() < budget.deadline) {
+      } else if (!throttled && budget.remaining > 0 && Date.now() < budget.deadline) {
         await deliverTo(row.id, row.contact);
       }
     }
+
+    // 1b. Sends the provider throttled earlier, now due again.
+    if (!throttled && budget.remaining > 0 && (await stillOwned())) await sendDueRetries();
 
     // 2. Carry on from the last contact this campaign reached.
     const last = await db.broadcastRecipient.findFirst({
@@ -190,7 +250,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
     });
     let cursor = last?.contactId ?? null;
 
-    while (budget.remaining > 0 && Date.now() < budget.deadline) {
+    while (!throttled && budget.remaining > 0 && Date.now() < budget.deadline) {
       // Before every page: a campaign past its bounce, complaint or unsubscribe limit pauses here
       // (or was paused or cancelled by someone else meanwhile), and nothing more goes out.
       await checkCampaignHealth(broadcastId);
@@ -205,7 +265,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       });
 
       for (const contact of contacts) {
-        if (budget.remaining <= 0 || Date.now() >= budget.deadline) break;
+        if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) break;
         const row = await db.broadcastRecipient.create({
           data: {
             broadcastId,
@@ -221,7 +281,8 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       }
 
       if (contacts.length < take) {
-        finished = true;
+        // Sends waiting for their retry keep the campaign open; the tick picks them up when due.
+        finished = !throttled && (await db.broadcastRecipient.count({ where: { broadcastId, status: 'RETRY' } })) === 0;
         break;
       }
     }
