@@ -110,6 +110,7 @@ export function createTransport(settings: EmailSettings): Transport {
         const reply = typeof error.responseCode === 'number' && error.responseCode >= 400 && error.responseCode < 500;
         const retryable = isRetryableSendError({
           code: error.code ?? error.cause?.code,
+          status: reply ? error.responseCode : undefined,
           message: reply ? error.message : undefined,
         });
         return { ok: false, provider, error: error.message || 'Failed to send email', retryable };

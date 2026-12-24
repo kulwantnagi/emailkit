@@ -21,6 +21,8 @@ export const DEFAULT_BATCH_SIZE = 40;
 const LOCK_MS = 5 * 60 * 1000;
 const CONTACT_FIELDS = { id: true, email: true, firstName: true, lastName: true, phone: true, customFields: true } as const;
 
+type ContactForSend = Prisma.ContactGetPayload<{ select: typeof CONTACT_FIELDS }>;
+
 export interface BatchBudget {
   /** Emails this run may still send. Reduced as it goes. */
   remaining: number;
@@ -173,6 +175,15 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
     await db.broadcastRecipient.update({ where: { id: recipientId }, data: { status: 'FAILED', error } });
   };
 
+  /** Of these contacts, the ones that may still be emailed: subscribed, not invalid, not suppressed. */
+  const sendableAmong = async (contactIds: Array<string | null>): Promise<Map<string, ContactForSend>> => {
+    const ids = contactIds.filter((id): id is string => Boolean(id));
+    if (ids.length === 0) return new Map();
+    const found = await db.contact.findMany({ where: { AND: [SENDABLE_CONTACT, { id: { in: ids } }] }, select: CONTACT_FIELDS });
+    const suppressed = await suppressedAmong(found.map((c) => c.email));
+    return new Map(found.filter((c) => !suppressed.has(c.email.trim().toLowerCase())).map((c) => [c.id, c]));
+  };
+
   /** Sends the RETRY rows that have come due, unless the contact is no longer sendable. */
   const sendDueRetries = async () => {
     const due = await db.broadcastRecipient.findMany({
@@ -188,17 +199,12 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
     if (!(await stillOwned())) return;
 
     // The contact may have unsubscribed, bounced or been suppressed since the first attempt.
-    const ids = due.map((r) => r.contactId).filter((id): id is string => Boolean(id));
-    const sendable = ids.length
-      ? await db.contact.findMany({ where: { AND: [SENDABLE_CONTACT, { id: { in: ids } }] }, select: CONTACT_FIELDS })
-      : [];
-    const byId = new Map(sendable.map((c) => [c.id, c]));
-    const suppressed = await suppressedAmong(sendable.map((c) => c.email));
+    const byId = await sendableAmong(due.map((r) => r.contactId));
 
     for (const retry of due) {
       if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) break;
       const contact = retry.contactId ? byId.get(retry.contactId) : undefined;
-      if (!contact || suppressed.has(contact.email.trim().toLowerCase())) {
+      if (!contact) {
         failed++;
         await db.broadcastRecipient.update({
           where: { id: retry.id },
@@ -222,6 +228,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       include: { contact: { select: CONTACT_FIELDS } },
       take: 25,
     });
+    const strandedSendable = await sendableAmong(stranded.map((r) => r.contactId));
     for (const row of stranded) {
       const attempted = await db.emailLog.findFirst({
         where: { origin: 'CAMPAIGN', originId: row.id },
@@ -234,8 +241,15 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
           where: { id: row.id },
           data: { status: 'FAILED', error: 'Interrupted while sending; delivery could not be confirmed.' },
         });
+      } else if (!strandedSendable.has(row.contact.id)) {
+        // Unsubscribed, bounced or suppressed since the interrupted run.
+        failed++;
+        await db.broadcastRecipient.update({
+          where: { id: row.id },
+          data: { status: 'FAILED', error: 'No longer subscribed when resumed' },
+        });
       } else if (!throttled && budget.remaining > 0 && Date.now() < budget.deadline) {
-        await deliverTo(row.id, row.contact);
+        await deliverTo(row.id, strandedSendable.get(row.contact.id)!);
       }
     }
 

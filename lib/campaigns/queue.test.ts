@@ -245,6 +245,43 @@ describe('processCampaign retries', () => {
     expect(updatesFor('rr')).toEqual([]); // still RETRY, picked up after a resume
   });
 
+  it('stranded row for an unsubscribed contact is not sent', async () => {
+    const stranded = { id: 'sr', contactId: 'c0', contact: { id: 'c0', email: 'gone@x.co' } };
+    mocked.broadcastRecipient.findMany.mockImplementation(async ({ where }: any) => (where.status === 'PENDING' ? [stranded] : []));
+    mocked.contact.findMany.mockImplementation(async () => []); // no longer sendable
+    const result = await processCampaign('b1', budget(), outbox);
+
+    expect(outbox.deliver).not.toHaveBeenCalled();
+    expect(updatesFor('sr')).toEqual([{ status: 'FAILED', error: 'No longer subscribed when resumed' }]);
+    expect(result.failed).toBe(1);
+  });
+
+  it('stranded row for a suppressed address is not sent, one still sendable is', async () => {
+    const rows = [
+      { id: 'a', contactId: 'c1', contact: { id: 'c1', email: 'Bad@x.co' } },
+      { id: 'b', contactId: 'c2', contact: { id: 'c2', email: 'ok@x.co' } },
+    ];
+    mocked.broadcastRecipient.findMany.mockImplementation(async ({ where }: any) => (where.status === 'PENDING' ? rows : []));
+    mocked.contact.findMany.mockImplementation(async (a: any) => (a.orderBy ? [] : rows.map((r) => r.contact)));
+    suppressedAmong.mockResolvedValue(new Map([['bad@x.co', 'COMPLAINT']]));
+    await processCampaign('b1', budget(), outbox);
+
+    expect(outbox.deliver.mock.calls.map((c: any[]) => c[0].email)).toEqual(['ok@x.co']);
+    expect(updatesFor('a')).toEqual([{ status: 'FAILED', error: 'No longer subscribed when resumed' }]);
+  });
+
+  it('a stranded row with an email log is still failed and never resent', async () => {
+    const stranded = { id: 'sr', contactId: 'c0', contact: { id: 'c0', email: 'c0@x.co' } };
+    mocked.broadcastRecipient.findMany.mockImplementation(async ({ where }: any) => (where.status === 'PENDING' ? [stranded] : []));
+    mocked.emailLog.findFirst.mockResolvedValue({ id: 'log' });
+    mocked.contact.findMany.mockImplementation(async (a: any) => (a.orderBy ? [] : [stranded.contact]));
+    await processCampaign('b1', budget(), outbox);
+
+    expect(outbox.deliver).not.toHaveBeenCalled();
+    expect(updatesFor('sr')[0].error).toMatch(/Interrupted/);
+    mocked.emailLog.findFirst.mockReset();
+  });
+
   it('RETRY row for an unsubscribed contact is not sent', async () => {
     dueRetryRows([retryRow('rr', 1, { id: 'c0', email: 'gone@x.co' })]);
     mocked.contact.findMany.mockImplementation(async (a: any) => (a.orderBy ? [] : [])); // no longer sendable

@@ -6,8 +6,26 @@ describe('isRetryableSendError', () => {
     expect(isRetryableSendError({ type: 'Throttling' })).toBe(true);
     expect(isRetryableSendError({ type: 'TooManyRequestsException' })).toBe(true);
     expect(isRetryableSendError({ type: 'LimitExceededException' })).toBe(true);
-    expect(isRetryableSendError({ message: 'Maximum sending rate exceeded.' })).toBe(true);
-    expect(isRetryableSendError({ message: 'Request throttled by upstream' })).toBe(true);
+  });
+
+  it('4xx "Maximum sending rate exceeded" is retried', () => {
+    expect(isRetryableSendError({ status: 400, message: 'Maximum sending rate exceeded.' })).toBe(true);
+    expect(isRetryableSendError({ status: 421, message: 'Request throttled by upstream' })).toBe(true);
+    expect(isRetryableSendError({ status: 400, message: 'Too many requests' })).toBe(true);
+  });
+
+  it('a message alone, with no 4xx status, is not enough', () => {
+    expect(isRetryableSendError({ message: 'Maximum sending rate exceeded.' })).toBe(false);
+  });
+
+  it('5xx with "throttled" in the body is final', () => {
+    expect(isRetryableSendError({ status: 503, message: 'upstream throttled' })).toBe(false);
+    expect(isRetryableSendError({ status: 500, message: 'Maximum sending rate exceeded' })).toBe(false);
+  });
+
+  it('recipient address containing "throttle" does not make it retryable', () => {
+    expect(isRetryableSendError({ status: 400, message: 'Address throttle@example.com is not valid' })).toBe(false);
+    expect(isRetryableSendError({ status: 400, message: 'Invalid <rate.exceeded@x.co> mailbox' })).toBe(false);
   });
 
   it('429 is retried', () => {
