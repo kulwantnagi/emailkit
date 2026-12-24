@@ -76,6 +76,7 @@ function TestEmail() {
 /** Red banner while all marketing sending is stopped. The lift route only accepts admins. */
 function SendingStopBanner() {
   const [reason, setReason] = useState<string | null | undefined>(undefined); // undefined: not loaded, null: not stopped
+  const [canLift, setCanLift] = useState(false);
   const [lifting, setLifting] = useState(false);
   const [error, setError] = useState('');
 
@@ -84,6 +85,7 @@ function SendingStopBanner() {
     fetch('/api/settings/sending-stop')
       .then((res) => res.json())
       .then((json) => {
+        if (live && json.success) setCanLift(Boolean(json.data.canLift));
         if (live && json.success) setReason(json.data.stopped ? json.data.reason ?? 'rates passed the safe limit' : null);
       })
       .catch(() => {});
@@ -116,10 +118,12 @@ function SendingStopBanner() {
         </p>
         {error && <p className="mt-1 text-xs">{error}</p>}
       </div>
-      <button type="button" onClick={lift} disabled={lifting} className={SECONDARY_BUTTON}>
-        {lifting && <Loader2 className="w-4 h-4 animate-spin" />}
-        <span>Lift the stop</span>
-      </button>
+      {canLift && (
+        <button type="button" onClick={lift} disabled={lifting} className={SECONDARY_BUTTON}>
+          {lifting && <Loader2 className="w-4 h-4 animate-spin" />}
+          <span>Lift the stop</span>
+        </button>
+      )}
     </div>
   );
 }
