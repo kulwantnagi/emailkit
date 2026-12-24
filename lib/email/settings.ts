@@ -138,11 +138,8 @@ export function validateSettings(form: EmailSettingsForm, saved: SavedSecrets = 
     errors.resendWebhookSecret = 'A Resend signing secret starts with whsec_.';
   }
 
-  // 0 is Automatic, sized from the Amazon SES limits, so only SES can use it.
-  const minBatch = form.provider === 'SES' ? 0 : 1;
-  if (form.sendBatchSize < minBatch || form.sendBatchSize > 500) {
-    errors.sendBatchSize = minBatch === 0 ? 'Choose Automatic or a number from 1 to 500.' : 'Choose a number from 1 to 500.';
-  }
+  // 0 is Automatic, sized from the Amazon SES limits. Other providers treat it as 40.
+  if (form.sendBatchSize < 0 || form.sendBatchSize > 500) errors.sendBatchSize = 'Choose Automatic or a number from 1 to 500.';
 
   if (form.companyName.length > 120) errors.companyName = 'Keep this under 120 characters.';
   if (form.companyAddress.length > 300) errors.companyAddress = 'Keep this under 300 characters.';

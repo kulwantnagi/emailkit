@@ -60,9 +60,10 @@ describe('saved secrets', () => {
     expect(secretHint(null)).toBeUndefined();
   });
 
-  it('allows 0 (Automatic) on SES only', () => {
+  it('allows 0 (Automatic) for every provider', () => {
     expect(validateSettings({ ...valid, provider: 'SES', sendBatchSize: 0 }).sendBatchSize).toBeUndefined();
-    expect(validateSettings({ ...valid, provider: 'RESEND', resendApiKey: 're_x', sendBatchSize: 0 }).sendBatchSize).toBeDefined();
+    expect(validateSettings({ ...valid, provider: 'RESEND', resendApiKey: 're_x', sendBatchSize: 0 }).sendBatchSize).toBeUndefined();
+    expect(validateSettings({ ...valid, provider: 'BREVO', brevoApiKey: 'xkeysib-x', sendBatchSize: 0 }).sendBatchSize).toBeUndefined();
     expect(toSettingsForm({ sendBatchSize: 0 }).sendBatchSize).toBe(0);
   });
 

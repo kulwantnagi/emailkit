@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getSesAccount } from './ses-account';
+import { planBatch, sesLimitsFrom } from '@/lib/deliverability/pace';
 
 const creds = { accessKeyId: 'AKIAEXAMPLEKEY000000', secretAccessKey: 'example-secret-key', region: 'ap-south-1' };
 const fixture = {
@@ -56,5 +57,25 @@ describe('getSesAccount', () => {
   it('returns an error when the reply has no quota', async () => {
     const result = await getSesAccount(creds, async () => new Response('{}', { status: 200 }));
     expect('error' in result).toBe(true);
+  });
+});
+
+describe('getSesAccount robustness', () => {
+  it('a fetcher that never resolves until aborted gives { error }', async () => {
+    const result = await getSesAccount(
+      creds,
+      (req) => new Promise<Response>((_, reject) => req.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+      20
+    );
+    expect(result).toEqual({ error: expect.stringContaining('abort') });
+  });
+
+  it('missing Max24HourSend falls back to 40', async () => {
+    const { SendQuota, ...rest } = fixture;
+    const body = { ...rest, SendQuota: { MaxSendRate: 14, SentLast24Hours: 5 } };
+    const result = await getSesAccount(creds, async () => new Response(JSON.stringify(body), { status: 200 }));
+    expect('error' in result).toBe(true);
+    const plan = planBatch({ configured: 0, provider: 'SES', ses: sesLimitsFrom(result), windowSeconds: 40 });
+    expect(plan).toEqual({ size: 40, spacingMs: 0 });
   });
 });

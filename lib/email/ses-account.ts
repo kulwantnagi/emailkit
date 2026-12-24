@@ -16,7 +16,8 @@ export interface SesAccount {
 /** Reads the account limits. Needs ses:GetAccount; any failure comes back as { error }, never thrown. */
 export async function getSesAccount(
   credentials: SesCredentials,
-  fetcher: (request: Request) => Promise<Response> = (request) => fetch(request)
+  fetcher: (request: Request) => Promise<Response> = (request) => fetch(request),
+  timeoutMs = 5000
 ): Promise<SesAccount | { error: string }> {
   const region = (credentials.region || '').trim().toLowerCase();
   if (!isValidSesRegion(region)) {
@@ -34,7 +35,11 @@ export async function getSesAccount(
       service: 'ses',
       retries: 0,
     });
-    const request = await aws.sign(`https://email.${region}.amazonaws.com/v2/email/account`, { method: 'GET' });
+    const request = await aws.sign(`https://email.${region}.amazonaws.com/v2/email/account`, {
+      method: 'GET',
+      // A hanging SES endpoint must not stall the tick or a send request; a timeout is just an error.
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     const res = await fetcher(request);
     const raw = await res.text();
     let data: any = {};
@@ -51,13 +56,14 @@ export async function getSesAccount(
     }
 
     const quota = data.SendQuota;
-    if (!quota || !Number.isFinite(Number(quota.MaxSendRate))) {
-      return { error: 'Amazon SES did not return the send quota.' };
+    const finite = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+    if (!quota || !finite(quota.MaxSendRate) || !finite(quota.Max24HourSend) || !finite(quota.SentLast24Hours)) {
+      return { error: 'Amazon SES did not return the full send quota.' };
     }
     return {
       maxSendRate: Number(quota.MaxSendRate),
       max24HourSend: Number(quota.Max24HourSend),
-      sentLast24Hours: Number(quota.SentLast24Hours) || 0,
+      sentLast24Hours: Number(quota.SentLast24Hours),
       productionAccess: Boolean(data.ProductionAccessEnabled),
       enforcementStatus: String(data.EnforcementStatus ?? ''),
       sendingEnabled: data.SendingEnabled !== false,

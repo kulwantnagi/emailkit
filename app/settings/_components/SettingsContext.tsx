@@ -15,7 +15,7 @@ import {
   type SettingsField,
 } from '@/lib/email/settings';
 import { INPUT_CLASS } from './ui';
-import { SETTINGS_PAGES, settingsHref, type SettingsPage } from './pages';
+import { SETTINGS_PAGES, pagesWithProblems, settingsHref, type SettingsPage } from './pages';
 
 export interface SystemInfo {
   appUrl: string;
@@ -57,8 +57,8 @@ export function useSettings(): SettingsState {
   return value;
 }
 
-function pagesFor(problems: SettingsErrors): SettingsPage[] {
-  return SETTINGS_PAGES.filter((page) => page.fields.some((field) => problems[field]));
+function pagesFor(problems: SettingsErrors, provider: string): SettingsPage[] {
+  return pagesWithProblems(SETTINGS_PAGES, problems, provider);
 }
 
 /** Loaded once for every settings subpage, so unsaved edits survive moving between them. */
@@ -122,7 +122,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const problems = validateSettings(clean, savedSecrets);
     setErrors(problems);
     if (Object.keys(problems).length > 0) {
-      setSaveMessage({ ok: false, text: 'Fix the highlighted fields, then save again.', pages: pagesFor(problems) });
+      setSaveMessage({ ok: false, text: 'Fix the highlighted fields, then save again.', pages: pagesFor(problems, clean.provider) });
       return;
     }
 
@@ -138,7 +138,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       if (!data.success) {
         if (data.fieldErrors) {
           setErrors(data.fieldErrors);
-          setSaveMessage({ ok: false, text: data.error || 'Failed to save settings', pages: pagesFor(data.fieldErrors) });
+          setSaveMessage({ ok: false, text: data.error || 'Failed to save settings', pages: pagesFor(data.fieldErrors, form.provider) });
           return;
         }
         throw new Error(data.error || 'Failed to save settings');
@@ -189,7 +189,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         checklist,
         update,
         save,
-        pagesWithErrors: pagesFor(errors),
+        pagesWithErrors: pagesFor(errors, form.provider),
       }}
     >
       {children}

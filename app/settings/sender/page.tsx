@@ -8,7 +8,9 @@ import { Card, Field, INPUT_CLASS } from '../_components/ui';
 
 export default function SenderSettingsPage() {
   const { form, errors, update, save } = useSettings();
-  const hours = form.sendBatchSize > 0 ? Math.max(1, Math.round(10000 / form.sendBatchSize / 60)) : null;
+  // 0 means Automatic, which sends 40 a minute on providers other than SES.
+  const perMinute = form.sendBatchSize > 0 ? form.sendBatchSize : 40;
+  const hours = Math.max(1, Math.round(10000 / perMinute / 60));
 
   return (
     <>
@@ -48,13 +50,13 @@ export default function SenderSettingsPage() {
                 id="settings-sendBatchSize"
                 label="Emails per minute"
                 required
-                hint="40 suits most accounts. Use 8 on Cloudflare's free Workers plan."
+                hint={form.sendBatchSize === 0 ? 'Automatic (40 a minute). Enter a number to set your own.' : "40 suits most accounts. Use 8 on Cloudflare's free Workers plan."}
                 error={errors.sendBatchSize}
               >
                 <input
                   id="settings-sendBatchSize"
                   type="number"
-                  min={1}
+                  min={0}
                   max={500}
                   value={form.sendBatchSize}
                   onChange={(e) => update('sendBatchSize', Number(e.target.value))}

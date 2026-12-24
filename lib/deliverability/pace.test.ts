@@ -74,3 +74,22 @@ describe('sesLimitsFrom', () => {
     expect(sesLimitsFrom({ error: 'nope' })).toEqual({ error: 'nope' });
   });
 });
+
+describe('NaN safety', () => {
+  it('planBatch never returns NaN', () => {
+    const bad = [NaN, Infinity, -Infinity, undefined as any];
+    for (const rate of bad) for (const rem of [NaN, 0, 100, Infinity]) {
+      const plan = planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: rate, remaining24h: rem }, windowSeconds: 40 });
+      expect(Number.isNaN(plan.size)).toBe(false);
+      expect(Number.isNaN(plan.spacingMs)).toBe(false);
+      expect(Number.isFinite(plan.size)).toBe(true);
+    }
+    const nan = planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: NaN }, windowSeconds: 40 });
+    expect(nan).toEqual({ size: 40, spacingMs: 0 });
+  });
+
+  it('sesLimitsFrom treats a non-finite quota as an error', () => {
+    const a = { maxSendRate: 14, max24HourSend: NaN, sentLast24Hours: 0, productionAccess: true, enforcementStatus: '', sendingEnabled: true };
+    expect(sesLimitsFrom(a)).toEqual({ error: expect.any(String) });
+  });
+});
