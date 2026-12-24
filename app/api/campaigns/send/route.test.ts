@@ -5,7 +5,7 @@ vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: () => { throw n
 vi.mock('@/lib/auth/server-session', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: 'admin' } })) }));
 vi.mock('@/lib/db', () => ({ db: { broadcast: { create: vi.fn() }, contact: { count: vi.fn() } } }));
 vi.mock('@/lib/segments/audience', () => ({ audienceWhere: vi.fn(), AudienceError: class AudienceError extends Error {} }));
-vi.mock('@/lib/campaigns/queue', () => ({ configuredBatchSize: vi.fn(), parseScheduledAt: vi.fn(() => null), processCampaign: vi.fn() }));
+vi.mock('@/lib/campaigns/queue', () => ({ planCampaignBatch: vi.fn(async () => ({ size: 40, spacingMs: 0 })), parseScheduledAt: vi.fn(() => null), processCampaign: vi.fn() }));
 vi.mock('@/lib/email/delivery', () => ({ getEmailSettings: vi.fn(async () => ({ companyAddress: '1 Main St' })) }));
 const sendingStopped = vi.fn();
 vi.mock('@/lib/deliverability/sending-stop', async (original) => ({

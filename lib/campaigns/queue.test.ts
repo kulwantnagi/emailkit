@@ -22,8 +22,11 @@ vi.mock('@/lib/deliverability/sending-stop', () => ({ sendingStopped: () => send
 const checkCampaignHealth = vi.fn();
 vi.mock('@/lib/deliverability/campaign-guard', () => ({ checkCampaignHealth: (...a: unknown[]) => checkCampaignHealth(...a) }));
 
+const getSesAccount = vi.fn();
+vi.mock('@/lib/email/ses-account', () => ({ getSesAccount: (...a: unknown[]) => getSesAccount(...a) }));
+
 import { db } from '@/lib/db';
-import { processCampaign, processDueCampaigns } from './queue';
+import { configuredBatchSize, planCampaignBatch, processCampaign, processDueCampaigns } from './queue';
 
 const mocked = db as any;
 const contacts = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${from + i}`, email: `c${from + i}@x.co` }));
@@ -329,5 +332,59 @@ describe('processCampaign retries', () => {
     const result = await processCampaign('b1', budget(), outbox);
     expect(result.finished).toBe(true);
     expect(row.status).toBe('SENT');
+  });
+});
+
+describe('processCampaign spacing', () => {
+  it('spacing sleeps between sends, not after the last', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3));
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const result = await processCampaign('b1', { remaining: 3, deadline: Date.now() + 60_000, spacingMs: 72 }, outbox, { sleep });
+    expect(result.sent).toBe(3);
+    expect(outbox.deliver).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(72);
+  });
+
+  it('does not sleep with no spacing', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3));
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    await processCampaign('b1', { remaining: 3, deadline: Date.now() + 60_000 }, outbox, { sleep });
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('stops instead of sleeping past the deadline', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3));
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const result = await processCampaign('b1', { remaining: 3, deadline: Date.now() + 50, spacingMs: 72 }, outbox, { sleep });
+    expect(result.sent).toBe(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+});
+
+describe('planCampaignBatch', () => {
+  it('reads the SES account once and plans from it', async () => {
+    const { getEmailSettings } = await import('@/lib/email/delivery');
+    (getEmailSettings as any).mockResolvedValue({
+      provider: 'SES', sendBatchSize: 0, sesAccessKeyId: 'k', sesSecretAccessKey: 's', sesRegion: 'us-east-1', sesConfigurationSet: null,
+    });
+    getSesAccount.mockResolvedValue({ maxSendRate: 14, max24HourSend: 50000, sentLast24Hours: 800 });
+    expect(await planCampaignBatch(40)).toEqual({ size: 448, spacingMs: 72 });
+    expect(getSesAccount).toHaveBeenCalledTimes(1);
+    expect(await configuredBatchSize()).toBe(448);
+  });
+
+  it('does not call SES when a size is configured', async () => {
+    const { getEmailSettings } = await import('@/lib/email/delivery');
+    (getEmailSettings as any).mockResolvedValue({ provider: 'SES', sendBatchSize: 120 });
+    expect(await planCampaignBatch(40)).toEqual({ size: 120, spacingMs: 0 });
+    expect(getSesAccount).not.toHaveBeenCalled();
+  });
+
+  it('falls back to 40 when SES refuses', async () => {
+    const { getEmailSettings } = await import('@/lib/email/delivery');
+    (getEmailSettings as any).mockResolvedValue({ provider: 'SES', sendBatchSize: 0, sesRegion: 'us-east-1' });
+    getSesAccount.mockResolvedValue({ error: 'denied' });
+    expect(await planCampaignBatch(40)).toEqual({ size: 40, spacingMs: 0 });
   });
 });

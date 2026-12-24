@@ -60,8 +60,14 @@ describe('saved secrets', () => {
     expect(secretHint(null)).toBeUndefined();
   });
 
+  it('allows 0 (Automatic) on SES only', () => {
+    expect(validateSettings({ ...valid, provider: 'SES', sendBatchSize: 0 }).sendBatchSize).toBeUndefined();
+    expect(validateSettings({ ...valid, provider: 'RESEND', resendApiKey: 're_x', sendBatchSize: 0 }).sendBatchSize).toBeDefined();
+    expect(toSettingsForm({ sendBatchSize: 0 }).sendBatchSize).toBe(0);
+  });
+
   it('rejects an impossible batch size', () => {
-    expect(validateSettings({ ...valid, sendBatchSize: 0 }).sendBatchSize).toBeDefined();
+    expect(validateSettings({ ...valid, sendBatchSize: -1 }).sendBatchSize).toBeDefined();
     expect(validateSettings({ ...valid, sendBatchSize: 501 }).sendBatchSize).toBeDefined();
     expect(toSettingsForm({ sendBatchSize: 'abc' }).sendBatchSize).toBe(40);
   });

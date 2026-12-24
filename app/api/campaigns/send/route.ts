@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { audienceWhere, AudienceError } from '@/lib/segments/audience';
-import { configuredBatchSize, parseScheduledAt, processCampaign } from '@/lib/campaigns/queue';
+import { planCampaignBatch, parseScheduledAt, processCampaign } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
@@ -90,9 +90,11 @@ async function handlePOST(req: NextRequest) {
   let status = broadcast.status;
   if (!scheduledAt) {
     try {
+      const plan = await planCampaignBatch(20);
       const result = await processCampaign(broadcast.id, {
-        remaining: await configuredBatchSize(),
+        remaining: plan.size,
         deadline: Date.now() + 20_000,
+        spacingMs: plan.spacingMs,
       });
       deliveredCount = result.sent;
       if (result.finished) status = result.sent > 0 ? 'SENT' : 'FAILED';

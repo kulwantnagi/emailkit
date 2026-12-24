@@ -128,6 +128,70 @@ function SendingStopBanner() {
   );
 }
 
+type Pace = { applies: boolean; perMinute?: number; maxSendRate?: number; remaining24h?: number | null; error?: string };
+
+/** Batch size for SES: Automatic (from the account's limits) or a fixed number. */
+function SesBatchSize() {
+  const { form, errors, update } = useSettings();
+  const automatic = form.sendBatchSize === 0;
+  const [pace, setPace] = useState<Pace | null>(null);
+
+  useEffect(() => {
+    if (!automatic) return;
+    let live = true;
+    fetch('/api/settings/email/pace')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setPace(json.data);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [automatic]);
+
+  const live = (() => {
+    if (!automatic || !pace?.applies) return null;
+    if (pace.error) {
+      return `Couldn't read your SES limits: ${pace.error}. Add ses:GetAccount to the IAM policy. Sending uses 40 a minute until then.`;
+    }
+    const left = pace.remaining24h == null ? 'no daily limit' : `${pace.remaining24h.toLocaleString('en-US')} left today`;
+    return `Up to ${pace.perMinute?.toLocaleString('en-US')} emails a minute (SES rate ${pace.maxSendRate}/s, ${left})`;
+  })();
+
+  return (
+    <Field id="settings-sendBatchSize" label="Emails per minute" required error={errors.sendBatchSize}>
+      <div className="space-y-2 max-w-md">
+        <select
+          id="settings-sendBatchSize"
+          value={automatic ? 'auto' : 'fixed'}
+          onChange={(e) => update('sendBatchSize', e.target.value === 'auto' ? 0 : 40)}
+          className={`${INPUT_CLASS} border-stone-200`}
+        >
+          <option value="auto">Automatic (from Amazon SES limits)</option>
+          <option value="fixed">A fixed number</option>
+        </select>
+        {!automatic && (
+          <input
+            type="number"
+            min={1}
+            max={500}
+            aria-label="Emails per minute"
+            value={form.sendBatchSize}
+            onChange={(e) => update('sendBatchSize', Number(e.target.value))}
+            className={`${INPUT_CLASS} ${errors.sendBatchSize ? 'border-rose-300' : 'border-stone-200'}`}
+          />
+        )}
+        {live && (
+          <p role="status" className={`text-xs ${pace?.error ? 'text-amber-700' : 'text-stone-500'}`}>
+            {live}
+          </p>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 export default function DeliverySettingsPage() {
   const { form, errors, update, save } = useSettings();
 
@@ -186,6 +250,7 @@ export default function DeliverySettingsPage() {
                   <SettingsInput field="sesConfigurationSet" placeholder="my-configuration-set" mono />
                 </Field>
               </div>
+              <SesBatchSize />
             </div>
           )}
 

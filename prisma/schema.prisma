@@ -297,7 +297,7 @@ model EmailSetting {
   sesConfigurationSet String?
   companyName    String? // shown with the postal address at the bottom of every email
   companyAddress String? // postal address; anti-spam laws require one in marketing email
-  sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick
+  sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick; 0 = automatic (SES only; other providers treat 0 as 40)
   sendingStoppedAt     DateTime? // set while all marketing sending is stopped (block-level rates)
   sendingStoppedReason String?
   sendingStopLiftedAt  DateTime? // when an admin last lifted the stop; earlier emails no longer count

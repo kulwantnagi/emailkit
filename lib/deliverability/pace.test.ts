@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { planBatch, sesLimitsFrom } from './pace';
+
+describe('planBatch', () => {
+  it('14/s for 40 s gives 448 at 72 ms', () => {
+    expect(
+      planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 50_000 }, windowSeconds: 40 })
+    ).toEqual({ size: 448, spacingMs: 72 });
+  });
+
+  it('remaining quota caps the batch', () => {
+    expect(
+      planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 100 }, windowSeconds: 40 }).size
+    ).toBe(100);
+  });
+
+  it('zero remaining quota gives size 0', () => {
+    expect(
+      planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 0 }, windowSeconds: 40 }).size
+    ).toBe(0);
+  });
+
+  it('caps an automatic batch at 2000', () => {
+    expect(
+      planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 500, remaining24h: 1_000_000 }, windowSeconds: 40 })
+    ).toEqual({ size: 2000, spacingMs: 2 });
+  });
+
+  it('SES error falls back to 40', () => {
+    expect(planBatch({ configured: 0, provider: 'SES', ses: { error: 'denied' }, windowSeconds: 40 })).toEqual({ size: 40, spacingMs: 0 });
+  });
+
+  it('no SES data falls back to 40', () => {
+    expect(planBatch({ configured: 0, provider: 'SES', windowSeconds: 40 })).toEqual({ size: 40, spacingMs: 0 });
+  });
+
+  it('other providers treat 0 as 40', () => {
+    expect(planBatch({ configured: 0, provider: 'RESEND', ses: { maxSendRate: 14, remaining24h: 5000 }, windowSeconds: 40 })).toEqual({ size: 40, spacingMs: 0 });
+  });
+
+  it('configured 120 is kept', () => {
+    expect(planBatch({ configured: 120, provider: 'SES', windowSeconds: 40 })).toEqual({ size: 120, spacingMs: 0 });
+  });
+
+  it('configured value ignores SES data', () => {
+    expect(
+      planBatch({ configured: 120, provider: 'SES', ses: { maxSendRate: 1, remaining24h: 5 }, windowSeconds: 40 })
+    ).toEqual({ size: 120, spacingMs: 0 });
+  });
+
+  it('caps a configured value at 500', () => {
+    expect(planBatch({ configured: 900, provider: 'SES', windowSeconds: 40 }).size).toBe(500);
+  });
+});
+
+describe('sesLimitsFrom', () => {
+  const account = { maxSendRate: 14, max24HourSend: 50_000, sentLast24Hours: 800, productionAccess: true, enforcementStatus: 'HEALTHY', sendingEnabled: true };
+
+  it('works out what is left today', () => {
+    expect(sesLimitsFrom(account)).toEqual({ maxSendRate: 14, remaining24h: 49_200 });
+  });
+
+  it('Max24HourSend -1 is unlimited', () => {
+    const limits = sesLimitsFrom({ ...account, max24HourSend: -1 }) as { remaining24h: number };
+    expect(limits.remaining24h).toBe(Infinity);
+    expect(planBatch({ configured: 0, provider: 'SES', ses: limits as any, windowSeconds: 40 }).size).toBe(448);
+  });
+
+  it('never goes below zero', () => {
+    expect(sesLimitsFrom({ ...account, sentLast24Hours: 60_000 })).toEqual({ maxSendRate: 14, remaining24h: 0 });
+  });
+
+  it('passes an error through', () => {
+    expect(sesLimitsFrom({ error: 'nope' })).toEqual({ error: 'nope' });
+  });
+});

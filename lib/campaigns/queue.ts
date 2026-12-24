@@ -4,6 +4,8 @@ import { getEmailSettings } from '@/lib/email/delivery';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
 import { checkCampaignHealth } from '@/lib/deliverability/campaign-guard';
 import { sendingStopped } from '@/lib/deliverability/sending-stop';
+import { planBatch, sesLimitsFrom, DEFAULT_BATCH_SIZE as PACE_DEFAULT } from '@/lib/deliverability/pace';
+import { getSesAccount } from '@/lib/email/ses-account';
 import { MAX_ATTEMPTS, RETRY_DELAYS_MIN } from '@/lib/deliverability/transient';
 import { suppressedAmong } from '@/lib/contacts/suppression';
 import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition } from '@/lib/segments/audience';
@@ -17,7 +19,7 @@ import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition
  * where to carry on, so a crash or a platform limit never restarts or double-sends.
  */
 
-export const DEFAULT_BATCH_SIZE = 40;
+export const DEFAULT_BATCH_SIZE = PACE_DEFAULT;
 const LOCK_MS = 5 * 60 * 1000;
 const CONTACT_FIELDS = { id: true, email: true, firstName: true, lastName: true, phone: true, customFields: true } as const;
 
@@ -28,7 +30,16 @@ export interface BatchBudget {
   remaining: number;
   /** Stop starting new sends after this time (ms since epoch). */
   deadline: number;
+  /** Wait this long between sends, to stay under the provider's send rate. Default 0. */
+  spacingMs?: number;
 }
+
+export interface BatchOptions {
+  /** Replaces the real wait; tests pass one so they don't sit still. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface BatchResult {
   sent: number;
@@ -67,10 +78,29 @@ async function recipientsWhere(broadcast: Broadcast): Promise<Prisma.ContactWher
   return audienceWhere(audienceOf(broadcast));
 }
 
-export async function configuredBatchSize(): Promise<number> {
+/**
+ * How big this tick's batch is, and how long to wait between sends. Reads the settings, and the
+ * SES account only when the size is Automatic on SES. `windowSeconds` is how long the caller will send for.
+ */
+export async function planCampaignBatch(windowSeconds = 40): Promise<{ size: number; spacingMs: number }> {
   const settings = await getEmailSettings();
-  const size = Number(settings.sendBatchSize);
-  return Number.isFinite(size) && size >= 1 ? Math.min(Math.floor(size), 500) : DEFAULT_BATCH_SIZE;
+  const configured = Number(settings.sendBatchSize);
+  const automatic = settings.provider === 'SES' && !(configured >= 1);
+  const ses = automatic
+    ? sesLimitsFrom(
+        await getSesAccount({
+          accessKeyId: settings.sesAccessKeyId || '',
+          secretAccessKey: settings.sesSecretAccessKey || '',
+          region: settings.sesRegion || '',
+          configurationSet: settings.sesConfigurationSet,
+        })
+      )
+    : undefined;
+  return planBatch({ configured, provider: settings.provider, ses, windowSeconds });
+}
+
+export async function configuredBatchSize(): Promise<number> {
+  return (await planCampaignBatch()).size;
 }
 
 async function finish(broadcast: Broadcast, status: 'SENT' | 'FAILED', extra: Prisma.BroadcastUpdateInput = {}) {
@@ -84,7 +114,12 @@ async function finish(broadcast: Broadcast, status: 'SENT' | 'FAILED', extra: Pr
  * Sends the next batch of one campaign. Safe to call from anywhere: only one caller
  * at a time gets the campaign's lock, the rest return without doing anything.
  */
-export async function processCampaign(broadcastId: string, budget: BatchBudget, outboxArg?: Outbox): Promise<BatchResult> {
+export async function processCampaign(
+  broadcastId: string,
+  budget: BatchBudget,
+  outboxArg?: Outbox,
+  options: BatchOptions = {}
+): Promise<BatchResult> {
   const idle: BatchResult = { sent: 0, failed: 0, finished: false };
   if (budget.remaining <= 0) return idle;
 
@@ -142,7 +177,25 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
   // Set when the provider throttled a send: the rest of this run waits for a later tick.
   let throttled = false;
 
+  const sleep = options.sleep ?? realSleep;
+  const spacingMs = budget.spacingMs ?? 0;
+  let deliveries = 0;
+
+  /**
+   * Whether the next send may start: waits out the spacing since the previous one, and says no when
+   * the wait would run past the deadline. No wait comes before the first send or after the last.
+   */
+  const pace = async (): Promise<boolean> => {
+    if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) return false;
+    if (deliveries > 0 && spacingMs > 0) {
+      if (Date.now() + spacingMs >= budget.deadline) return false;
+      await sleep(spacingMs);
+    }
+    return true;
+  };
+
   const deliverTo = async (recipientId: string, contact: Parameters<typeof recipientFromContact>[0], attempts = 0) => {
+    deliveries++;
     const result = await outbox.deliver(recipientFromContact(contact), message, {
       kind: 'CAMPAIGN',
       broadcastRecipientId: recipientId,
@@ -212,6 +265,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
         });
         continue;
       }
+      if (!(await pace())) break;
       // Out of RETRY before it goes out: if this run dies mid-send, the stranded-row rule finds the
       // email log and fails the row instead of sending it again.
       await db.broadcastRecipient.update({ where: { id: retry.id }, data: { status: 'PENDING' } });
@@ -248,7 +302,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
           where: { id: row.id },
           data: { status: 'FAILED', error: 'No longer subscribed when resumed' },
         });
-      } else if (!throttled && budget.remaining > 0 && Date.now() < budget.deadline) {
+      } else if (await pace()) {
         await deliverTo(row.id, strandedSendable.get(row.contact.id)!);
       }
     }
@@ -279,7 +333,7 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
       });
 
       for (const contact of contacts) {
-        if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) break;
+        if (!(await pace())) break;
         const row = await db.broadcastRecipient.create({
           data: {
             broadcastId,
@@ -343,7 +397,8 @@ export async function processDueCampaigns(now: Date = new Date(), maxMs = 40_000
   });
   if (sending.length === 0) return { started: started.count, campaigns: 0, sent: 0, failed: 0 };
 
-  const budget: BatchBudget = { remaining: await configuredBatchSize(), deadline: Date.now() + maxMs };
+  const plan = await planCampaignBatch(maxMs / 1000);
+  const budget: BatchBudget = { remaining: plan.size, deadline: Date.now() + maxMs, spacingMs: plan.spacingMs };
   const outbox = await openOutbox();
   let sent = 0;
   let failed = 0;
