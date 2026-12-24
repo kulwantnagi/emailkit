@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { configuredBatchSize, processCampaign, unopenedWhere } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
+import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
 import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
 
 // GET: Returns unopened subscriber count and details for the broadcast
@@ -56,6 +57,11 @@ async function handlePOST(
   const original = await db.broadcast.findUnique({ where: { id } });
   if (!original) {
     return NextResponse.json({ success: false, error: 'Original broadcast not found' }, { status: 404 });
+  }
+
+  const stop = await sendingStopped();
+  if (stop.stopped) {
+    return NextResponse.json({ success: false, error: stoppedMessage(stop.reason) }, { status: 409 });
   }
 
   const { companyAddress } = await getEmailSettings();

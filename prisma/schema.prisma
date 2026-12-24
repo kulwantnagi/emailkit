@@ -296,6 +296,9 @@ model EmailSetting {
   companyName    String? // shown with the postal address at the bottom of every email
   companyAddress String? // postal address; anti-spam laws require one in marketing email
   sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick
+  sendingStoppedAt     DateTime? // set while all marketing sending is stopped (block-level rates)
+  sendingStoppedReason String?
+  sendingStopLiftedAt  DateTime? // when an admin last lifted the stop; earlier emails no longer count
   trackOpens     Boolean  @default(true)
   trackClicks    Boolean  @default(true)
   optInTemplateId String?

@@ -15,11 +15,13 @@ vi.mock('@/lib/segments/audience', () => ({
   AudienceError: class AudienceError extends Error {},
   SENDABLE_CONTACT: {},
 }));
+const sendingStopped = vi.fn();
+vi.mock('@/lib/deliverability/sending-stop', () => ({ sendingStopped: () => sendingStopped() }));
 const checkCampaignHealth = vi.fn();
 vi.mock('@/lib/deliverability/campaign-guard', () => ({ checkCampaignHealth: (...a: unknown[]) => checkCampaignHealth(...a) }));
 
 import { db } from '@/lib/db';
-import { processCampaign } from './queue';
+import { processCampaign, processDueCampaigns } from './queue';
 
 const mocked = db as any;
 const contacts = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${from + i}`, email: `c${from + i}@x.co` }));
@@ -129,5 +131,14 @@ describe('processCampaign lock ownership', () => {
     row.lockedUntil = new Date(Date.now() + 60_000);
     expect(await processCampaign('b1', budget(), outbox)).toEqual({ sent: 0, failed: 0, finished: false });
     expect(outbox.deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe('processDueCampaigns while sending is stopped', () => {
+  it('does nothing: no scheduled campaign starts and no batch goes out', async () => {
+    sendingStopped.mockResolvedValue({ stopped: true, reason: 'r' });
+    const result = await processDueCampaigns(new Date());
+    expect(mocked.broadcast.updateMany).not.toHaveBeenCalled();
+    expect(result).toEqual({ started: 0, campaigns: 0, sent: 0, failed: 0 });
   });
 });

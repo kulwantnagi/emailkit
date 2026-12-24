@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
 import { checkCampaignHealth } from '@/lib/deliverability/campaign-guard';
+import { sendingStopped } from '@/lib/deliverability/sending-stop';
 import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition } from '@/lib/segments/audience';
 
 /**
@@ -251,6 +252,9 @@ export async function processCampaign(broadcastId: string, budget: BatchBudget, 
 
 /** The tick's share of the work: start campaigns whose time has come, then send batches. */
 export async function processDueCampaigns(now: Date = new Date(), maxMs = 40_000) {
+  // While sending is stopped nothing starts or continues; scheduled and sending campaigns wait.
+  if ((await sendingStopped()).stopped) return { started: 0, campaigns: 0, sent: 0, failed: 0 };
+
   const started = await db.broadcast.updateMany({
     where: { status: 'SCHEDULED', scheduledAt: { lte: now } },
     data: { status: 'SENDING' },

@@ -3,11 +3,15 @@ import { SENDABLE_CONTACT } from '@/lib/segments/audience';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
 import { dispatchAutomationEvent } from '@/lib/rules-engine';
 import { sequenceStepDueAt } from '@/lib/scheduling/delay';
+import { sendingStopped } from '@/lib/deliverability/sending-stop';
 
 // While one run is sending to a subscriber, others see it as not yet due.
 const CLAIM_LEASE_MS = 10 * 60 * 1000;
 
 export async function processDueSequences(now: Date = new Date()) {
+  // While sending is stopped subscribers stay due and carry on after the stop is lifted.
+  if ((await sendingStopped()).stopped) return { processed: 0, successful: 0, failed: 0 };
+
   // Find due sequence subscribers
   const dueSubscribers = await db.sequenceSubscriber.findMany({
     where: {

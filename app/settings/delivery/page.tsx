@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { PROVIDERS, type EmailSettingsForm } from '@/lib/email/settings';
@@ -73,12 +73,64 @@ function TestEmail() {
   );
 }
 
+/** Red banner while all marketing sending is stopped. The lift route only accepts admins. */
+function SendingStopBanner() {
+  const [reason, setReason] = useState<string | null | undefined>(undefined); // undefined: not loaded, null: not stopped
+  const [lifting, setLifting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/settings/sending-stop')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setReason(json.data.stopped ? json.data.reason ?? 'rates passed the safe limit' : null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const lift = async () => {
+    setLifting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/settings/sending-stop', { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not lift the stop.');
+      setReason(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not lift the stop.');
+    } finally {
+      setLifting(false);
+    }
+  };
+
+  if (!reason) return null;
+  return (
+    <div role="alert" className="mb-4 p-4 rounded-2xl text-sm flex flex-col sm:flex-row sm:items-center gap-3 bg-rose-50 text-rose-800 border border-rose-200">
+      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="break-words">
+          All marketing sending is stopped: {reason}. Find and fix the cause (a bad import, a broken form) before lifting the stop.
+        </p>
+        {error && <p className="mt-1 text-xs">{error}</p>}
+      </div>
+      <button type="button" onClick={lift} disabled={lifting} className={SECONDARY_BUTTON}>
+        {lifting && <Loader2 className="w-4 h-4 animate-spin" />}
+        <span>Lift the stop</span>
+      </button>
+    </div>
+  );
+}
+
 export default function DeliverySettingsPage() {
   const { form, errors, update, save } = useSettings();
 
   return (
     <>
       <PageIntro slug="delivery" />
+      <SendingStopBanner />
       <form onSubmit={save} noValidate>
         <Card>
           <RadioGroup

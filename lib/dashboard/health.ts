@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { sendingStopped } from '@/lib/deliverability/sending-stop';
 
 export interface HealthSummary {
   days: number;
@@ -8,6 +9,8 @@ export interface HealthSummary {
   complaintPct: number;
   unsubscribePct: number;
   healthy: boolean;
+  /** Why all marketing sending is stopped, or null while it is running. */
+  stopReason: string | null;
 }
 
 const pct = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
@@ -30,6 +33,7 @@ export async function getHealthSummary(days = 30): Promise<HealthSummary> {
     db.suppression.count({ where: { reason: 'COMPLAINT', createdAt: { gte: since } } }).catch(() => 0),
   ]);
 
+  const stop = await sendingStopped().catch(() => ({ stopped: false, reason: null }));
   const sent = Math.max(attempted - failed, 0);
   const delivered = Math.max(sent - bounced, 0);
   const bouncePct = pct(bounced, sent);
@@ -44,7 +48,8 @@ export async function getHealthSummary(days = 30): Promise<HealthSummary> {
     bouncePct,
     complaintPct,
     unsubscribePct: pct(unsubscribed, sent),
-    healthy: deliveredPct >= 95 && bouncePct < 2 && complaintPct < 0.1,
+    healthy: !stop.stopped && deliveredPct >= 95 && bouncePct < 2 && complaintPct < 0.1,
+    stopReason: stop.stopped ? stop.reason ?? 'rates passed the safe limit' : null,
   };
 }
 

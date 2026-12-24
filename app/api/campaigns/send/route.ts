@@ -4,6 +4,7 @@ import { audienceWhere, AudienceError } from '@/lib/segments/audience';
 import { configuredBatchSize, parseScheduledAt, processCampaign } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
+import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
 import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
 
 /**
@@ -49,6 +50,14 @@ async function handlePOST(req: NextRequest) {
       return NextResponse.json({ success: false, error: err.message }, { status: 400 });
     }
     throw err;
+  }
+
+  // Scheduling for later stays possible; the tick holds the campaign back until the stop is lifted.
+  if (!scheduledAt) {
+    const stop = await sendingStopped();
+    if (stop.stopped) {
+      return NextResponse.json({ success: false, error: stoppedMessage(stop.reason) }, { status: 409 });
+    }
   }
 
   if (recipientsCount === 0) {
