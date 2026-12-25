@@ -21,6 +21,8 @@ import { audienceWhere, AudienceError, SENDABLE_CONTACT, type AudienceDefinition
 
 export const DEFAULT_BATCH_SIZE = PACE_DEFAULT;
 const LOCK_MS = 5 * 60 * 1000;
+/** Inside a page, re-prove ownership (and extend the lock) before a send once this long has passed. */
+const RENEW_AFTER_MS = 60 * 1000;
 const CONTACT_FIELDS = { id: true, email: true, firstName: true, lastName: true, phone: true, customFields: true } as const;
 
 type ContactForSend = Prisma.ContactGetPayload<{ select: typeof CONTACT_FIELDS }>;
@@ -30,7 +32,7 @@ export interface BatchBudget {
   remaining: number;
   /** Stop starting new sends after this time (ms since epoch). */
   deadline: number;
-  /** Wait this long between sends, to stay under the provider's send rate. Default 0. */
+  /** Time from one send's start to the next, to stay under the provider's send rate. Default 0. */
   spacingMs?: number;
 }
 
@@ -126,6 +128,9 @@ export async function processCampaign(
   const now = new Date();
   // The exact lock value this run wrote. It owns the campaign only while the row still holds it.
   let lock = new Date(now.getTime() + LOCK_MS);
+  let renewedAt = now.getTime();
+  // Set when this run no longer owns the campaign: nothing more may go out from it.
+  let lost = false;
   const claimed = await db.broadcast.updateMany({
     where: { id: broadcastId, status: 'SENDING', OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }] },
     data: { lockedUntil: lock },
@@ -143,8 +148,12 @@ export async function processCampaign(
       where: { id: broadcastId, status: 'SENDING', lockedUntil: lock },
       data: { lockedUntil: next },
     });
-    if (renewed.count === 0) return false;
+    if (renewed.count === 0) {
+      lost = true;
+      return false;
+    }
     lock = next;
+    renewedAt = Date.now();
     return true;
   };
 
@@ -179,23 +188,31 @@ export async function processCampaign(
 
   const sleep = options.sleep ?? realSleep;
   const spacingMs = budget.spacingMs ?? 0;
-  let deliveries = 0;
+  // When the previous send started (ms), or null before the first.
+  let lastSendAt: number | null = null;
 
   /**
-   * Whether the next send may start: waits out the spacing since the previous one, and says no when
-   * the wait would run past the deadline. No wait comes before the first send or after the last.
+   * Whether the next send may start. Waits out what is left of the spacing since the previous send
+   * started (the send's own time counts), and says no when that wait would run past the deadline.
+   * No wait comes before the first send or after the last. Once a minute has passed since the lock
+   * was last renewed it proves ownership again, so a slow provider can never let the lock lapse
+   * while this run keeps sending.
    */
   const pace = async (): Promise<boolean> => {
-    if (throttled || budget.remaining <= 0 || Date.now() >= budget.deadline) return false;
-    if (deliveries > 0 && spacingMs > 0) {
-      if (Date.now() + spacingMs >= budget.deadline) return false;
-      await sleep(spacingMs);
+    if (throttled || lost || budget.remaining <= 0 || Date.now() >= budget.deadline) return false;
+    if (lastSendAt !== null && spacingMs > 0) {
+      const wait = Math.max(0, spacingMs - (Date.now() - lastSendAt));
+      if (wait > 0) {
+        if (Date.now() + wait >= budget.deadline) return false;
+        await sleep(wait);
+      }
     }
+    if (Date.now() - renewedAt > RENEW_AFTER_MS && !(await stillOwned())) return false;
     return true;
   };
 
   const deliverTo = async (recipientId: string, contact: Parameters<typeof recipientFromContact>[0], attempts = 0) => {
-    deliveries++;
+    lastSendAt = Date.now();
     const result = await outbox.deliver(recipientFromContact(contact), message, {
       kind: 'CAMPAIGN',
       broadcastRecipientId: recipientId,
@@ -284,6 +301,7 @@ export async function processCampaign(
     });
     const strandedSendable = await sendableAmong(stranded.map((r) => r.contactId));
     for (const row of stranded) {
+      if (lost) break;
       const attempted = await db.emailLog.findFirst({
         where: { origin: 'CAMPAIGN', originId: row.id },
         select: { id: true },
@@ -318,7 +336,7 @@ export async function processCampaign(
     });
     let cursor = last?.contactId ?? null;
 
-    while (!throttled && budget.remaining > 0 && Date.now() < budget.deadline) {
+    while (!throttled && !lost && budget.remaining > 0 && Date.now() < budget.deadline) {
       // Before every page: a campaign past its bounce, complaint or unsubscribe limit pauses here
       // (or was paused or cancelled by someone else meanwhile), and nothing more goes out.
       await checkCampaignHealth(broadcastId);
@@ -332,8 +350,13 @@ export async function processCampaign(
         select: CONTACT_FIELDS,
       });
 
+      // Set when this page stops before its last contact: then it is not the end of the list yet.
+      let cutShort = false;
       for (const contact of contacts) {
-        if (!(await pace())) break;
+        if (!(await pace())) {
+          cutShort = true;
+          break;
+        }
         const row = await db.broadcastRecipient.create({
           data: {
             broadcastId,
@@ -348,9 +371,11 @@ export async function processCampaign(
         await deliverTo(row.id, contact);
       }
 
+      if (cutShort) break;
       if (contacts.length < take) {
-        // Sends waiting for their retry keep the campaign open; the tick picks them up when due.
-        finished = !throttled && (await db.broadcastRecipient.count({ where: { broadcastId, status: 'RETRY' } })) === 0;
+        // The whole short page went out: the list is done. Sends waiting for their retry keep the
+        // campaign open; the tick picks them up when due.
+        finished = !throttled && !lost && (await db.broadcastRecipient.count({ where: { broadcastId, status: 'RETRY' } })) === 0;
         break;
       }
     }

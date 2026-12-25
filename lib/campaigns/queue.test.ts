@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -343,7 +343,11 @@ describe('processCampaign spacing', () => {
     expect(result.sent).toBe(3);
     expect(outbox.deliver).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledWith(72);
+    // What is left of the 72 ms after the (instant) send.
+    for (const [ms] of sleep.mock.calls) {
+      expect(ms).toBeGreaterThan(0);
+      expect(ms).toBeLessThanOrEqual(72);
+    }
   });
 
   it('does not sleep with no spacing', async () => {
@@ -386,5 +390,130 @@ describe('planCampaignBatch', () => {
     (getEmailSettings as any).mockResolvedValue({ provider: 'SES', sendBatchSize: 0, sesRegion: 'us-east-1' });
     getSesAccount.mockResolvedValue({ error: 'denied' });
     expect(await planCampaignBatch(40)).toEqual({ size: 40, spacingMs: 0 });
+  });
+});
+
+describe('processCampaign stopped partway through the final page', () => {
+  // Recipient rows and contacts in memory, so a second run carries on from where the first stopped.
+  const all = Array.from({ length: 10 }, (_, i) => ({ id: `c${String(i + 1).padStart(2, '0')}`, email: `c${i + 1}@x.co` }));
+  let rows: Array<{ id: string; contactId: string; status: string }>;
+
+  beforeEach(() => {
+    rows = [];
+    mocked.broadcastRecipient.create.mockImplementation(async ({ data }: any) => {
+      const r = { id: `r${rows.length + 1}`, ...data };
+      rows.push(r);
+      return { id: r.id };
+    });
+    mocked.broadcastRecipient.update.mockImplementation(async ({ where, data }: any) => {
+      Object.assign(rows.find((r) => r.id === where.id)!, data);
+      return {};
+    });
+    mocked.broadcastRecipient.findFirst.mockImplementation(async () => {
+      const ids = rows.map((r) => r.contactId).sort();
+      return ids.length ? { contactId: ids.at(-1) } : null;
+    });
+    mocked.contact.findMany.mockImplementation(async ({ where, take }: any) => {
+      const gt = where?.AND?.[1]?.id?.gt;
+      return all.filter((c) => !gt || c.id > gt).slice(0, take);
+    });
+  });
+
+  it('a deadline mid final page keeps the campaign SENDING; the next run sends the rest, each contact once', async () => {
+    const first = { remaining: 100, deadline: Date.now() + 60_000 };
+    outbox.deliver.mockImplementation(async () => {
+      if (outbox.deliver.mock.calls.length === 5) first.deadline = Date.now() - 1; // the tick runs out of time
+      return { ok: true };
+    });
+
+    const r1 = await processCampaign('b1', first, outbox);
+    expect(r1).toEqual({ sent: 5, failed: 0, finished: false });
+    expect(row.status).toBe('SENDING');
+
+    const r2 = await processCampaign('b1', budget(), outbox);
+    expect(r2).toEqual({ sent: 5, failed: 0, finished: true });
+    expect(row.status).toBe('SENT');
+
+    const emails = outbox.deliver.mock.calls.map((c: any[]) => c[0].email);
+    expect(emails).toHaveLength(10);
+    expect(new Set(emails).size).toBe(10);
+  });
+
+  it('a throttle on the last contact of the final page does not finish the campaign', async () => {
+    outbox.deliver.mockImplementation(async (r: any) =>
+      r.email === 'c10@x.co' ? { ok: false, retryable: true, error: 'throttled' } : { ok: true }
+    );
+    const result = await processCampaign('b1', budget(), outbox);
+    expect(result).toMatchObject({ sent: 9, finished: false });
+    expect(row.status).toBe('SENDING');
+  });
+});
+
+describe('processCampaign ownership inside a page', () => {
+  let clock: number;
+  let spy: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    clock = 1_800_000_000_000;
+    spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => spy.mockRestore());
+
+  it('a send that hangs past a minute re-checks the lock and stops when another run took over', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 25)).mockResolvedValue([]);
+    const other = new Date(clock + 10 * 60_000);
+    outbox.deliver.mockImplementation(async () => {
+      if (outbox.deliver.mock.calls.length === 3) {
+        clock += 6 * 60_000; // the provider hung; the lock lapsed and run B claimed the campaign
+        row.lockedUntil = other;
+      }
+      return { ok: true };
+    });
+
+    const result = await processCampaign('b1', { remaining: 100, deadline: clock + 60 * 60_000 }, outbox);
+
+    expect(outbox.deliver).toHaveBeenCalledTimes(3);
+    expect(mocked.broadcastRecipient.create).toHaveBeenCalledTimes(3); // no row left PENDING for B to find
+    expect(result).toMatchObject({ sent: 3, finished: false });
+    expect(row.lockedUntil).toBe(other); // B's lock is left alone
+  });
+
+  it('renews the lock after a minute and carries on while it still owns the campaign', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 5)).mockResolvedValue([]);
+    outbox.deliver.mockImplementation(async () => {
+      clock += 61_000;
+      return { ok: true };
+    });
+
+    const result = await processCampaign('b1', { remaining: 100, deadline: clock + 60 * 60_000 }, outbox);
+
+    expect(result).toMatchObject({ sent: 5, finished: true });
+    // The three usual renewals (start, before retries, before the page), then one before each of sends 2..5.
+    const renewals = mocked.broadcast.updateMany.mock.calls.filter((c: any[]) => c[0].where.status === 'SENDING' && c[0].where.lockedUntil instanceof Date);
+    expect(renewals.length).toBe(3 + 4);
+  });
+
+  it('spacing counts the send time: sleeps only what is left of it', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3));
+    outbox.deliver.mockImplementation(async () => {
+      clock += 50; // each send takes 50 ms
+      return { ok: true };
+    });
+    const sleep = vi.fn(async (ms: number) => {
+      clock += ms;
+    });
+    await processCampaign('b1', { remaining: 3, deadline: clock + 60_000, spacingMs: 90 }, outbox, { sleep });
+    expect(sleep.mock.calls).toEqual([[40], [40]]);
+  });
+
+  it('does not sleep when the send took longer than the spacing', async () => {
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 3));
+    outbox.deliver.mockImplementation(async () => {
+      clock += 100;
+      return { ok: true };
+    });
+    const sleep = vi.fn(async () => {});
+    const result = await processCampaign('b1', { remaining: 3, deadline: clock + 60_000, spacingMs: 90 }, outbox, { sleep });
+    expect(result.sent).toBe(3);
+    expect(sleep).not.toHaveBeenCalled();
   });
 });
