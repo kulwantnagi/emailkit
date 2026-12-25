@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { db } from '@/lib/db';
-import { sendViaSes } from './ses';
+import { sendViaSes, SEND_TIMEOUT_MS } from './ses';
 import { isRetryableSendError } from '@/lib/deliverability/transient';
 import { decryptSecret } from '@/lib/crypto/vault';
 import { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME } from '@/lib/config/app';
@@ -126,6 +126,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { formattedFrom, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.resend.com/emails', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             Authorization: `Bearer ${settings.resendApiKey}`,
@@ -153,6 +154,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             'api-key': settings.brevoApiKey,
@@ -180,6 +182,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             Authorization: `Bearer ${settings.sendgridApiKey}`,
@@ -246,6 +249,10 @@ export function createTransport(settings: EmailSettings): Transport {
             tls: {
               rejectUnauthorized: false,
             },
+            // A silent server must not hold a send past the campaign lock; a timeout is final.
+            connectionTimeout: SEND_TIMEOUT_MS,
+            greetingTimeout: SEND_TIMEOUT_MS,
+            socketTimeout: SEND_TIMEOUT_MS,
           })
         : null;
 

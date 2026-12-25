@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/db', () => ({ db: {} }));
 vi.mock('@/lib/crypto/vault', () => ({ decryptSecret: (v: string) => v }));
 const sendMail = vi.fn();
-vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail: (...a: unknown[]) => sendMail(...a) }) } }));
+const smtpOptions = vi.fn();
+vi.mock('nodemailer', () => ({
+  default: {
+    createTransport: (options: unknown) => {
+      smtpOptions(options);
+      return { sendMail: (...a: unknown[]) => sendMail(...a) };
+    },
+  },
+}));
 
 import { createTransport } from './delivery';
 
@@ -63,6 +71,44 @@ describe('retryable on the HTTP providers', () => {
     expect(await send('RESEND')).toMatchObject({ ok: false, retryable: false });
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('The operation timed out'); }));
     expect(await send('BREVO')).toMatchObject({ ok: false, retryable: false });
+  });
+});
+
+describe('send timeouts', () => {
+  const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  const sesSettings = { ...settings('SES'), sesAccessKeyId: 'AKIAEXAMPLE', sesSecretAccessKey: 'secret', sesRegion: 'us-east-1' };
+
+  it.each(['RESEND', 'BREVO', 'SENDGRID'])('%s fetch gives up after 30 s', async (provider) => {
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return new Response('{}', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    await send(provider);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000);
+  });
+
+  it('SES fetch gives up after 30 s', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ MessageId: 'm' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    expect(await createTransport(sesSettings).send(envelope)).toMatchObject({ ok: true });
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000);
+  });
+
+  it.each(['RESEND', 'BREVO', 'SENDGRID', 'SES'])('%s timeout is final, never retried', async (provider) => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw timeout(); }));
+    const transport = createTransport(provider === 'SES' ? sesSettings : settings(provider));
+    expect(await transport.send(envelope)).toMatchObject({ ok: false, retryable: false });
+  });
+
+  it('SMTP gives up on a silent connection after 30 s', async () => {
+    createTransport(settings('SMTP'));
+    expect(smtpOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ connectionTimeout: 30_000, greetingTimeout: 30_000, socketTimeout: 30_000 })
+    );
   });
 });
 

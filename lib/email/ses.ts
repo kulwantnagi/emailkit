@@ -36,6 +36,12 @@ export interface SesResult {
   retryable?: boolean;
 }
 
+/**
+ * How long one provider send may take. A send that hangs must not outlive the campaign lock (5 min).
+ * Its outcome is unknown, so a timeout is final: the send is never repeated (lib/deliverability/transient.ts).
+ */
+export const SEND_TIMEOUT_MS = 30_000;
+
 // e.g. us-east-1, ap-south-1, us-gov-west-1. The region becomes part of the hostname.
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d$/;
 
@@ -98,6 +104,7 @@ export async function sendViaSes(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(buildSesBody(message, credentials.configurationSet)),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
   const res = await fetcher(request);
