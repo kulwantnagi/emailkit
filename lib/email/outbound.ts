@@ -6,6 +6,7 @@ import { emailHeaderLogo, getBrand } from '@/lib/brand/brand';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
 import { htmlToText } from '@/lib/email/plain-text';
+import { feedbackId, listId } from '@/lib/deliverability/headers';
 import { inboxProviderOf } from '@/lib/deliverability/inbox-provider';
 import { isLikelyMachine, type EventSignal } from '@/lib/deliverability/machine';
 
@@ -18,9 +19,9 @@ export { renderForRecipient };
  */
 
 export type DeliveryOrigin =
-  | { kind: 'CAMPAIGN'; broadcastRecipientId: string }
-  | { kind: 'SEQUENCE'; sequenceEmailId: string }
-  | { kind: 'WORKFLOW'; workflowRunId: string };
+  | { kind: 'CAMPAIGN'; broadcastRecipientId: string; broadcastId: string }
+  | { kind: 'SEQUENCE'; sequenceEmailId: string; sequenceId: string }
+  | { kind: 'WORKFLOW'; workflowRunId: string; workflowId: string };
 
 export interface OutboundRecipient extends MergeContext {
   contactId?: string | null;
@@ -63,6 +64,8 @@ export interface OutboxOptions {
   trackClicks: boolean;
   /** Company name and postal address line added to the bottom of every email. */
   senderAddress?: string;
+  /** Named in the List-Id header. */
+  companyName?: string | null;
   /** The brand logo shown at the top of every email. */
   headerLogo?: HeaderLogo;
 }
@@ -110,6 +113,15 @@ export function createOutbox(options: OutboxOptions): Outbox {
       } catch (error) {
         console.error('Could not build the List-Unsubscribe header:', error);
       }
+      try {
+        headers = {
+          ...headers,
+          'Feedback-ID': feedbackId(origin, sourceId(origin), options.baseUrl),
+          'List-Id': listId(options.companyName ?? null, options.baseUrl),
+        };
+      } catch (error) {
+        console.error('Could not build the Feedback-ID and List-Id headers:', error);
+      }
 
       const result = await options.transport.send({
         to: recipient.email,
@@ -125,6 +137,18 @@ export function createOutbox(options: OutboxOptions): Outbox {
       return { ...result, trackingId, subject };
     },
   };
+}
+
+/** The campaign, sequence or workflow an email belongs to. */
+function sourceId(origin: DeliveryOrigin): string {
+  switch (origin.kind) {
+    case 'CAMPAIGN':
+      return origin.broadcastId;
+    case 'SEQUENCE':
+      return origin.sequenceId;
+    case 'WORKFLOW':
+      return origin.workflowId;
+  }
 }
 
 function originId(origin: DeliveryOrigin): string {
@@ -179,6 +203,7 @@ export async function openOutbox(): Promise<Outbox> {
     baseUrl: APP_URL,
     trackOpens: settings.trackOpens !== false,
     trackClicks: settings.trackClicks !== false,
+    companyName: settings.companyName,
     senderAddress: formatSenderAddress(settings.companyName, settings.companyAddress),
     headerLogo: emailHeaderLogo(APP_URL, brand, settings.companyName || settings.fromName || ''),
   });

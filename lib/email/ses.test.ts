@@ -120,3 +120,13 @@ describe('sendViaSes', () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe('buildSesBody Feedback-ID', () => {
+  it('drops Feedback-ID, which SES sets itself, and keeps List-Id', () => {
+    const body = buildSesBody({
+      ...message,
+      headers: { 'Feedback-ID': 'a:b:c:emailkit', 'List-Id': '<newsletter.x>' },
+    });
+    expect((body.Content.Simple as { Headers?: unknown }).Headers).toEqual([{ Name: 'List-Id', Value: '<newsletter.x>' }]);
+  });
+});

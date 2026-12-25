@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createOutbox, type DeliveryLog, type DeliveryOrigin } from './outbound';
 import type { Envelope, Transport } from './delivery';
 
-function memoryOutbox(opts: { failWith?: string; trackOpens?: boolean; trackClicks?: boolean } = {}) {
+function memoryOutbox(opts: { failWith?: string; trackOpens?: boolean; trackClicks?: boolean; provider?: string; companyName?: string } = {}) {
   const sent: Envelope[] = [];
   const logs = new Map<string, { origin: DeliveryOrigin; contactId: string | null; status: string; error?: string }>();
   let seq = 0;
@@ -33,6 +33,7 @@ function memoryOutbox(opts: { failWith?: string; trackOpens?: boolean; trackClic
     transport,
     log,
     baseUrl: 'https://mail.test',
+    companyName: opts.companyName,
     trackOpens: opts.trackOpens ?? true,
     trackClicks: opts.trackClicks ?? false,
   });
@@ -40,7 +41,7 @@ function memoryOutbox(opts: { failWith?: string; trackOpens?: boolean; trackClic
 }
 
 const alex = { contactId: 'c1', email: 'alex@example.com', firstName: 'Alex', customFields: { plan: 'pro' } };
-const sequence: DeliveryOrigin = { kind: 'SEQUENCE', sequenceEmailId: 'se1' };
+const sequence: DeliveryOrigin = { kind: 'SEQUENCE', sequenceEmailId: 'se1', sequenceId: 'seq1' };
 
 describe('Outbound Email module', () => {
   it('personalizes subject and body', async () => {
@@ -75,7 +76,7 @@ describe('Outbound Email module', () => {
 
   it('tracks opens for every origin with the log id', async () => {
     const { outbox, sent } = memoryOutbox();
-    const res = await outbox.deliver(alex, { subject: 's', html: '<p>x</p>' }, { kind: 'WORKFLOW', workflowRunId: 'r1' });
+    const res = await outbox.deliver(alex, { subject: 's', html: '<p>x</p>' }, { kind: 'WORKFLOW', workflowRunId: 'r1', workflowId: 'w1' });
     expect(sent[0].html).toContain(`https://mail.test/api/track/open/${res.trackingId}`);
   });
 
@@ -102,6 +103,18 @@ describe('Outbound Email module', () => {
     expect(sent[0].headers?.['List-Unsubscribe']).toMatch(
       new RegExp(`^<https://mail\\.test/api/unsubscribe\\?email=alex%40example\\.com&m=${res.trackingId}&s=[\\w-]{22}>$`)
     );
+    expect(sent[0].headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+  });
+
+  it.each([
+    [{ kind: 'CAMPAIGN', broadcastRecipientId: 'r1', broadcastId: 'b1' }, 'b1:campaign:mail-test:emailkit'],
+    [sequence, 'seq1:sequence:mail-test:emailkit'],
+    [{ kind: 'WORKFLOW', workflowRunId: 'run1', workflowId: 'w1' }, 'w1:workflow:mail-test:emailkit'],
+  ] as [DeliveryOrigin, string][])('sends Feedback-ID and List-Id for %o', async (origin, id) => {
+    const { outbox, sent } = memoryOutbox({ companyName: 'Acme' });
+    await outbox.deliver(alex, { subject: 's', html: '<p>x</p>' }, origin);
+    expect(sent[0].headers?.['Feedback-ID']).toBe(id);
+    expect(sent[0].headers?.['List-Id']).toBe('Acme <newsletter.mail-test>');
     expect(sent[0].headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
   });
 

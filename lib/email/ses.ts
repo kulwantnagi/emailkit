@@ -62,6 +62,10 @@ export function formatSesFrom(name: string, email: string): string {
 }
 
 export function buildSesBody(message: SesMessage, configurationSet?: string | null) {
+  // SES writes its own Feedback-ID on every message and only lets a caller add fields to it through the
+  // ses:feedback-id-a/-b message tags, so ours is left off rather than sent beside or under theirs.
+  // https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ses-custom-values-feedback-header/
+  const headers = Object.entries(message.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'feedback-id');
   return {
     FromEmailAddress: formatSesFrom(message.fromName, message.fromEmail),
     Destination: { ToAddresses: [message.to] },
@@ -73,8 +77,8 @@ export function buildSesBody(message: SesMessage, configurationSet?: string | nu
           Html: { Data: message.html, Charset: 'UTF-8' },
           ...(message.text ? { Text: { Data: message.text, Charset: 'UTF-8' } } : {}),
         },
-        ...(message.headers && Object.keys(message.headers).length > 0
-          ? { Headers: Object.entries(message.headers).map(([Name, Value]) => ({ Name, Value })) }
+        ...(headers.length > 0
+          ? { Headers: headers.map(([Name, Value]) => ({ Name, Value })) }
           : {}),
       },
     },
