@@ -6,6 +6,7 @@ import { emailHeaderLogo, getBrand } from '@/lib/brand/brand';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
 import { htmlToText } from '@/lib/email/plain-text';
+import { inboxProviderOf } from '@/lib/deliverability/inbox-provider';
 import { isLikelyMachine, type EventSignal } from '@/lib/deliverability/machine';
 
 export { renderForRecipient };
@@ -147,6 +148,7 @@ export const prismaDeliveryLog: DeliveryLog = {
         contactId,
         origin: origin.kind,
         originId: originId(origin),
+        inboxProvider: inboxProviderOf(toEmail),
       },
       select: { id: true },
     });

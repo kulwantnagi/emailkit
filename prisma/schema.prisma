@@ -333,6 +333,7 @@ model EmailLog {
   refusedAt DateTime? // set when the receiving server refused this email as unsolicited (bounceKind 'unsolicited'); counted as refused, not bounced
   bounceKind String? // why it bounced: unsolicited | blocklist | blocklist:<list> (e.g. blocklist:spamhaus) | mailbox_full | abandoned | no_such_user | rate_limited | other. Null for complaints and mail that did not bounce.
   unsubscribedAt DateTime? // the reader unsubscribed from this email
+  inboxProvider String? // gmail | outlook | yahoo | icloud | other, from the recipient's domain
   createdAt DateTime @default(now())
 
   @@index([toEmail])
@@ -341,6 +342,7 @@ model EmailLog {
   @@index([contactId, openedAt])
   @@index([messageId])
   @@index([bounceKind, bouncedAt])
+  @@index([origin, inboxProvider])
 }
 
 // One row per click on a tracked link, for the per-link report.
