@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { suppress } from '@/lib/contacts/suppression';
 import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
+import { checkBlocklist } from '@/lib/deliverability/blocklist';
 import { bounceKindValue, hasMailboxGoneSignal } from '@/lib/deliverability/bounce-reasons';
 
 /**
@@ -228,6 +229,17 @@ async function recordRefusal(
   if (recipient) await checkCampaignHealthQuietly(recipient.broadcastId);
 }
 
+/** A bounce naming a blocklist may mean the sending server is listed. Never breaks the webhook. */
+async function checkNamedBlocklist(bounceKind: string | undefined): Promise<void> {
+  const list = bounceKind?.startsWith('blocklist:') ? bounceKind.slice('blocklist:'.length) : null;
+  if (!list) return;
+  try {
+    await checkBlocklist(list);
+  } catch (err) {
+    console.error('Blocklist check failed:', list, err);
+  }
+}
+
 /**
  * Applies one reported event.
  * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
@@ -282,6 +294,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   }
   if (kind === 'soft_bounce') {
     await db.emailLog.update({ where: { id: log.id }, data: { error: note, bounceKind } });
+    await checkNamedBlocklist(bounceKind);
     const recent = await db.emailLog.count({
       where: {
         toEmail: email,
@@ -318,6 +331,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
       await checkCampaignHealthQuietly(recipient.broadcastId);
     }
   }
+  await checkNamedBlocklist(bounceKind);
 }
 
 /** The old name. */

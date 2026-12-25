@@ -18,6 +18,11 @@ export const LIMITS = {
     pause: 0.0008, // pause campaigns at 0.08%
     block: 0.003, // block the instance at 0.3%
   },
+  // Alert when bounces naming one blocklist come from this many recipient domains within the window.
+  BLOCKLIST: {
+    domains: 3,
+    windowMinutes: 60,
+  },
   // Staged first send to a new list.
   FIRST_SEND: {
     waitMinutes: 30, // wait before judging the first batch
