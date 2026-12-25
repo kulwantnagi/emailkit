@@ -318,7 +318,7 @@ model EmailLog {
   toEmail   String
   subject   String
   template  String?
-  status    String   @default("SENT") // PENDING, SENT, FAILED
+  status    String   @default("SENT") // PENDING (logged before the send; set to SENT or FAILED after), SENT, FAILED, BOUNCED (hard bounce or refusal; refusedAt set for a refusal), COMPLAINED
   error     String?
   contactId String?
   origin    String?  // CAMPAIGN, SEQUENCE, WORKFLOW
