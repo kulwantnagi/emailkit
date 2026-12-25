@@ -13,7 +13,7 @@ export const POST = route('campaigns:send', async () => {
   try {
     await enforcePostmaster(now);
   } catch (error) {
-    // Confirmed all the same; lastActedDate stays unset, so the next daily check enforces it.
+    // Confirmed all the same; lastActedDate stays unset, so the next 10-minute tick enforces it.
     console.error('Postmaster enforcement after confirm failed:', error instanceof Error ? error.message : 'unknown error');
   }
   return NextResponse.json({ success: true });
