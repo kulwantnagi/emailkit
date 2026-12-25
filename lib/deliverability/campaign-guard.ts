@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { raiseAlert } from './alerts';
+import { raiseAlert, resolveAlertsOfKind } from './alerts';
 import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from './rate-levels';
 
 /**
@@ -123,6 +123,44 @@ export async function pauseSendingCampaigns(reason: string, now: Date, postmaste
 /** How many campaigns are paused right now by the Postmaster check for the figure of this date. */
 export function postmasterPausedCount(postmasterDate: string): Promise<number> {
   return db.broadcast.count({ where: { status: 'PAUSED', pausedForPostmasterDate: postmasterDate } });
+}
+
+/** Every Postmaster pause and stop reason starts with this (see enforcePostmaster). */
+export const POSTMASTER_REASON_PREFIX = 'Gmail spam rate';
+
+/**
+ * A campaign paused right now for a Gmail figure. pausedForPostmasterDate is kept after a resume and a
+ * later rate pause overwrites pausedReason only, so both are checked.
+ */
+const POSTMASTER_PAUSED = {
+  status: 'PAUSED',
+  pausedForPostmasterDate: { not: null },
+  pausedReason: { startsWith: POSTMASTER_REASON_PREFIX },
+};
+
+export function isPostmasterPause(b: { status: string; pausedReason: string | null; pausedForPostmasterDate: string | null }): boolean {
+  return b.status === 'PAUSED' && b.pausedForPostmasterDate != null && (b.pausedReason ?? '').startsWith(POSTMASTER_REASON_PREFIX);
+}
+
+/**
+ * Clears the Postmaster banner (every open postmaster_spam alert, whatever domain or figure) once
+ * nothing is held for a Gmail figure any more: no campaign is still paused for one and sending is not
+ * stopped for one. Called after a lift and after a resume. Returns whether it cleared. Never throws.
+ */
+export async function resolvePostmasterAlertsIfClear(): Promise<boolean> {
+  try {
+    const [paused, setting] = await Promise.all([
+      db.broadcast.count({ where: POSTMASTER_PAUSED }),
+      db.emailSetting.findUnique({ where: { id: 'default' }, select: { sendingStoppedAt: true, sendingStoppedReason: true } }),
+    ]);
+    if (paused > 0) return false;
+    if (setting?.sendingStoppedAt && (setting.sendingStoppedReason ?? '').startsWith(POSTMASTER_REASON_PREFIX)) return false;
+    await resolveAlertsOfKind('postmaster_spam');
+    return true;
+  } catch (err) {
+    console.error('Could not clear the Postmaster alerts:', err);
+    return false;
+  }
 }
 
 /** For webhook and unsubscribe handlers: a failed health check must never fail the request that triggered it. */

@@ -3,9 +3,9 @@ import { db } from '@/lib/db';
 import { APP_URL } from '@/lib/config/app';
 import { decryptSecret, encryptSecret } from '@/lib/crypto/vault';
 import { LIMITS } from './limits';
-import { raiseAlert, resolveAlert } from './alerts';
-import { stopSending } from './sending-stop';
-import { pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
+import { raiseAlert, resolveAlertsOfKind } from './alerts';
+import { coverWithPostmasterStop, stopSending } from './sending-stop';
+import { POSTMASTER_REASON_PREFIX, pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
 
 /*
  * Google Postmaster Tools (R2.7): read the domain's Gmail spam rate once a day.
@@ -293,14 +293,21 @@ const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 const RETRY_MS = 10 * 60 * 1000;
 
 /**
- * Judges the stored figure (lastSpamRate for lastDataDate) and enforces it, once per figure.
+ * Judges the stored figure (lastSpamRate for lastDataDate) and enforces it, once per figure. Run by the
+ * daily check and, with no Google call, on every 10-minute tick (lib/scheduling/tick.ts).
  *
  * Acts only on a confirmed connection and a figure newer than lastActedDate. lastActedDate is written
  * only after enforcement succeeded (or the figure needed no action), so a failure is retried on the
  * next call instead of the figure being lost. A stop is skipped only when a Postmaster stop was already
  * made for this figure's day or a later one (stoppedForPostmasterDate, kept after a lift); lifting any
- * other stop does not exempt it. A pause skips only campaigns an admin resumed after a Postmaster pause
- * for this figure's day or a later one (pausedForPostmasterDate); other resumes do not exempt a campaign.
+ * other stop does not exempt it. A Postmaster stop that is still on for an earlier figure takes over the
+ * new one. A pause skips only campaigns an admin resumed after a Postmaster pause for this figure's day
+ * or a later one (pausedForPostmasterDate); other resumes do not exempt a campaign.
+ *
+ * Alerts are keyed per figure (postmaster_spam:<domain>:<date>), so each new over-limit figure emails
+ * the admins. Every open postmaster_spam alert is resolved when a figure comes in under the limit, when
+ * the stop is lifted, and when the last campaign paused for a Gmail figure is resumed
+ * (resolvePostmasterAlertsIfClear).
  */
 export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
   const conn = await db.postmasterConnection.findUnique({ where: { id: CONNECTION_ID } });
@@ -311,15 +318,17 @@ export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
   const acted = () => db.postmasterConnection.update({ where: { id: CONNECTION_ID }, data: { lastActedDate: date } });
   const rate = conn.lastSpamRate;
   const verdict = judgePostmaster(rate);
-  const key = `postmaster_spam:${conn.domain}`;
+  // One alert per figure, so a new over-limit figure after a lift or a resume emails the admins again.
+  const key = `postmaster_spam:${conn.domain}:${date}`;
   if (!verdict) {
-    await resolveAlert(key);
+    // The figure is back under the limit: clear the banner for every earlier figure and domain.
+    await resolveAlertsOfKind('postmaster_spam');
     await acted();
     return;
   }
 
   const limit = verdict === 'block' ? LIMITS.postmaster.block : LIMITS.postmaster.pause;
-  const reason = `Gmail spam rate of ${percent(rate)} (limit ${percent(limit)})`;
+  const reason = `${POSTMASTER_REASON_PREFIX} of ${percent(rate)} (limit ${percent(limit)})`;
   const seen = `Gmail reports a spam rate of ${percent(rate)} for ${conn.domain} on ${date}`;
   if (verdict === 'block') {
     const setting = await db.emailSetting.findUnique({ where: { id: 'default' }, select: { stoppedForPostmasterDate: true } });
@@ -333,10 +342,14 @@ export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
     if (await stopSending(reason, now, date)) {
       await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
       await acted();
+    } else if (await coverWithPostmasterStop(date)) {
+      // The stop that is on is this check's own, for an earlier figure. It now covers this one too.
+      await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is still stopped for the Gmail spam rate.`);
+      await acted();
     } else {
-      // Already stopped for another reason. Not marked acted: if that stop is lifted, this figure stops
-      // sending on the next check.
-      await raiseAlert('postmaster_spam', key, `${seen}. Sending is already stopped for another reason. If that stop is lifted, the next daily check stops sending for this figure.`);
+      // Stopped for another reason (a bounce or complaint stop). Not marked acted: once that stop is
+      // lifted, this figure stops sending on the next 10-minute tick.
+      await raiseAlert('postmaster_spam', key, `${seen}. Sending is already stopped for another reason. If that stop is lifted, sending stops again for this figure.`);
     }
     return;
   }
@@ -353,7 +366,8 @@ export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
 /**
  * The daily check, run from the tick during UTC hour 06. Reads Google once a day (a failed read is
  * retried at most every 10 minutes) and stores the figure for display (lastSpamRate, lastDataDate),
- * then hands it to enforcePostmaster, which also retries an enforcement that failed earlier.
+ * then hands it to enforcePostmaster. Outside hour 06 the tick calls enforcePostmaster on its own, so an
+ * enforcement that failed or was held back by another stop is retried within 10 minutes.
  * While the connection is unconfirmed it only observes. An API error is stored in lastError and
  * changes nothing about sending.
  */

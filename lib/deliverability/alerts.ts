@@ -95,3 +95,12 @@ export async function resolveAlert(key: string): Promise<void> {
     console.error('Could not resolve alert:', key, err);
   }
 }
+
+/** Marks every open alert of this kind as resolved, whatever its key. Never throws. */
+export async function resolveAlertsOfKind(kind: AlertKind): Promise<void> {
+  try {
+    await db.deliverabilityAlert.updateMany({ where: { kind, resolvedAt: null }, data: { resolvedAt: new Date() } });
+  } catch (err) {
+    console.error('Could not resolve alerts:', kind, err);
+  }
+}

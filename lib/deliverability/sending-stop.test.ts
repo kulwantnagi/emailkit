@@ -4,9 +4,10 @@ vi.mock('@/lib/db', () => ({
   db: {
     emailSetting: { findUnique: vi.fn(), updateMany: vi.fn() },
     emailLog: { groupBy: vi.fn(), count: vi.fn() },
+    broadcast: { count: vi.fn(async () => 0) },
   },
 }));
-vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
+vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn(), resolveAlertsOfKind: vi.fn() }));
 vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
 
 import { db } from '@/lib/db';

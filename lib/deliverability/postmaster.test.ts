@@ -6,13 +6,13 @@ vi.mock('@/lib/db', () => ({
     emailSetting: { findUnique: vi.fn() },
   },
 }));
-vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
-vi.mock('./sending-stop', () => ({ stopSending: vi.fn(async () => true) }));
-vi.mock('./campaign-guard', () => ({ pauseSendingCampaigns: vi.fn(async () => 2), postmasterPausedCount: vi.fn(async () => 0) }));
+vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlertsOfKind: vi.fn() }));
+vi.mock('./sending-stop', () => ({ stopSending: vi.fn(async () => true), coverWithPostmasterStop: vi.fn(async () => false) }));
+vi.mock('./campaign-guard', () => ({ POSTMASTER_REASON_PREFIX: 'Gmail spam rate', pauseSendingCampaigns: vi.fn(async () => 2), postmasterPausedCount: vi.fn(async () => 0) }));
 
 import { db } from '@/lib/db';
 import { encryptSecret } from '@/lib/crypto/vault';
-import { raiseAlert, resolveAlert } from './alerts';
+import { raiseAlert, resolveAlertsOfKind } from './alerts';
 import { stopSending } from './sending-stop';
 import { pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
 import {
@@ -219,7 +219,7 @@ describe('runPostmasterCheck', () => {
     await runPostmasterCheck(NOW, googleFetcher(0.003) as any);
     expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW, '2026-12-23');
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('0.30%'));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.stringContaining('0.30%'));
     expect(updates()[0]).toEqual({
       lastSpamRate: 0.003,
       lastDataDate: '2026-12-23',
@@ -235,7 +235,7 @@ describe('runPostmasterCheck', () => {
     await runPostmasterCheck(NOW, googleFetcher(0.0008) as any);
     expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW, '2026-12-23');
     expect(stopSending).not.toHaveBeenCalled();
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('paused'));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.stringContaining('paused'));
   });
 
   it('a pause retry counts campaigns already paused for this date', async () => {
@@ -243,13 +243,13 @@ describe('runPostmasterCheck', () => {
     (postmasterPausedCount as any).mockResolvedValueOnce(3);
     await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
     expect(postmasterPausedCount).toHaveBeenCalledWith('2026-12-23');
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('Sending campaigns are paused'));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.stringContaining('Sending campaigns are paused'));
   });
 
   it('raises the alert for a new over-limit figure with zero campaigns paused', async () => {
     (pauseSendingCampaigns as any).mockResolvedValueOnce(0);
     await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('No campaign was sending'));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.stringContaining('No campaign was sending'));
     expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
@@ -258,7 +258,7 @@ describe('runPostmasterCheck', () => {
     expect(stopSending).not.toHaveBeenCalled();
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
-    expect(resolveAlert).toHaveBeenCalledWith('postmaster_spam:example.com');
+    expect(resolveAlertsOfKind).toHaveBeenCalledWith('postmaster_spam');
     expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
@@ -267,7 +267,7 @@ describe('runPostmasterCheck', () => {
     expect(stopSending).not.toHaveBeenCalled();
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
-    expect(resolveAlert).not.toHaveBeenCalled();
+    expect(resolveAlertsOfKind).not.toHaveBeenCalled();
     expect(updates()).toHaveLength(1);
     expect(Object.keys(updates()[0]).sort()).toEqual(['lastCheckedAt', 'lastError']);
     expect(updates()[0].lastError).toMatch(/500/);
@@ -360,7 +360,7 @@ describe('runPostmasterCheck acts once per figure', () => {
   it('a stop already on for another reason is not marked acted, so a later lift still blocks', async () => {
     (stopSending as any).mockResolvedValueOnce(false);
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('another reason'));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.stringContaining('another reason'));
     expect(row!.lastActedDate).toBeNull();
     // The other stop is lifted; the next check enforces the same figure.
     await enforcePostmaster(new Date(NOW.getTime() + 60_000));
@@ -406,7 +406,7 @@ describe('enforcePostmaster after confirming', () => {
     await confirmConnection(NOW);
     await enforcePostmaster(NOW);
     expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW, '2026-12-23');
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.any(String));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com:2026-12-23', expect.any(String));
     expect(row!.lastActedDate).toBe('2026-12-23');
   });
 

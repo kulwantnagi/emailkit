@@ -12,7 +12,8 @@ export async function runScheduledWork(now: Date = new Date()) {
   const workflows = await resumeDueWorkflowRuns(now);
   const campaigns = await processDueCampaigns(now);
   // The instance-wide rate check runs every ten minutes. It must never break the tick.
-  if (now.getMinutes() % 10 === 0) {
+  const tenMinute = now.getMinutes() % 10 === 0;
+  if (tenMinute) {
     try {
       const { evaluateSendingStop } = await import('@/lib/deliverability/sending-stop');
       await evaluateSendingStop(now);
@@ -20,15 +21,24 @@ export async function runScheduledWork(now: Date = new Date()) {
       console.error('Sending stop check failed:', error);
     }
   }
-  // Gmail's spam rate from Postmaster Tools, once a day: the check runs on ticks in UTC hour 06 and
-  // returns at once when today's read is done (a missed 06:00 tick is caught up). Does nothing until
-  // an admin connects it and GOOGLE_CLIENT_ID/SECRET are set. It must never break the tick.
+  // Gmail's spam rate from Postmaster Tools. Google is read once a day: the check runs on ticks in UTC
+  // hour 06 and returns at once when today's read is done (a missed 06:00 tick is caught up), and it
+  // enforces the figure it read. On every other 10-minute tick only the stored figure is enforced, with
+  // no Google call, so a block held back by another stop acts soon after that stop is lifted.
+  // Does nothing until an admin connects and confirms it. It must never break the tick.
   if (now.getUTCHours() === 6) {
     try {
       const { runPostmasterCheck } = await import('@/lib/deliverability/postmaster');
       await runPostmasterCheck(now);
     } catch (error) {
       console.error('Postmaster check failed:', error instanceof Error ? error.message : 'unknown error');
+    }
+  } else if (tenMinute) {
+    try {
+      const { enforcePostmaster } = await import('@/lib/deliverability/postmaster');
+      await enforcePostmaster(now);
+    } catch (error) {
+      console.error('Postmaster enforcement failed:', error instanceof Error ? error.message : 'unknown error');
     }
   }
   // Once an hour is plenty for housekeeping.

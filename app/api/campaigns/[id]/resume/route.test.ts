@@ -4,7 +4,10 @@ import { NextRequest } from 'next/server';
 const updateMany = vi.fn();
 const session = vi.fn();
 const resolveAlert = vi.fn();
-vi.mock('@/lib/db', () => ({ db: { broadcast: { updateMany: (...args: unknown[]) => updateMany(...args) } } }));
+vi.mock('@/lib/db', () => ({
+  db: { broadcast: { updateMany: (...args: unknown[]) => updateMany(...args), findUnique: async () => ({ status: 'PAUSED', pausedReason: 'Bounce rate of 3%', pausedForPostmasterDate: null }) } },
+}));
+vi.mock('@/lib/deliverability/campaign-guard', () => ({ isPostmasterPause: () => false, resolvePostmasterAlertsIfClear: vi.fn() }));
 vi.mock('@/lib/auth/server-session', () => ({ getServerSession: () => session() }));
 vi.mock('@/lib/deliverability/alerts', () => ({ resolveAlert: (...args: unknown[]) => resolveAlert(...args) }));
 

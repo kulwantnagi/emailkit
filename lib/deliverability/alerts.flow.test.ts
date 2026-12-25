@@ -9,8 +9,8 @@ vi.mock('@/lib/email/delivery', () => ({ sendEmail: vi.fn(async () => ({ ok: tru
 const rows = vi.hoisted(() => ({ list: [] as any[] }));
 vi.mock('@/lib/db', () => ({
   db: {
-    broadcast: { updateMany: vi.fn(async () => ({ count: 1 })) },
-    emailSetting: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    broadcast: { updateMany: vi.fn(async () => ({ count: 1 })), findUnique: vi.fn(async () => null), count: vi.fn(async () => 0) },
+    emailSetting: { updateMany: vi.fn(async () => ({ count: 1 })), findUnique: vi.fn(async () => null) },
     user: { findMany: vi.fn(async () => [{ email: 'owner@x.co' }]) },
     deliverabilityAlert: {
       findUnique: vi.fn(async ({ where }: any) => rows.list.find((r) => r.key === where.key) ?? null),

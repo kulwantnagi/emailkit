@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { logAuditEvent } from '@/lib/audit/audit-logger';
 import { raiseAlert, resolveAlert } from './alerts';
-import { SENT_STATUSES } from './campaign-guard';
+import { POSTMASTER_REASON_PREFIX, resolvePostmasterAlertsIfClear, SENT_STATUSES } from './campaign-guard';
 import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from './rate-levels';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -90,7 +90,23 @@ export async function stopSending(reason: string, now: Date = new Date(), postma
   return stopped.count > 0;
 }
 
-/** Lifts the stop. Emails sent before this moment no longer count toward the next check. */
+/**
+ * When the stop that is on is the Postmaster check's own (made for an earlier Gmail figure), records
+ * that it also covers the figure of `postmasterDate`, so one lift settles both. False when sending is
+ * not stopped, or is stopped for another reason.
+ */
+export async function coverWithPostmasterStop(postmasterDate: string): Promise<boolean> {
+  const covered = await db.emailSetting.updateMany({
+    where: { id: SETTING_ID, sendingStoppedAt: { not: null }, sendingStoppedReason: { startsWith: POSTMASTER_REASON_PREFIX } },
+    data: { stoppedForPostmasterDate: postmasterDate },
+  });
+  return covered.count > 0;
+}
+
+/**
+ * Lifts the stop. Emails sent before this moment no longer count toward the next check. Resolves the
+ * stop alert, and the Postmaster banner too unless a campaign is still paused for a Gmail figure.
+ */
 export async function liftSendingStop(userId: string, actorEmail = '', ip?: string): Promise<void> {
   await db.emailSetting.updateMany({
     where: { id: SETTING_ID },
@@ -98,4 +114,5 @@ export async function liftSendingStop(userId: string, actorEmail = '', ip?: stri
   });
   logAuditEvent({ action: 'SENDING_STOP_LIFTED', actorId: userId, actorEmail, ip });
   await resolveAlert(ALERT_KEY);
+  await resolvePostmasterAlertsIfClear();
 }
