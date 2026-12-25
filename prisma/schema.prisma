@@ -533,11 +533,14 @@ model DeliverabilityAlert {
 // refreshToken is encrypted with encryptSecret (lib/crypto/vault.ts) and never leaves the server.
 // lastError holds a short sanitized message, never a token.
 model PostmasterConnection {
-  id           String    @id @default("default")
-  refreshToken String
-  domain       String
-  connectedAt  DateTime  @default(now())
-  lastReadAt   DateTime?
-  lastSpamRate Float?
-  lastError    String?
+  id            String    @id @default("default")
+  refreshToken  String
+  domain        String
+  connectedAt   DateTime  @default(now())
+  confirmedAt   DateTime? // an admin checked the rate against postmaster.google.com; null = observe only
+  lastReadAt    DateTime? // last successful read
+  lastCheckedAt DateTime? // last attempt, successful or not (failed reads retry at most every 10 minutes)
+  lastDataDate  String? // YYYY-MM-DD (UTC) of the figure last read; each day's figure acts once
+  lastSpamRate  Float?
+  lastError     String?
 }

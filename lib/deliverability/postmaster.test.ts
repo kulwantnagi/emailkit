@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({
   db: {
-    postmasterConnection: { findUnique: vi.fn(), update: vi.fn(), upsert: vi.fn() },
+    postmasterConnection: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
     emailSetting: { findUnique: vi.fn() },
   },
 }));
@@ -17,6 +17,7 @@ import { stopSending } from './sending-stop';
 import { pauseSendingCampaigns } from './campaign-guard';
 import {
   POSTMASTER_SCOPE,
+  confirmConnection,
   exchangeCode,
   judgePostmaster,
   postmasterAuthUrl,
@@ -65,18 +66,28 @@ function googleFetcher(rate: number | null, opts: { statsStatus?: number; tokenS
   });
 }
 
+/** The stored connection: confirmed by an admin, nothing read yet, unless overridden. */
+function connection(o: Record<string, unknown> = {}) {
+  mocked.postmasterConnection.findUnique.mockResolvedValue({
+    id: 'default',
+    refreshToken: encryptSecret('1//REFRESH-TOKEN-SECRET'),
+    domain: 'example.com',
+    confirmedAt: new Date('2026-12-01T00:00:00Z'),
+    lastReadAt: null,
+    lastCheckedAt: null,
+    lastDataDate: null,
+    ...o,
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.AUTH_SECRET = SECRET;
   process.env.GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com';
   process.env.GOOGLE_CLIENT_SECRET = 'client-secret';
-  mocked.postmasterConnection.findUnique.mockResolvedValue({
-    id: 'default',
-    refreshToken: encryptSecret('1//REFRESH-TOKEN-SECRET'),
-    domain: 'example.com',
-  });
+  connection();
   mocked.postmasterConnection.update.mockResolvedValue({});
-  mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com' });
+  mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: null });
 });
 
 describe('judgePostmaster', () => {
@@ -198,20 +209,28 @@ describe('sanitizeError', () => {
 });
 
 describe('runPostmasterCheck', () => {
-  it('0.003 blocks: stops sending with the reason and raises the alert', async () => {
+  it('confirmed connection blocks at 0.003: stops sending with the reason and raises the alert', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.003) as any);
     expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW);
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('0.30%'));
     expect(mocked.postmasterConnection.update).toHaveBeenCalledWith({
       where: { id: 'default' },
-      data: { lastSpamRate: 0.003, lastReadAt: NOW, lastError: null, domain: 'example.com' },
+      data: {
+        lastSpamRate: 0.003,
+        lastDataDate: '2026-12-23',
+        lastReadAt: NOW,
+        lastCheckedAt: NOW,
+        lastError: null,
+        domain: 'example.com',
+      },
     });
   });
 
   it('0.0008 pauses sending campaigns with the reason', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.0008) as any);
-    expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW);
+    // Campaigns resumed on or after the data day (2026-12-23) are left running.
+    expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW, new Date('2026-12-23T00:00:00Z'));
     expect(stopSending).not.toHaveBeenCalled();
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.any(String));
   });
@@ -231,7 +250,7 @@ describe('runPostmasterCheck', () => {
     expect(raiseAlert).not.toHaveBeenCalled();
     expect(resolveAlert).not.toHaveBeenCalled();
     const data = mocked.postmasterConnection.update.mock.calls[0][0].data;
-    expect(Object.keys(data)).toEqual(['lastError']);
+    expect(Object.keys(data).sort()).toEqual(['lastCheckedAt', 'lastError']);
     expect(data.lastError).toMatch(/500/);
   });
 
@@ -256,5 +275,98 @@ describe('runPostmasterCheck', () => {
     await runPostmasterCheck(NOW, fetcher as any);
     expect(fetcher).not.toHaveBeenCalled();
     expect(mocked.postmasterConnection.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('runPostmasterCheck acts once per figure', () => {
+  it('unconfirmed connection never blocks or pauses, but stores the rate', async () => {
+    connection({ confirmedAt: null });
+    await runPostmasterCheck(NOW, googleFetcher(0.05) as any);
+    expect(stopSending).not.toHaveBeenCalled();
+    expect(pauseSendingCampaigns).not.toHaveBeenCalled();
+    expect(raiseAlert).not.toHaveBeenCalled();
+    expect(mocked.postmasterConnection.update.mock.calls[0][0].data).toMatchObject({ lastSpamRate: 0.05, lastDataDate: '2026-12-23' });
+    connection({ confirmedAt: null });
+    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
+    expect(pauseSendingCampaigns).not.toHaveBeenCalled();
+  });
+
+  it('same date read twice acts once', async () => {
+    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(stopSending).toHaveBeenCalledTimes(1);
+    // The next morning Google still reports 2026-12-23 as its latest day.
+    connection({ lastDataDate: '2026-12-23', lastReadAt: NOW });
+    await runPostmasterCheck(new Date('2026-12-26T06:00:00Z'), googleFetcher(0.004) as any);
+    expect(stopSending).toHaveBeenCalledTimes(1);
+    expect(raiseAlert).toHaveBeenCalledTimes(1);
+    expect(mocked.postmasterConnection.update).toHaveBeenCalledTimes(2); // still stored
+  });
+
+  it('lift, then same date: no re-stop', async () => {
+    // Day 23 is new to the check, but the admin lifted the stop on day 24, after seeing it.
+    connection({ lastDataDate: '2026-12-22' });
+    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-24T09:00:00Z') });
+    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(stopSending).not.toHaveBeenCalled();
+    expect(raiseAlert).not.toHaveBeenCalled();
+    // A lift on day 23 itself also covers day 23's figure.
+    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-23T22:00:00Z') });
+    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(stopSending).not.toHaveBeenCalled();
+    // A lift before the data day does not.
+    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-22T09:00:00Z') });
+    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(stopSending).toHaveBeenCalledTimes(1);
+  });
+
+  it('no alert when every sending campaign was resumed after the data day', async () => {
+    (pauseSendingCampaigns as any).mockResolvedValueOnce(0);
+    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
+    expect(raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('skips when today was already read', async () => {
+    connection({ lastReadAt: new Date('2026-12-25T06:00:00Z') });
+    const fetcher = googleFetcher(0.004);
+    await runPostmasterCheck(new Date('2026-12-25T06:30:00Z'), fetcher as any);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('a missed 06:00 tick is caught up later in the hour', async () => {
+    connection({ lastReadAt: new Date('2026-12-24T06:00:00Z') });
+    const fetcher = googleFetcher(0.0001);
+    await runPostmasterCheck(new Date('2026-12-25T06:17:00Z'), fetcher as any);
+    expect(fetcher).toHaveBeenCalled();
+  });
+
+  it('retries a failed read at most every 10 minutes', async () => {
+    connection({ lastCheckedAt: new Date('2026-12-25T06:00:00Z') });
+    const fetcher = googleFetcher(0.0001);
+    await runPostmasterCheck(new Date('2026-12-25T06:09:00Z'), fetcher as any);
+    expect(fetcher).not.toHaveBeenCalled();
+    await runPostmasterCheck(new Date('2026-12-25T06:10:00Z'), fetcher as any);
+    expect(fetcher).toHaveBeenCalled();
+  });
+});
+
+describe('confirmConnection', () => {
+  it('sets confirmedAt only once a rate has been read', async () => {
+    mocked.postmasterConnection.updateMany.mockResolvedValue({ count: 1 });
+    await expect(confirmConnection(NOW)).resolves.toBe(true);
+    expect(mocked.postmasterConnection.updateMany).toHaveBeenCalledWith({
+      where: { id: 'default', lastSpamRate: { not: null } },
+      data: { confirmedAt: NOW },
+    });
+    mocked.postmasterConnection.updateMany.mockResolvedValue({ count: 0 });
+    await expect(confirmConnection(NOW)).resolves.toBe(false);
+  });
+
+  it('reconnecting resets confirmedAt', async () => {
+    const { saveConnection } = await import('./postmaster');
+    await saveConnection('1//new', 'example.com', NOW);
+    const { create, update } = mocked.postmasterConnection.upsert.mock.calls[0][0];
+    expect(update).toMatchObject({ confirmedAt: null, lastDataDate: null, lastSpamRate: null });
+    expect(create).toMatchObject({ confirmedAt: null });
+    expect(update.refreshToken).toMatch(/^enc:v1:/);
   });
 });

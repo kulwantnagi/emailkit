@@ -238,12 +238,35 @@ export async function sendingDomain(): Promise<string> {
   return domainOf(setting?.fromEmail);
 }
 
-/** Stores the connection from the OAuth callback. The refresh token is only ever stored encrypted. */
+/** Stores the connection from the OAuth callback. The refresh token is only ever stored encrypted.
+ * A new connection starts unconfirmed (observe only) with no data read yet. */
 export async function saveConnection(refreshToken: string, domain: string, now: Date = new Date()): Promise<void> {
   const encrypted = encryptSecret(refreshToken);
   if (!encrypted) throw new Error('Google did not return a refresh token. Connect again.');
-  const data = { refreshToken: encrypted, domain, connectedAt: now, lastReadAt: null, lastSpamRate: null, lastError: null };
+  const data = {
+    refreshToken: encrypted,
+    domain,
+    connectedAt: now,
+    confirmedAt: null,
+    lastReadAt: null,
+    lastCheckedAt: null,
+    lastDataDate: null,
+    lastSpamRate: null,
+    lastError: null,
+  };
   await db.postmasterConnection.upsert({ where: { id: CONNECTION_ID }, create: { id: CONNECTION_ID, ...data }, update: data });
+}
+
+/**
+ * An admin confirms the rate EmailKit shows matches postmaster.google.com. Until then the check only
+ * observes. Returns false when there is no connection or nothing has been read yet.
+ */
+export async function confirmConnection(now: Date = new Date()): Promise<boolean> {
+  const confirmed = await db.postmasterConnection.updateMany({
+    where: { id: CONNECTION_ID, lastSpamRate: { not: null } },
+    data: { confirmedAt: now },
+  });
+  return confirmed.count > 0;
 }
 
 /** What the settings page may see. Never the token. */
@@ -251,35 +274,73 @@ export async function postmasterStatus() {
   const configured = postmasterConfigured();
   const row = await db.postmasterConnection.findUnique({
     where: { id: CONNECTION_ID },
-    select: { domain: true, connectedAt: true, lastReadAt: true, lastSpamRate: true, lastError: true },
+    select: {
+      domain: true,
+      connectedAt: true,
+      confirmedAt: true,
+      lastReadAt: true,
+      lastDataDate: true,
+      lastSpamRate: true,
+      lastError: true,
+    },
   });
   return { configured, connected: Boolean(row), ...(row ?? {}) };
 }
 
+const utcDay = (d: Date) => d.toISOString().slice(0, 10);
+const RETRY_MS = 10 * 60 * 1000;
+
+/** Start of the UTC day `YYYY-MM-DD`. */
+const dayStart = (date: string) => new Date(`${date}T00:00:00.000Z`);
+
 /**
- * The daily check (06:00 UTC from the tick). Reads the spam rate and, at the block level, stops all
- * marketing sending (the instance stop); at the pause level, pauses every sending campaign. An API
- * error is stored in lastError and changes nothing about sending.
+ * The daily check, run from the tick during UTC hour 06 until a read succeeds that day (a failed read
+ * is retried at most every 10 minutes). It always stores the rate, its date and lastReadAt. It acts
+ * (stop, pause, alert) only when:
+ *  - an admin has confirmed the connection (confirmedAt): until then it only observes, because Google
+ *    does not document the unit of SPAM_RATE;
+ *  - the data is for a newer day than the last one read, so one day's figure acts once;
+ *  - for a stop: the data day is after the day the stop was last lifted;
+ *  - for a pause: per campaign, the data day is after the day it was last resumed (pauseOverrideAt).
+ * An API error is stored in lastError and changes nothing about sending.
  */
 export async function runPostmasterCheck(now: Date = new Date(), fetcher: Fetcher = fetch): Promise<void> {
   if (!postmasterConfigured()) return;
   const conn = await db.postmasterConnection.findUnique({ where: { id: CONNECTION_ID } });
   if (!conn) return;
+  const today = utcDay(now);
+  if (conn.lastReadAt && utcDay(conn.lastReadAt) === today) return; // already read today
+  if (conn.lastCheckedAt && now.getTime() - conn.lastCheckedAt.getTime() < RETRY_MS) return;
 
-  const domain = (await sendingDomain()) || conn.domain;
+  const setting = await db.emailSetting.findUnique({
+    where: { id: 'default' },
+    select: { fromEmail: true, sendingStopLiftedAt: true },
+  });
+  const domain = domainOf(setting?.fromEmail) || conn.domain;
   const refreshToken = decryptSecret(conn.refreshToken);
   const result = refreshToken
     ? await readSpamRate(refreshToken, domain, fetcher, now)
     : { error: 'Could not read the saved Google connection. Connect again.' };
 
   if ('error' in result) {
-    await db.postmasterConnection.update({ where: { id: CONNECTION_ID }, data: { lastError: sanitizeError(result.error) } });
+    await db.postmasterConnection.update({
+      where: { id: CONNECTION_ID },
+      data: { lastError: sanitizeError(result.error), lastCheckedAt: now },
+    });
     return;
   }
 
+  const newDay = !conn.lastDataDate || result.date > conn.lastDataDate;
   await db.postmasterConnection.update({
     where: { id: CONNECTION_ID },
-    data: { lastSpamRate: result.spamRate, lastReadAt: now, lastError: null, domain },
+    data: {
+      lastSpamRate: result.spamRate,
+      lastDataDate: result.date,
+      lastReadAt: now,
+      lastCheckedAt: now,
+      lastError: null,
+      domain,
+    },
   });
 
   const verdict = judgePostmaster(result.spamRate);
@@ -288,15 +349,19 @@ export async function runPostmasterCheck(now: Date = new Date(), fetcher: Fetche
     await resolveAlert(key);
     return;
   }
+  if (!conn.confirmedAt || !newDay) return;
 
   const limit = verdict === 'block' ? LIMITS.postmaster.block : LIMITS.postmaster.pause;
   const reason = `Gmail spam rate of ${percent(result.spamRate)} (limit ${percent(limit)})`;
   const seen = `Gmail reports a spam rate of ${percent(result.spamRate)} for ${domain} on ${result.date}`;
   if (verdict === 'block') {
+    const lifted = setting?.sendingStopLiftedAt;
+    if (lifted && result.date <= utcDay(lifted)) return; // the admin lifted the stop after seeing this day
     await stopSending(reason, now);
     await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
   } else {
-    await pauseSendingCampaigns(reason, now);
-    await raiseAlert('postmaster_spam', key, `${seen}. Sending campaigns are paused.`);
+    // A campaign resumed on or after the data day was resumed knowing this figure: leave it running.
+    const paused = await pauseSendingCampaigns(reason, now, dayStart(result.date));
+    if (paused > 0) await raiseAlert('postmaster_spam', key, `${seen}. Sending campaigns are paused.`);
   }
 }

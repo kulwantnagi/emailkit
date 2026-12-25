@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { PROVIDERS, type EmailSettingsForm } from '@/lib/email/settings';
+import { LIMITS } from '@/lib/deliverability/limits';
 import { SaveBar, SettingsInput, useSettings } from '../_components/SettingsContext';
 import { PageIntro } from '../_components/PageIntro';
 import { Card, Field, INPUT_CLASS, SECONDARY_BUTTON } from '../_components/ui';
@@ -227,12 +228,14 @@ type PostmasterStatus = {
   canConnect: boolean;
   domain?: string;
   lastSpamRate?: number | null;
+  lastDataDate?: string | null;
+  confirmedAt?: string | null;
   lastReadAt?: string | null;
   lastError?: string | null;
 };
 
 const POSTMASTER_OUTCOMES: Record<string, { ok: boolean; text: string }> = {
-  connected: { ok: true, text: 'Postmaster Tools is connected. EmailKit reads the spam rate every day at 06:00 UTC.' },
+  connected: { ok: true, text: 'Postmaster Tools is connected. The first read runs at 06:00 UTC; confirm it here before EmailKit acts on it.' },
   denied: { ok: false, text: 'Google access was not granted. Press Connect to try again.' },
   invalid_state: { ok: false, text: 'The Google sign-in expired or was not started here. Press Connect to try again.' },
   not_configured: { ok: false, text: 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET first.' },
@@ -240,10 +243,28 @@ const POSTMASTER_OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   error: { ok: false, text: 'Could not connect to Google. Press Connect to try again.' },
 };
 
+const asPercent = (rate: number) => `${(rate * 100).toFixed(2)}%`;
+
 /** Gmail's spam rate from Google Postmaster Tools, read once a day. */
 function GmailSpamRate() {
   const [status, setStatus] = useState<PostmasterStatus | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
+
+  const confirm = async () => {
+    setConfirming(true);
+    setConfirmError('');
+    try {
+      const res = await fetch('/api/postmaster/confirm', { method: 'POST' });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not confirm.');
+      setStatus((s) => (s ? { ...s, confirmedAt: new Date().toISOString() } : s));
+    } catch (err) {
+      setConfirmError(err instanceof Error ? err.message : 'Could not confirm.');
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -263,7 +284,7 @@ function GmailSpamRate() {
   return (
     <Card
       title="Gmail spam rate"
-      description="Read daily from Google Postmaster Tools. At 0.08% sending campaigns pause; at 0.30% all marketing sending stops."
+      description={`Read daily from Google Postmaster Tools. Once you confirm the figure, at ${asPercent(LIMITS.postmaster.pause)} sending campaigns pause and at ${asPercent(LIMITS.postmaster.block)} all marketing sending stops.`}
     >
       {outcome && (
         <div
@@ -305,13 +326,34 @@ function GmailSpamRate() {
             </div>
             <div>
               <dt className="text-xs text-stone-500">Spam rate</dt>
-              <dd>{status.lastSpamRate == null ? 'Not read yet' : `${(status.lastSpamRate * 100).toFixed(2)}%`}</dd>
+              <dd>
+                {status.lastSpamRate == null ? 'Not read yet' : asPercent(status.lastSpamRate)}
+                {status.lastDataDate && <span className="text-xs text-stone-500"> on {status.lastDataDate}</span>}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-stone-500">Last read</dt>
               <dd>{status.lastReadAt ? new Date(status.lastReadAt).toLocaleString() : 'Not yet'}</dd>
             </div>
           </dl>
+          {!status.confirmedAt && status.lastSpamRate != null && (
+            <div className="p-3.5 rounded-2xl text-xs bg-amber-50 text-amber-800 border border-amber-200 flex flex-col sm:flex-row sm:items-center gap-3">
+              <span className="flex-1 min-w-0 break-words">
+                Check this matches postmaster.google.com (shown as {asPercent(status.lastSpamRate)}). Until an admin confirms
+                it, EmailKit only shows the rate and never pauses or stops sending.
+                {confirmError && <span className="block mt-1">{confirmError}</span>}
+              </span>
+              {status.canConnect && (
+                <button type="button" onClick={confirm} disabled={confirming} className={SECONDARY_BUTTON}>
+                  {confirming && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>Confirm</span>
+                </button>
+              )}
+            </div>
+          )}
+          {!status.confirmedAt && status.lastSpamRate == null && (
+            <p className="text-xs text-stone-500">The first read runs at 06:00 UTC. You then confirm it here before EmailKit acts on it.</p>
+          )}
           {status.lastError && (
             <p role="status" className="text-xs text-amber-700 flex items-start gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />

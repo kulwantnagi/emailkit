@@ -14,12 +14,13 @@ import { runScheduledWork } from './tick';
 beforeEach(() => vi.clearAllMocks());
 
 describe('runScheduledWork and Postmaster', () => {
-  it('runs the Postmaster check at 06:00 UTC only', async () => {
+  it('offers the Postmaster check on every tick in UTC hour 06 only', async () => {
     await runScheduledWork(new Date('2026-12-25T06:00:00Z'));
-    expect(check).toHaveBeenCalledTimes(1);
-    await runScheduledWork(new Date('2026-12-25T06:01:00Z'));
+    await runScheduledWork(new Date('2026-12-25T06:37:00Z'));
+    expect(check).toHaveBeenCalledTimes(2);
+    await runScheduledWork(new Date('2026-12-25T05:59:00Z'));
     await runScheduledWork(new Date('2026-12-25T07:00:00Z'));
-    expect(check).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it('a failing check never breaks the tick', async () => {

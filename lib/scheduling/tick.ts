@@ -20,9 +20,10 @@ export async function runScheduledWork(now: Date = new Date()) {
       console.error('Sending stop check failed:', error);
     }
   }
-  // Gmail's spam rate from Postmaster Tools, once a day at 06:00 UTC. Does nothing until an admin
-  // connects it and GOOGLE_CLIENT_ID/SECRET are set. It must never break the tick.
-  if (now.getUTCHours() === 6 && now.getUTCMinutes() === 0) {
+  // Gmail's spam rate from Postmaster Tools, once a day: the check runs on ticks in UTC hour 06 and
+  // returns at once when today's read is done (a missed 06:00 tick is caught up). Does nothing until
+  // an admin connects it and GOOGLE_CLIENT_ID/SECRET are set. It must never break the tick.
+  if (now.getUTCHours() === 6) {
     try {
       const { runPostmasterCheck } = await import('@/lib/deliverability/postmaster');
       await runPostmasterCheck(now);

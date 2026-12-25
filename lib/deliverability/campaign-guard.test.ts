@@ -118,3 +118,40 @@ describe('pauseSendingCampaigns', () => {
     });
   });
 });
+
+describe('pauseSendingCampaigns after a resume', () => {
+  // A tiny in-memory broadcast table that applies the where clause the way Prisma does.
+  function table(rows: Array<{ id: string; status: string; pauseOverrideAt: Date | null }>) {
+    const matches = (r: any, w: any): boolean =>
+      (w.status === undefined || r.status === w.status) &&
+      (!w.OR ||
+        w.OR.some((c: any) =>
+          c.pauseOverrideAt === null ? r.pauseOverrideAt === null : r.pauseOverrideAt !== null && r.pauseOverrideAt < c.pauseOverrideAt.lt
+        ));
+    mocked.broadcast.updateMany.mockImplementation(async ({ where, data }: any) => {
+      const hit = rows.filter((r) => matches(r, where));
+      hit.forEach((r) => Object.assign(r, data));
+      return { count: hit.length };
+    });
+    return rows;
+  }
+
+  it('resumed campaign with newer override is not re-paused', async () => {
+    const dataDay = new Date('2026-12-23T00:00:00Z');
+    const rows = table([
+      { id: 'never-resumed', status: 'SENDING', pauseOverrideAt: null },
+      { id: 'resumed-before', status: 'SENDING', pauseOverrideAt: new Date('2026-12-22T15:00:00Z') },
+      { id: 'resumed-after', status: 'SENDING', pauseOverrideAt: new Date('2026-12-24T09:00:00Z') },
+      { id: 'resumed-same-day', status: 'SENDING', pauseOverrideAt: new Date('2026-12-23T09:00:00Z') },
+      { id: 'draft', status: 'DRAFT', pauseOverrideAt: null },
+    ]);
+    await expect(pauseSendingCampaigns('r', new Date('2026-12-25T06:00:00Z'), dataDay)).resolves.toBe(2);
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.status]))).toEqual({
+      'never-resumed': 'PAUSED',
+      'resumed-before': 'PAUSED',
+      'resumed-after': 'SENDING',
+      'resumed-same-day': 'SENDING',
+      draft: 'DRAFT',
+    });
+  });
+});
