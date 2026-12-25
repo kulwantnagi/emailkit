@@ -18,6 +18,7 @@ import { pauseSendingCampaigns } from './campaign-guard';
 import {
   POSTMASTER_SCOPE,
   confirmConnection,
+  enforcePostmaster,
   exchangeCode,
   judgePostmaster,
   postmasterAuthUrl,
@@ -66,9 +67,10 @@ function googleFetcher(rate: number | null, opts: { statsStatus?: number; tokenS
   });
 }
 
-/** The stored connection: confirmed by an admin, nothing read yet, unless overridden. */
+/** The stored connection row (confirmed, nothing read yet, unless overridden). update() writes to it. */
+let row: Record<string, any> | null = null;
 function connection(o: Record<string, unknown> = {}) {
-  mocked.postmasterConnection.findUnique.mockResolvedValue({
+  row = {
     id: 'default',
     refreshToken: encryptSecret('1//REFRESH-TOKEN-SECRET'),
     domain: 'example.com',
@@ -76,9 +78,12 @@ function connection(o: Record<string, unknown> = {}) {
     lastReadAt: null,
     lastCheckedAt: null,
     lastDataDate: null,
+    lastActedDate: null,
+    lastSpamRate: null,
     ...o,
-  });
+  };
 }
+const updates = () => mocked.postmasterConnection.update.mock.calls.map((c: any) => c[0].data);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -86,7 +91,8 @@ beforeEach(() => {
   process.env.GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com';
   process.env.GOOGLE_CLIENT_SECRET = 'client-secret';
   connection();
-  mocked.postmasterConnection.update.mockResolvedValue({});
+  mocked.postmasterConnection.findUnique.mockImplementation(async () => (row ? { ...row } : null));
+  mocked.postmasterConnection.update.mockImplementation(async ({ data }: any) => Object.assign(row!, data));
   mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: null });
 });
 
@@ -214,25 +220,29 @@ describe('runPostmasterCheck', () => {
     expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW);
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('0.30%'));
-    expect(mocked.postmasterConnection.update).toHaveBeenCalledWith({
-      where: { id: 'default' },
-      data: {
-        lastSpamRate: 0.003,
-        lastDataDate: '2026-12-23',
-        lastReadAt: NOW,
-        lastCheckedAt: NOW,
-        lastError: null,
-        domain: 'example.com',
-      },
+    expect(updates()[0]).toEqual({
+      lastSpamRate: 0.003,
+      lastDataDate: '2026-12-23',
+      lastReadAt: NOW,
+      lastCheckedAt: NOW,
+      lastError: null,
+      domain: 'example.com',
     });
+    expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
-  it('0.0008 pauses sending campaigns with the reason', async () => {
+  it('0.0008 pauses sending campaigns for that figure date', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.0008) as any);
-    // Campaigns resumed on or after the data day (2026-12-23) are left running.
-    expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW, new Date('2026-12-23T00:00:00Z'));
+    expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW, '2026-12-23');
     expect(stopSending).not.toHaveBeenCalled();
-    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.any(String));
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('paused'));
+  });
+
+  it('raises the alert for a new over-limit figure with zero campaigns paused', async () => {
+    (pauseSendingCampaigns as any).mockResolvedValueOnce(0);
+    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('No campaign was sending'));
+    expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
   it('0.0007 is fine: nothing stops, the alert clears', async () => {
@@ -241,6 +251,7 @@ describe('runPostmasterCheck', () => {
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
     expect(resolveAlert).toHaveBeenCalledWith('postmaster_spam:example.com');
+    expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
   it('API error leaves sending as it was', async () => {
@@ -249,21 +260,21 @@ describe('runPostmasterCheck', () => {
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
     expect(resolveAlert).not.toHaveBeenCalled();
-    const data = mocked.postmasterConnection.update.mock.calls[0][0].data;
-    expect(Object.keys(data).sort()).toEqual(['lastCheckedAt', 'lastError']);
-    expect(data.lastError).toMatch(/500/);
+    expect(updates()).toHaveLength(1);
+    expect(Object.keys(updates()[0]).sort()).toEqual(['lastCheckedAt', 'lastError']);
+    expect(updates()[0].lastError).toMatch(/500/);
   });
 
   it('a revoked refresh token is stored as an error without the token', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.01, { tokenStatus: 400 }) as any);
-    const { lastError } = mocked.postmasterConnection.update.mock.calls[0][0].data;
+    const { lastError } = updates()[0];
     expect(lastError).toMatch(/invalid_grant/);
     expect(lastError).not.toMatch(/REFRESH-TOKEN|ya29/);
     expect(stopSending).not.toHaveBeenCalled();
   });
 
   it('does nothing without a connection', async () => {
-    mocked.postmasterConnection.findUnique.mockResolvedValue(null);
+    row = null;
     const fetcher = googleFetcher(0.01);
     await runPostmasterCheck(NOW, fetcher as any);
     expect(fetcher).not.toHaveBeenCalled();
@@ -279,53 +290,58 @@ describe('runPostmasterCheck', () => {
 });
 
 describe('runPostmasterCheck acts once per figure', () => {
-  it('unconfirmed connection never blocks or pauses, but stores the rate', async () => {
+  it('unconfirmed connection never blocks or pauses, and does not use up the figure', async () => {
     connection({ confirmedAt: null });
     await runPostmasterCheck(NOW, googleFetcher(0.05) as any);
     expect(stopSending).not.toHaveBeenCalled();
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
-    expect(mocked.postmasterConnection.update.mock.calls[0][0].data).toMatchObject({ lastSpamRate: 0.05, lastDataDate: '2026-12-23' });
-    connection({ confirmedAt: null });
-    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
-    expect(pauseSendingCampaigns).not.toHaveBeenCalled();
+    expect(row).toMatchObject({ lastSpamRate: 0.05, lastDataDate: '2026-12-23', lastActedDate: null });
   });
 
   it('same date read twice acts once', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
     expect(stopSending).toHaveBeenCalledTimes(1);
     // The next morning Google still reports 2026-12-23 as its latest day.
-    connection({ lastDataDate: '2026-12-23', lastReadAt: NOW });
     await runPostmasterCheck(new Date('2026-12-26T06:00:00Z'), googleFetcher(0.004) as any);
     expect(stopSending).toHaveBeenCalledTimes(1);
     expect(raiseAlert).toHaveBeenCalledTimes(1);
-    expect(mocked.postmasterConnection.update).toHaveBeenCalledTimes(2); // still stored
+    expect(row!.lastReadAt).toEqual(new Date('2026-12-26T06:00:00Z')); // still read and stored
+  });
+
+  it('when stopSending throws, the next tick acts on the same day', async () => {
+    (stopSending as any).mockRejectedValueOnce(new Error('database is locked'));
+    await expect(runPostmasterCheck(NOW, googleFetcher(0.004) as any)).rejects.toThrow('database is locked');
+    expect(row!.lastActedDate).toBeNull();
+    // A minute later: today's read is done, so Google is not asked again, but the figure is enforced.
+    const fetcher = googleFetcher(0.004);
+    await runPostmasterCheck(new Date(NOW.getTime() + 60_000), fetcher as any);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(stopSending).toHaveBeenCalledTimes(2);
+    expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
   it('lift, then same date: no re-stop', async () => {
     // Day 23 is new to the check, but the admin lifted the stop on day 24, after seeing it.
-    connection({ lastDataDate: '2026-12-22' });
+    connection({ lastActedDate: '2026-12-22' });
     mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-24T09:00:00Z') });
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
     expect(stopSending).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
+    expect(row!.lastActedDate).toBe('2026-12-23');
     // A lift on day 23 itself also covers day 23's figure.
+    connection({ lastActedDate: '2026-12-22' });
     mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-23T22:00:00Z') });
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
     expect(stopSending).not.toHaveBeenCalled();
     // A lift before the data day does not.
+    connection({ lastActedDate: '2026-12-22' });
     mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-22T09:00:00Z') });
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
     expect(stopSending).toHaveBeenCalledTimes(1);
   });
 
-  it('no alert when every sending campaign was resumed after the data day', async () => {
-    (pauseSendingCampaigns as any).mockResolvedValueOnce(0);
-    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
-    expect(raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('skips when today was already read', async () => {
+  it('skips the Google read when today was already read', async () => {
     connection({ lastReadAt: new Date('2026-12-25T06:00:00Z') });
     const fetcher = googleFetcher(0.004);
     await runPostmasterCheck(new Date('2026-12-25T06:30:00Z'), fetcher as any);
@@ -349,6 +365,34 @@ describe('runPostmasterCheck acts once per figure', () => {
   });
 });
 
+describe('enforcePostmaster after confirming', () => {
+  it('confirming with a stored 0.003 figure blocks immediately', async () => {
+    // Read while unconfirmed: observed only.
+    connection({ confirmedAt: null });
+    await runPostmasterCheck(NOW, googleFetcher(0.003) as any);
+    expect(stopSending).not.toHaveBeenCalled();
+    // The admin confirms; the confirm route then enforces the figure on screen.
+    mocked.postmasterConnection.updateMany.mockImplementation(async ({ data }: any) => {
+      Object.assign(row!, data);
+      return { count: 1 };
+    });
+    await confirmConnection(NOW);
+    await enforcePostmaster(NOW);
+    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW);
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.any(String));
+    expect(row!.lastActedDate).toBe('2026-12-23');
+  });
+
+  it('does nothing while unconfirmed or before any read', async () => {
+    connection({ confirmedAt: null, lastSpamRate: 0.01, lastDataDate: '2026-12-23' });
+    await enforcePostmaster(NOW);
+    connection({ lastSpamRate: null, lastDataDate: null });
+    await enforcePostmaster(NOW);
+    expect(stopSending).not.toHaveBeenCalled();
+    expect(mocked.postmasterConnection.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('confirmConnection', () => {
   it('sets confirmedAt only once a rate has been read', async () => {
     mocked.postmasterConnection.updateMany.mockResolvedValue({ count: 1 });
@@ -365,7 +409,7 @@ describe('confirmConnection', () => {
     const { saveConnection } = await import('./postmaster');
     await saveConnection('1//new', 'example.com', NOW);
     const { create, update } = mocked.postmasterConnection.upsert.mock.calls[0][0];
-    expect(update).toMatchObject({ confirmedAt: null, lastDataDate: null, lastSpamRate: null });
+    expect(update).toMatchObject({ confirmedAt: null, lastDataDate: null, lastActedDate: null, lastSpamRate: null });
     expect(create).toMatchObject({ confirmedAt: null });
     expect(update.refreshToken).toMatch(/^enc:v1:/);
   });

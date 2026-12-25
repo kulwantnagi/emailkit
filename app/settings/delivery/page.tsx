@@ -340,7 +340,7 @@ function GmailSpamRate() {
             <div className="p-3.5 rounded-2xl text-xs bg-amber-50 text-amber-800 border border-amber-200 flex flex-col sm:flex-row sm:items-center gap-3">
               <span className="flex-1 min-w-0 break-words">
                 Check this matches postmaster.google.com (shown as {asPercent(status.lastSpamRate)}). Until an admin confirms
-                it, EmailKit only shows the rate and never pauses or stops sending.
+                it, EmailKit only shows the rate and never pauses or stops sending. Confirming acts on this figure at once.
                 {confirmError && <span className="block mt-1">{confirmError}</span>}
               </span>
               {status.canConnect && (

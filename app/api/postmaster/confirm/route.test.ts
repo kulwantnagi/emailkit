@@ -5,7 +5,8 @@ vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: () => { throw n
 const session = vi.hoisted(() => ({ user: { id: 'u1', email: 'a@x.co', role: 'admin' } as any }));
 vi.mock('@/lib/auth/server-session', () => ({ getServerSession: vi.fn(async () => (session.user ? { user: session.user } : null)) }));
 const updateMany = vi.hoisted(() => vi.fn(async () => ({ count: 1 })));
-vi.mock('@/lib/db', () => ({ db: { postmasterConnection: { updateMany } } }));
+const findUnique = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('@/lib/db', () => ({ db: { postmasterConnection: { updateMany, findUnique } } }));
 
 import { POST } from './route';
 
@@ -20,6 +21,12 @@ describe('/api/postmaster/confirm', () => {
     expect((await POST(req(), {} as any)).status).toBe(200);
     expect(updateMany.mock.calls[0]).toBeDefined();
     expect((updateMany.mock.calls[0] as any)[0].data.confirmedAt).toBeInstanceOf(Date);
+    expect(findUnique).toHaveBeenCalled(); // enforcement runs right after confirming
+  });
+
+  it('still confirms when enforcement fails', async () => {
+    findUnique.mockRejectedValueOnce(new Error('db down'));
+    expect((await POST(req(), {} as any)).status).toBe(200);
   });
 
   it.each(['editor', 'viewer'])('confirm route requires admin: refuses a %s', async (role) => {

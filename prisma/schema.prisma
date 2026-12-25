@@ -151,6 +151,7 @@ model Broadcast {
   lockedUntil     DateTime? // held by the tick that is currently sending a batch
   pausedAt        DateTime? // when the send was paused for its bounce, complaint or unsubscribe rate
   pausedReason    String? // why it was paused, in plain words
+  pausedForPostmasterDate String? // YYYY-MM-DD Gmail figure the Postmaster check last paused it for; kept after a resume
   pauseOverrideAt DateTime? // when it was last resumed: only emails sent after this count towards the next pause
   recipientsCount Int                  @default(0)
   deliveredCount  Int                  @default(0)
@@ -540,7 +541,8 @@ model PostmasterConnection {
   confirmedAt   DateTime? // an admin checked the rate against postmaster.google.com; null = observe only
   lastReadAt    DateTime? // last successful read
   lastCheckedAt DateTime? // last attempt, successful or not (failed reads retry at most every 10 minutes)
-  lastDataDate  String? // YYYY-MM-DD (UTC) of the figure last read; each day's figure acts once
+  lastDataDate  String? // YYYY-MM-DD (UTC) of the figure last read (display and observation)
+  lastActedDate String? // YYYY-MM-DD of the last figure enforced; set only after enforcement succeeded
   lastSpamRate  Float?
   lastError     String?
 }

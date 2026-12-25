@@ -104,18 +104,18 @@ export async function checkCampaignHealth(broadcastId: string): Promise<RateVerd
 }
 
 /**
- * Pauses every SENDING campaign with this reason (the Gmail Postmaster check). Campaigns in any
- * other status, or resumed at or after `resumedBefore`, are left alone. Returns how many were paused.
+ * The Gmail Postmaster pause: pauses every SENDING campaign for the figure of `postmasterDate`
+ * (YYYY-MM-DD) and records that date on it. A campaign already paused by Postmaster for this day or
+ * a later one, and since resumed by an admin, is left running. Any other resume (for example from a
+ * bounce pause) does not exempt it. Returns how many were paused.
  */
-export async function pauseSendingCampaigns(reason: string, now: Date = new Date(), resumedBefore?: Date): Promise<number> {
-  // resumedBefore: leave alone a campaign an admin resumed (pauseOverrideAt) at or after this moment,
-  // as checkCampaignHealth ignores emails from before a resume.
-  const where = resumedBefore
-    ? { status: 'SENDING', OR: [{ pauseOverrideAt: null }, { pauseOverrideAt: { lt: resumedBefore } }] }
-    : { status: 'SENDING' };
+export async function pauseSendingCampaigns(reason: string, now: Date, postmasterDate: string): Promise<number> {
   const paused = await db.broadcast.updateMany({
-    where,
-    data: { status: 'PAUSED', pausedAt: now, pausedReason: reason },
+    where: {
+      status: 'SENDING',
+      OR: [{ pausedForPostmasterDate: null }, { pausedForPostmasterDate: { lt: postmasterDate } }],
+    },
+    data: { status: 'PAUSED', pausedAt: now, pausedReason: reason, pausedForPostmasterDate: postmasterDate },
   });
   return paused.count;
 }

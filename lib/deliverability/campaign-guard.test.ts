@@ -107,27 +107,16 @@ describe('checkCampaignHealth', () => {
   });
 });
 
-describe('pauseSendingCampaigns', () => {
-  it('moves only SENDING campaigns to PAUSED with the reason', async () => {
-    mocked.broadcast.updateMany.mockResolvedValue({ count: 3 });
-    const at = new Date('2026-12-25T06:00:00Z');
-    await expect(pauseSendingCampaigns('Gmail spam rate of 0.10% (limit 0.08%)', at)).resolves.toBe(3);
-    expect(mocked.broadcast.updateMany).toHaveBeenCalledWith({
-      where: { status: 'SENDING' },
-      data: { status: 'PAUSED', pausedAt: at, pausedReason: 'Gmail spam rate of 0.10% (limit 0.08%)' },
-    });
-  });
-});
-
-describe('pauseSendingCampaigns after a resume', () => {
+describe('pauseSendingCampaigns (Gmail Postmaster)', () => {
   // A tiny in-memory broadcast table that applies the where clause the way Prisma does.
-  function table(rows: Array<{ id: string; status: string; pauseOverrideAt: Date | null }>) {
+  function table(rows: Array<{ id: string; status: string; pausedForPostmasterDate: string | null; pauseOverrideAt?: Date | null }>) {
     const matches = (r: any, w: any): boolean =>
-      (w.status === undefined || r.status === w.status) &&
-      (!w.OR ||
-        w.OR.some((c: any) =>
-          c.pauseOverrideAt === null ? r.pauseOverrideAt === null : r.pauseOverrideAt !== null && r.pauseOverrideAt < c.pauseOverrideAt.lt
-        ));
+      r.status === w.status &&
+      w.OR.some((c: any) =>
+        c.pausedForPostmasterDate === null
+          ? r.pausedForPostmasterDate === null
+          : r.pausedForPostmasterDate !== null && r.pausedForPostmasterDate < c.pausedForPostmasterDate.lt
+      );
     mocked.broadcast.updateMany.mockImplementation(async ({ where, data }: any) => {
       const hit = rows.filter((r) => matches(r, where));
       hit.forEach((r) => Object.assign(r, data));
@@ -135,22 +124,37 @@ describe('pauseSendingCampaigns after a resume', () => {
     });
     return rows;
   }
+  const at = new Date('2026-12-25T06:00:00Z');
 
-  it('resumed campaign with newer override is not re-paused', async () => {
-    const dataDay = new Date('2026-12-23T00:00:00Z');
+  it('pauses SENDING campaigns with the reason and records the figure date', async () => {
+    const rows = table([{ id: 'a', status: 'SENDING', pausedForPostmasterDate: null }]);
+    await expect(pauseSendingCampaigns('Gmail spam rate of 0.10% (limit 0.08%)', at, '2026-12-23')).resolves.toBe(1);
+    expect(rows[0]).toMatchObject({
+      status: 'PAUSED',
+      pausedAt: at,
+      pausedReason: 'Gmail spam rate of 0.10% (limit 0.08%)',
+      pausedForPostmasterDate: '2026-12-23',
+    });
+  });
+
+  it('a campaign resumed from a bounce pause is still paused by Postmaster', async () => {
+    const rows = table([{ id: 'bounce', status: 'SENDING', pausedForPostmasterDate: null, pauseOverrideAt: new Date('2026-12-24T09:00:00Z') }]);
+    await expect(pauseSendingCampaigns('r', at, '2026-12-23')).resolves.toBe(1);
+    expect(rows[0].status).toBe('PAUSED');
+  });
+
+  it('a campaign resumed after a Postmaster pause for the same day is not re-paused', async () => {
     const rows = table([
-      { id: 'never-resumed', status: 'SENDING', pauseOverrideAt: null },
-      { id: 'resumed-before', status: 'SENDING', pauseOverrideAt: new Date('2026-12-22T15:00:00Z') },
-      { id: 'resumed-after', status: 'SENDING', pauseOverrideAt: new Date('2026-12-24T09:00:00Z') },
-      { id: 'resumed-same-day', status: 'SENDING', pauseOverrideAt: new Date('2026-12-23T09:00:00Z') },
-      { id: 'draft', status: 'DRAFT', pauseOverrideAt: null },
+      { id: 'same-day', status: 'SENDING', pausedForPostmasterDate: '2026-12-23' },
+      { id: 'later-day', status: 'SENDING', pausedForPostmasterDate: '2026-12-24' },
+      { id: 'older-day', status: 'SENDING', pausedForPostmasterDate: '2026-12-20' },
+      { id: 'draft', status: 'DRAFT', pausedForPostmasterDate: null },
     ]);
-    await expect(pauseSendingCampaigns('r', new Date('2026-12-25T06:00:00Z'), dataDay)).resolves.toBe(2);
+    await expect(pauseSendingCampaigns('r', at, '2026-12-23')).resolves.toBe(1);
     expect(Object.fromEntries(rows.map((r) => [r.id, r.status]))).toEqual({
-      'never-resumed': 'PAUSED',
-      'resumed-before': 'PAUSED',
-      'resumed-after': 'SENDING',
-      'resumed-same-day': 'SENDING',
+      'same-day': 'SENDING',
+      'later-day': 'SENDING',
+      'older-day': 'PAUSED',
       draft: 'DRAFT',
     });
   });

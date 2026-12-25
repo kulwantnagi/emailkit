@@ -251,6 +251,7 @@ export async function saveConnection(refreshToken: string, domain: string, now: 
     lastReadAt: null,
     lastCheckedAt: null,
     lastDataDate: null,
+    lastActedDate: null,
     lastSpamRate: null,
     lastError: null,
   };
@@ -259,7 +260,8 @@ export async function saveConnection(refreshToken: string, domain: string, now: 
 
 /**
  * An admin confirms the rate EmailKit shows matches postmaster.google.com. Until then the check only
- * observes. Returns false when there is no connection or nothing has been read yet.
+ * observes. Returns false when there is no connection or nothing has been read yet. The caller then
+ * runs enforcePostmaster, so a figure already over a limit acts at once.
  */
 export async function confirmConnection(now: Date = new Date()): Promise<boolean> {
   const confirmed = await db.postmasterConnection.updateMany({
@@ -290,78 +292,92 @@ export async function postmasterStatus() {
 const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 const RETRY_MS = 10 * 60 * 1000;
 
-/** Start of the UTC day `YYYY-MM-DD`. */
-const dayStart = (date: string) => new Date(`${date}T00:00:00.000Z`);
+/**
+ * Judges the stored figure (lastSpamRate for lastDataDate) and enforces it, once per figure.
+ *
+ * Acts only on a confirmed connection and a figure newer than lastActedDate. lastActedDate is written
+ * only after enforcement succeeded (or the figure needed no action), so a failure is retried on the
+ * next call instead of the figure being lost. A stop is skipped when the stop was lifted on or after
+ * the figure's day. A pause skips only campaigns an admin resumed after a Postmaster pause for this
+ * figure's day or a later one (pausedForPostmasterDate); other resumes do not exempt a campaign.
+ */
+export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
+  const conn = await db.postmasterConnection.findUnique({ where: { id: CONNECTION_ID } });
+  if (!conn?.confirmedAt || conn.lastSpamRate == null || !conn.lastDataDate) return;
+  const date = conn.lastDataDate;
+  if (conn.lastActedDate && date <= conn.lastActedDate) return;
+
+  const acted = () => db.postmasterConnection.update({ where: { id: CONNECTION_ID }, data: { lastActedDate: date } });
+  const rate = conn.lastSpamRate;
+  const verdict = judgePostmaster(rate);
+  const key = `postmaster_spam:${conn.domain}`;
+  if (!verdict) {
+    await resolveAlert(key);
+    await acted();
+    return;
+  }
+
+  const limit = verdict === 'block' ? LIMITS.postmaster.block : LIMITS.postmaster.pause;
+  const reason = `Gmail spam rate of ${percent(rate)} (limit ${percent(limit)})`;
+  const seen = `Gmail reports a spam rate of ${percent(rate)} for ${conn.domain} on ${date}`;
+  if (verdict === 'block') {
+    const setting = await db.emailSetting.findUnique({ where: { id: 'default' }, select: { sendingStopLiftedAt: true } });
+    const lifted = setting?.sendingStopLiftedAt;
+    if (!(lifted && date <= utcDay(lifted))) {
+      await stopSending(reason, now);
+      await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
+    }
+  } else {
+    const paused = await pauseSendingCampaigns(reason, now, date);
+    await raiseAlert(
+      'postmaster_spam',
+      key,
+      paused > 0 ? `${seen}. Sending campaigns are paused.` : `${seen}. No campaign was sending.`
+    );
+  }
+  await acted();
+}
 
 /**
- * The daily check, run from the tick during UTC hour 06 until a read succeeds that day (a failed read
- * is retried at most every 10 minutes). It always stores the rate, its date and lastReadAt. It acts
- * (stop, pause, alert) only when:
- *  - an admin has confirmed the connection (confirmedAt): until then it only observes, because Google
- *    does not document the unit of SPAM_RATE;
- *  - the data is for a newer day than the last one read, so one day's figure acts once;
- *  - for a stop: the data day is after the day the stop was last lifted;
- *  - for a pause: per campaign, the data day is after the day it was last resumed (pauseOverrideAt).
- * An API error is stored in lastError and changes nothing about sending.
+ * The daily check, run from the tick during UTC hour 06. Reads Google once a day (a failed read is
+ * retried at most every 10 minutes) and stores the figure for display (lastSpamRate, lastDataDate),
+ * then hands it to enforcePostmaster, which also retries an enforcement that failed earlier.
+ * While the connection is unconfirmed it only observes. An API error is stored in lastError and
+ * changes nothing about sending.
  */
 export async function runPostmasterCheck(now: Date = new Date(), fetcher: Fetcher = fetch): Promise<void> {
   if (!postmasterConfigured()) return;
   const conn = await db.postmasterConnection.findUnique({ where: { id: CONNECTION_ID } });
   if (!conn) return;
-  const today = utcDay(now);
-  if (conn.lastReadAt && utcDay(conn.lastReadAt) === today) return; // already read today
-  if (conn.lastCheckedAt && now.getTime() - conn.lastCheckedAt.getTime() < RETRY_MS) return;
 
-  const setting = await db.emailSetting.findUnique({
-    where: { id: 'default' },
-    select: { fromEmail: true, sendingStopLiftedAt: true },
-  });
-  const domain = domainOf(setting?.fromEmail) || conn.domain;
-  const refreshToken = decryptSecret(conn.refreshToken);
-  const result = refreshToken
-    ? await readSpamRate(refreshToken, domain, fetcher, now)
-    : { error: 'Could not read the saved Google connection. Connect again.' };
+  const readToday = conn.lastReadAt && utcDay(conn.lastReadAt) === utcDay(now);
+  const throttled = conn.lastCheckedAt && now.getTime() - conn.lastCheckedAt.getTime() < RETRY_MS;
+  if (!readToday && !throttled) {
+    const setting = await db.emailSetting.findUnique({ where: { id: 'default' }, select: { fromEmail: true } });
+    const domain = domainOf(setting?.fromEmail) || conn.domain;
+    const refreshToken = decryptSecret(conn.refreshToken);
+    const result = refreshToken
+      ? await readSpamRate(refreshToken, domain, fetcher, now)
+      : { error: 'Could not read the saved Google connection. Connect again.' };
 
-  if ('error' in result) {
-    await db.postmasterConnection.update({
-      where: { id: CONNECTION_ID },
-      data: { lastError: sanitizeError(result.error), lastCheckedAt: now },
-    });
-    return;
+    if ('error' in result) {
+      await db.postmasterConnection.update({
+        where: { id: CONNECTION_ID },
+        data: { lastError: sanitizeError(result.error), lastCheckedAt: now },
+      });
+    } else {
+      await db.postmasterConnection.update({
+        where: { id: CONNECTION_ID },
+        data: {
+          lastSpamRate: result.spamRate,
+          lastDataDate: result.date,
+          lastReadAt: now,
+          lastCheckedAt: now,
+          lastError: null,
+          domain,
+        },
+      });
+    }
   }
-
-  const newDay = !conn.lastDataDate || result.date > conn.lastDataDate;
-  await db.postmasterConnection.update({
-    where: { id: CONNECTION_ID },
-    data: {
-      lastSpamRate: result.spamRate,
-      lastDataDate: result.date,
-      lastReadAt: now,
-      lastCheckedAt: now,
-      lastError: null,
-      domain,
-    },
-  });
-
-  const verdict = judgePostmaster(result.spamRate);
-  const key = `postmaster_spam:${domain}`;
-  if (!verdict) {
-    await resolveAlert(key);
-    return;
-  }
-  if (!conn.confirmedAt || !newDay) return;
-
-  const limit = verdict === 'block' ? LIMITS.postmaster.block : LIMITS.postmaster.pause;
-  const reason = `Gmail spam rate of ${percent(result.spamRate)} (limit ${percent(limit)})`;
-  const seen = `Gmail reports a spam rate of ${percent(result.spamRate)} for ${domain} on ${result.date}`;
-  if (verdict === 'block') {
-    const lifted = setting?.sendingStopLiftedAt;
-    if (lifted && result.date <= utcDay(lifted)) return; // the admin lifted the stop after seeing this day
-    await stopSending(reason, now);
-    await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
-  } else {
-    // A campaign resumed on or after the data day was resumed knowing this figure: leave it running.
-    const paused = await pauseSendingCampaigns(reason, now, dayStart(result.date));
-    if (paused > 0) await raiseAlert('postmaster_spam', key, `${seen}. Sending campaigns are paused.`);
-  }
+  await enforcePostmaster(now);
 }
