@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyBounce, displayReason, hasMailboxGoneSignal, safeReason } from './bounce-reasons';
+import { bounceKindValue, classifyBounce, displayReason, hasMailboxGoneSignal, safeReason } from './bounce-reasons';
 
 describe('classifyBounce', () => {
   it('unsolicited', () => {
@@ -86,5 +86,58 @@ describe('hasMailboxGoneSignal', () => {
     expect(hasMailboxGoneSignal('account has been suspended')).toBe(true);
     expect(hasMailboxGoneSignal('550 5.7.1 message considered spam')).toBe(false);
     expect(hasMailboxGoneSignal('mailbox full')).toBe(false);
+  });
+});
+
+describe('classifyBounce ignores echoed addresses and hosts', () => {
+  it('an echoed recipient address cannot match a list name', () => {
+    const text = '550 <jane@absorbshealth.com> mailbox unavailable';
+    expect(classifyBounce(text).kind).toBe('no_such_user');
+    expect(hasMailboxGoneSignal(text)).toBe(true);
+  });
+  it('an echoed host cannot match a list name or a blocklist word', () => {
+    expect(classifyBounce('550 5.1.1 user unknown at mx.blacklistbusters.com').kind).toBe('no_such_user');
+    expect(classifyBounce('550 relay mail.sorbsville.net said: no such user').kind).toBe('no_such_user');
+    expect(classifyBounce('550 see https://help.blocklist-free.example/user-unknown for help').kind).toBe('other');
+  });
+  it('two sentences run together are not taken for a host', () => {
+    expect(classifyBounce('550 user unknown.Please check the address').kind).toBe('no_such_user');
+    expect(classifyBounce('550 no such user.please check the address').kind).toBe('no_such_user');
+  });
+  it('list names are whole words', () => {
+    expect(classifyBounce('message absorbs quota').kind).not.toBe('blocklist');
+    expect(classifyBounce('Listed on Spamhaus').list).toBe('spamhaus');
+    expect(classifyBounce('IP blocklisted by our policy').kind).toBe('blocklist');
+    expect(classifyBounce('your server is blacklisted').kind).toBe('blocklist');
+  });
+  it.each([
+    ['blocked using zen.spamhaus.org', 'blocklist:spamhaus'],
+    ['554 Service unavailable; Client host [1.2.3.4] blocked using dnsbl.sorbs.net', 'blocklist:sorbs'],
+    ['554 URL in message is listed on multi.surbl.org', 'blocklist:surbl'],
+    ['554 Rejected: listed at b.barracudacentral.org', 'blocklist:barracuda'],
+    ['554 5.7.1 rejected, see https://www.spamhaus.org/query/ip/1.2.3.4', 'blocklist:spamhaus'],
+    ['550 blocked by bl.spamcop.net', 'blocklist:spamcop'],
+  ])('a blocklist host stays detectable: %s', (text, value) => {
+    expect(bounceKindValue(text)).toBe(value);
+  });
+});
+
+describe('mailbox-gone phrases', () => {
+  it.each([
+    '550 mailbox unavailable',
+    '550 5.1.1 unknown user',
+    '550 user unknown',
+    '550 5.1.1 user not found',
+    '550 no mailbox here by that name',
+    '550 no such mailbox',
+    '550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not found by SMTP address lookup',
+    '550 5.1.10 RESOLVER.ADR.RecipientNotFound',
+    'RecipientNotFound',
+    "554 delivery error: dd This user doesn't have a yahoo.com account (bob@yahoo.com) [0]",
+    '550 This user doesn’t have a yahoo.com account',
+    '550 5.1.1 The email account does not have an account here',
+  ])('%s is no_such_user and a mailbox-gone signal', (text) => {
+    expect(classifyBounce(text).kind).toBe('no_such_user');
+    expect(hasMailboxGoneSignal(text)).toBe(true);
   });
 });

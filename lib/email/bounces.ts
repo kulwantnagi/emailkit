@@ -18,6 +18,8 @@ export interface DeliveryEvent {
   reason: string;
   messageId?: string;
   at?: string;
+  /** Amazon SES only: "<bounceType>/<bounceSubType>", e.g. "Permanent/NoEmail". */
+  subtype?: string;
 }
 
 /** The old names, kept so nothing else breaks. */
@@ -66,13 +68,17 @@ export function parseSesEvent(message: any): DeliveryEvent[] {
     (Array.isArray(message?.mail?.destination) ? message.mail.destination : []).map(address).filter(Boolean);
 
   if (type === 'bounce') {
-    const permanent = text(message?.bounce?.bounceType).toLowerCase() === 'permanent';
+    const bounceType = text(message?.bounce?.bounceType);
+    const bounceSubType = text(message?.bounce?.bounceSubType);
+    const permanent = bounceType.toLowerCase() === 'permanent';
+    const subtype = bounceType && bounceSubType ? `${bounceType}/${bounceSubType}` : undefined;
     return (message?.bounce?.bouncedRecipients || [])
       .map((r: any) => ({
         email: address(r?.emailAddress),
         kind: (permanent ? 'hard_bounce' : 'soft_bounce') as DeliveryEventKind,
-        reason: text(r?.diagnosticCode) || text(message?.bounce?.bounceSubType) || 'Bounced',
+        reason: text(r?.diagnosticCode) || bounceSubType || 'Bounced',
         messageId,
+        ...(subtype ? { subtype } : {}),
       }))
       .filter((p: DeliveryEvent) => p.email);
   }
@@ -139,6 +145,13 @@ export function parseResendEvent(body: any): DeliveryEvent[] {
     }))
     .filter((p) => p.email);
 }
+
+/**
+ * SES bounce subtypes that say the address itself cannot take mail (no mailbox, or on SES's own
+ * suppression list): always a hard bounce that suppresses, never a refusal, whatever the text says.
+ * https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html#bounce-types
+ */
+const SES_ADDRESS_GONE = /^permanent\/(noemail|suppressed|onaccountsuppressionlist)$/i;
 
 /** Only genuine Amazon SNS addresses are ever fetched to confirm a subscription. */
 export function isSnsUrl(value: unknown): boolean {
@@ -280,8 +293,11 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   // unless the same text says the mailbox is gone (then it is a normal bounce) or it keeps refusing as spam
   // (see recordRefusal; blocklist refusals never retire it).
   const bounced = kind === 'hard_bounce' || kind === 'soft_bounce';
-  const why = bounceKindValue(reason);
-  const refusal = bounced && (why === 'unsolicited' || why.startsWith('blocklist')) && !hasMailboxGoneSignal(reason);
+  const addressGone = SES_ADDRESS_GONE.test(problem.subtype ?? '');
+  const classified = bounceKindValue(reason);
+  // An SES "no such address" subtype outranks spam or blocklist wording in the diagnostic text.
+  const why = addressGone && (classified === 'unsolicited' || classified.startsWith('blocklist')) ? 'no_such_user' : classified;
+  const refusal = bounced && !addressGone && (why === 'unsolicited' || why.startsWith('blocklist')) && !hasMailboxGoneSignal(reason);
 
   if (kind === 'hard_bounce' && !refusal) {
     await markBounced(email);
@@ -310,7 +326,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
 
   const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : SOFT_BOUNCE_NOTE}: ${reason}`.slice(0, 500);
   // Complaints get no bounceKind.
-  const bounceKind = kind === 'complaint' ? undefined : bounceKindValue(reason);
+  const bounceKind = kind === 'complaint' ? undefined : why;
   if (refusal) {
     if (await recordRefusal(email, log, note, bounceKind)) await checkNamedBlocklist(bounceKind);
     return;

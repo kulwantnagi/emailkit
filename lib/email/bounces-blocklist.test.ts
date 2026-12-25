@@ -81,3 +81,41 @@ describe('bounces that name a blocklist', () => {
     expect(mocked.emailLog.updateMany).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('SES bounce subtypes', () => {
+  it('a dead mailbox echoed in the text is suppressed, not taken for a blocklist refusal', async () => {
+    await recordDeliveryEvent(event('hard_bounce', '550 <jane@absorbshealth.com> mailbox unavailable'));
+    expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
+    const data = mocked.emailLog.updateMany.mock.calls[0][0].data;
+    expect(data).toMatchObject({ status: 'BOUNCED', bounceKind: 'no_such_user' });
+    expect(data.refusedAt).toBeUndefined();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it.each(['Permanent/NoEmail', 'Permanent/Suppressed'])('%s is never a refusal, even with spam or blocklist wording', async (subtype) => {
+    for (const reason of ['550 5.7.1 message considered spam', '554 blocked using zen.spamhaus.org']) {
+      vi.clearAllMocks();
+      mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
+      await recordDeliveryEvent({ ...event('hard_bounce', reason), subtype });
+      expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
+      const data = mocked.emailLog.updateMany.mock.calls[0][0].data;
+      expect(data.status).toBe('BOUNCED');
+      expect(data.refusedAt).toBeUndefined();
+      expect(data.bounceKind).not.toMatch(/^(unsolicited|blocklist)/);
+      expect(mocked.broadcast.update).toHaveBeenCalledWith({ where: { id: 'b1' }, data: { bouncedCount: { increment: 1 } } });
+      expect(check).not.toHaveBeenCalled();
+    }
+  });
+
+  it('Permanent/General with spam wording and no mailbox-gone signal is still a refusal', async () => {
+    await recordDeliveryEvent({ ...event('hard_bounce', '550 5.7.1 message considered spam'), subtype: 'Permanent/General' });
+    expect(suppress).not.toHaveBeenCalled();
+    expect(mocked.emailLog.updateMany.mock.calls[0][0].data.refusedAt).toBeInstanceOf(Date);
+  });
+
+  it('Permanent/General with a mailbox-gone signal hard-bounces as usual', async () => {
+    await recordDeliveryEvent({ ...event('hard_bounce', '550 5.1.1 user unknown - considered spam'), subtype: 'Permanent/General' });
+    expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
+    expect(mocked.emailLog.updateMany.mock.calls[0][0].data.refusedAt).toBeUndefined();
+  });
+});

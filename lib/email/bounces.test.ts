@@ -40,6 +40,15 @@ describe('parseSesEvent', () => {
     ).toMatchObject({ kind: 'soft_bounce', reason: 'MailboxFull' });
   });
 
+  it('carries the SES bounce type and subtype', () => {
+    const [event] = parseSesEvent({
+      notificationType: 'Bounce',
+      mail: { messageId: 'ses-2' },
+      bounce: { bounceType: 'Permanent', bounceSubType: 'NoEmail', bouncedRecipients: [{ emailAddress: 'a@x.co', diagnosticCode: '550 spam' }] },
+    });
+    expect(event).toMatchObject({ kind: 'hard_bounce', reason: '550 spam', subtype: 'Permanent/NoEmail' });
+  });
+
   it('reads complaints and ignores deliveries and junk', () => {
     expect(
       parseSesEvent({ notificationType: 'Complaint', complaint: { complainedRecipients: [{ emailAddress: 'a@x.co' }] } })
