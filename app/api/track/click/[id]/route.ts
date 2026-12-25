@@ -21,7 +21,7 @@ async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: s
   }
 
   try {
-    await recordClick(trackingId, target);
+    await recordClick(trackingId, target, { userAgent: req.headers.get('user-agent') });
   } catch (error) {
     // The reader still gets to the page; only the statistic is lost.
     console.error('Click tracking error:', error);

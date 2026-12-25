@@ -21,7 +21,20 @@ describe('GET /api/track/click/[id]', () => {
     const res = await call(`u=${encodeURIComponent(target)}&s=${signLink('click', 'log1', target)}`);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(target);
-    expect(recordClick).toHaveBeenCalledWith('log1', target);
+    expect(recordClick).toHaveBeenCalledWith('log1', target, { userAgent: null });
+  });
+
+  it('passes the reader\'s user agent on, and a machine click still redirects', async () => {
+    const target = 'https://example.com/offer';
+    const res = await GET(
+      new NextRequest(`https://mail.test/api/track/click/log1?u=${encodeURIComponent(target)}&s=${signLink('click', 'log1', target)}`, {
+        headers: { 'user-agent': 'Mozilla/5.0 Microsoft Office Safelinks' },
+      }),
+      { params: Promise.resolve({ id: 'log1' }) }
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(target);
+    expect(recordClick).toHaveBeenCalledWith('log1', target, { userAgent: 'Mozilla/5.0 Microsoft Office Safelinks' });
   });
 
   it('refuses an unsigned, tampered or non-web destination without recording anything', async () => {

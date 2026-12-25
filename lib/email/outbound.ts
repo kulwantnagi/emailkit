@@ -6,6 +6,7 @@ import { emailHeaderLogo, getBrand } from '@/lib/brand/brand';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
 import { htmlToText } from '@/lib/email/plain-text';
+import { isLikelyMachine, type EventSignal } from '@/lib/deliverability/machine';
 
 export { renderForRecipient };
 
@@ -204,11 +205,19 @@ export function recipientFromContact(contact: {
  * Records an open reported by the tracking pixel. Handles new EmailLog ids and
  * legacy BroadcastRecipient ids from emails sent before this module existed.
  */
-export async function recordOpen(trackingId: string): Promise<void> {
+export async function recordOpen(trackingId: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, origin: true, originId: true, contactId: true },
+    select: { id: true, openedAt: true, machineOpenAt: true, origin: true, originId: true, contactId: true, createdAt: true },
   });
+
+  // A scanner or a fetch right after sending is not a reader: note it and count nothing.
+  if (signal && isLikelyMachine({ userAgent: signal.userAgent, sentAt: log?.createdAt ?? new Date(0), deliveredAt: null, now: signal.now })) {
+    if (log && !log.openedAt && !log.machineOpenAt) {
+      await db.emailLog.update({ where: { id: log.id }, data: { machineOpenAt: new Date() } });
+    }
+    return;
+  }
 
   let contactId: string | null = null;
   let broadcastRecipientId: string | null = null;
@@ -257,12 +266,17 @@ export async function recordOpen(trackingId: string): Promise<void> {
  * Records the first click on a tracked link in an email. Later clicks on the same
  * email are not counted again, so click counts mean "people who clicked".
  */
-export async function recordClick(trackingId: string, url?: string): Promise<void> {
+export async function recordClick(trackingId: string, url?: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true },
+    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true, createdAt: true },
   });
   if (!log) return;
+
+  // A scanner clicking every link is kept apart: one flagged row, no counters, no engagement, no implied open.
+  const machine = signal
+    ? isLikelyMachine({ userAgent: signal.userAgent, sentAt: log.createdAt, deliveredAt: null, now: signal.now })
+    : false;
 
   // Every click is kept, with its link, for the per-link report.
   if (url) {
@@ -281,6 +295,7 @@ export async function recordClick(trackingId: string, url?: string): Promise<voi
           url: url.slice(0, 2000),
           broadcastId,
           sequenceEmailId: log.origin === 'SEQUENCE' ? log.originId : null,
+          machine,
         },
       });
     } catch (error) {
@@ -288,7 +303,7 @@ export async function recordClick(trackingId: string, url?: string): Promise<voi
     }
   }
 
-  if (log.clickedAt) return;
+  if (machine || log.clickedAt) return;
 
   // A click proves the email was opened, even when the reader's mail app blocks the open pixel.
   if (!log.openedAt) {

@@ -323,6 +323,7 @@ model EmailLog {
   originId  String?  // BroadcastRecipient.id, SequenceEmail.id or WorkflowRun.id
   messageId String?
   openedAt  DateTime?
+  machineOpenAt DateTime? // first open by a scanner or preview fetch; not counted as an open
   clickedAt DateTime? // first click on a tracked link
   bouncedAt DateTime?
   unsubscribedAt DateTime? // the reader unsubscribed from this email
@@ -342,6 +343,7 @@ model EmailClick {
   url             String
   broadcastId     String?
   sequenceEmailId String?
+  machine         Boolean  @default(false) // a scanner's click; kept, but left out of reports
   createdAt       DateTime @default(now())
 
   @@index([broadcastId])

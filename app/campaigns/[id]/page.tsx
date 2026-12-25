@@ -39,7 +39,7 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
       });
       links = summariseLinkClicks(
         await db.emailClick.findMany({
-          where: { broadcastId: id },
+          where: { broadcastId: id, machine: false },
           select: { url: true, emailLogId: true },
           take: 20000,
         })

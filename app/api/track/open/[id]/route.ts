@@ -15,7 +15,7 @@ async function handleGET(
   try {
     const { id: trackingId } = await params;
     if (trackingId) {
-      await recordOpen(trackingId);
+      await recordOpen(trackingId, { userAgent: req.headers.get('user-agent') });
     }
   } catch (error) {
     // Non-blocking: log tracking error quietly
