@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { planBatch, sesLimitsFrom } from './pace';
+import { planBatch, QUOTA_USED_UP, sesLimitsFrom } from './pace';
 
 describe('planBatch', () => {
-  it('14/s for 40 s gives 448 at 72 ms', () => {
+  it('14/s for 40 s gives 448 at 90 ms: size and spacing both use 80% of the rate', () => {
     expect(
       planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 50_000 }, windowSeconds: 40 })
-    ).toEqual({ size: 448, spacingMs: 72 });
+    ).toEqual({ size: 448, spacingMs: 90 });
+  });
+
+  it('spacing at 1/s is 1250 ms', () => {
+    expect(planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 1, remaining24h: 500 }, windowSeconds: 40 }).spacingMs).toBe(1250);
   });
 
   it('remaining quota caps the batch', () => {
@@ -14,16 +18,21 @@ describe('planBatch', () => {
     ).toBe(100);
   });
 
-  it('zero remaining quota gives size 0', () => {
-    expect(
-      planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 0 }, windowSeconds: 40 }).size
-    ).toBe(0);
+  it('zero remaining quota gives size 0, with the reason', () => {
+    const plan = planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 0 }, windowSeconds: 40 });
+    expect(plan.size).toBe(0);
+    expect(plan.reason).toBe(QUOTA_USED_UP);
+  });
+
+  it('gives no reason when it can send', () => {
+    const plan = planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 14, remaining24h: 10 }, windowSeconds: 40 });
+    expect(plan).not.toHaveProperty('reason');
   });
 
   it('caps an automatic batch at 2000', () => {
     expect(
       planBatch({ configured: 0, provider: 'SES', ses: { maxSendRate: 500, remaining24h: 1_000_000 }, windowSeconds: 40 })
-    ).toEqual({ size: 2000, spacingMs: 2 });
+    ).toEqual({ size: 2000, spacingMs: 3 });
   });
 
   it('SES error falls back to 40', () => {

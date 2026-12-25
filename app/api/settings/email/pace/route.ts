@@ -32,6 +32,7 @@ async function handleGET() {
       perMinute: plan.size,
       maxSendRate: account.maxSendRate,
       remaining24h: remaining, // null: no daily cap
+      ...(plan.reason ? { reason: plan.reason } : {}), // e.g. the daily quota is used up
     },
   });
 }

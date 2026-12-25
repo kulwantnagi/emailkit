@@ -366,6 +366,25 @@ describe('processCampaign spacing', () => {
   });
 });
 
+describe('processDueCampaigns with the SES daily quota used up', () => {
+  it('sends nothing and says why', async () => {
+    sendingStopped.mockResolvedValue({ stopped: false });
+    const { getEmailSettings } = await import('@/lib/email/delivery');
+    (getEmailSettings as any).mockResolvedValue({
+      provider: 'SES', sendBatchSize: 0, sesAccessKeyId: 'k', sesSecretAccessKey: 's', sesRegion: 'us-east-1', sesConfigurationSet: null,
+    });
+    getSesAccount.mockResolvedValue({ maxSendRate: 14, max24HourSend: 200, sentLast24Hours: 200 });
+    mocked.broadcast.findMany = vi.fn().mockResolvedValue([{ id: 'b1' }]);
+    const { openOutbox } = await import('@/lib/email/outbound');
+    (openOutbox as any).mockResolvedValue(outbox);
+
+    const result = await processDueCampaigns(new Date());
+
+    expect(outbox.deliver).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, held: expect.stringMatching(/daily sending quota/) });
+  });
+});
+
 describe('planCampaignBatch', () => {
   it('reads the SES account once and plans from it', async () => {
     const { getEmailSettings } = await import('@/lib/email/delivery');
@@ -373,7 +392,7 @@ describe('planCampaignBatch', () => {
       provider: 'SES', sendBatchSize: 0, sesAccessKeyId: 'k', sesSecretAccessKey: 's', sesRegion: 'us-east-1', sesConfigurationSet: null,
     });
     getSesAccount.mockResolvedValue({ maxSendRate: 14, max24HourSend: 50000, sentLast24Hours: 800 });
-    expect(await planCampaignBatch(40)).toEqual({ size: 448, spacingMs: 72 });
+    expect(await planCampaignBatch(40)).toEqual({ size: 448, spacingMs: 90 });
     expect(getSesAccount).toHaveBeenCalledTimes(1);
     expect(await configuredBatchSize()).toBe(448);
   });

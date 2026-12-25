@@ -4,7 +4,7 @@ import { getEmailSettings } from '@/lib/email/delivery';
 import { openOutbox, recipientFromContact, type Outbox } from '@/lib/email/outbound';
 import { checkCampaignHealth } from '@/lib/deliverability/campaign-guard';
 import { sendingStopped } from '@/lib/deliverability/sending-stop';
-import { planBatch, sesLimitsFrom, DEFAULT_BATCH_SIZE as PACE_DEFAULT } from '@/lib/deliverability/pace';
+import { planBatch, sesLimitsFrom, DEFAULT_BATCH_SIZE as PACE_DEFAULT, type BatchPlan } from '@/lib/deliverability/pace';
 import { getSesAccount } from '@/lib/email/ses-account';
 import { MAX_ATTEMPTS, RETRY_DELAYS_MIN } from '@/lib/deliverability/transient';
 import { suppressedAmong } from '@/lib/contacts/suppression';
@@ -84,7 +84,7 @@ async function recipientsWhere(broadcast: Broadcast): Promise<Prisma.ContactWher
  * How big this tick's batch is, and how long to wait between sends. Reads the settings, and the
  * SES account only when the size is Automatic on SES. `windowSeconds` is how long the caller will send for.
  */
-export async function planCampaignBatch(windowSeconds = 40): Promise<{ size: number; spacingMs: number }> {
+export async function planCampaignBatch(windowSeconds = 40): Promise<BatchPlan> {
   const settings = await getEmailSettings();
   const configured = Number(settings.sendBatchSize);
   const automatic = settings.provider === 'SES' && !(configured >= 1);
@@ -423,6 +423,11 @@ export async function processDueCampaigns(now: Date = new Date(), maxMs = 40_000
   if (sending.length === 0) return { started: started.count, campaigns: 0, sent: 0, failed: 0 };
 
   const plan = await planCampaignBatch(maxMs / 1000);
+  if (plan.size <= 0) {
+    // e.g. the SES daily quota is used up: campaigns stay SENDING and carry on once it frees up.
+    if (plan.reason) console.warn(`Campaigns held: ${plan.reason}`);
+    return { started: started.count, campaigns: sending.length, sent: 0, failed: 0, held: plan.reason };
+  }
   const budget: BatchBudget = { remaining: plan.size, deadline: Date.now() + maxMs, spacingMs: plan.spacingMs };
   const outbox = await openOutbox();
   let sent = 0;
