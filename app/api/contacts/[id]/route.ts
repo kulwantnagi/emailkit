@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { contactIntake } from '@/lib/contacts/intake';
 import { buildSegmentWhereClause } from '@/lib/segments/resolver';
 import { route } from '@/lib/http/route';
+import { displayReason } from '@/lib/deliverability/bounce-reasons';
 import { anonymizeContactLogs, rememberOptOuts } from '@/lib/contacts/deletion';
 
 async function handleGET(
@@ -119,7 +120,8 @@ async function handleGET(
       subject: r.broadcast.subject,
       status: r.status,
       date: r.deliveredAt || r.createdAt,
-      error: r.error,
+      // The provider's text is scrubbed here, so it never reaches the browser.
+      error: displayReason(r.status, r.error),
       broadcastId: r.broadcast.id,
     });
 
@@ -171,10 +173,13 @@ async function handleGET(
   // Sort chronologically (newest first)
   activities.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+  // The relation carries the provider's raw error text; the scrubbed version is in `activities`.
+  const { broadcastRecipients: _raw, ...safeContact } = contact;
+
   return NextResponse.json({
     success: true,
     data: {
-      ...contact,
+      ...safeContact,
       stats: {
         totalSent,
         totalDelivered,

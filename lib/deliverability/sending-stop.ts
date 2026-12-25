@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { logAuditEvent } from '@/lib/audit/audit-logger';
 import { raiseAlert, resolveAlert } from './alerts';
-import { SENT_STATUSES } from './campaign-guard';
+import { POSTMASTER_REASON_PREFIX, resolvePostmasterAlertsIfClear, SENT_STATUSES } from './campaign-guard';
 import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from './rate-levels';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,15 +22,17 @@ async function windowStart(days: number, now: Date): Promise<Date> {
 
 /**
  * Counts every email in the log over the window, by the same rule as the campaign counts
- * (status lists shared through SENT_STATUSES). `refused` stays 0 until refusals are recorded.
+ * (status lists shared through SENT_STATUSES). A refusal (refusedAt set) is a BOUNCED email that counts as
+ * `refused` and not as `bounced`; it is still sent.
  */
 export async function instanceCounts(days = 7, now: Date = new Date()): Promise<RateCounts> {
   const where = { createdAt: { gte: await windowStart(days, now) } };
-  const [byStatus, unsubscribed] = await Promise.all([
-    db.emailLog.groupBy({ by: ['status'], where, _count: { _all: true } }),
+  const [byStatus, refused, unsubscribed] = await Promise.all([
+    db.emailLog.groupBy({ by: ['status'], where: { ...where, refusedAt: null }, _count: { _all: true } }),
+    db.emailLog.count({ where: { ...where, refusedAt: { not: null }, status: { in: [...SENT_STATUSES] } } }),
     db.emailLog.count({ where: { ...where, unsubscribedAt: { not: null } } }),
   ]);
-  const counts: RateCounts = { sent: 0, bounced: 0, complained: 0, refused: 0, unsubscribed };
+  const counts: RateCounts = { sent: refused, bounced: 0, complained: 0, refused, unsubscribed };
   for (const row of byStatus) {
     const n = row._count._all;
     if (SENT.has(row.status)) counts.sent += n;
@@ -65,17 +67,46 @@ export async function evaluateSendingStop(now: Date = new Date()): Promise<RateV
   if (!verdict) return null;
 
   const reason = describeVerdict(verdict);
-  const stopped = await db.emailSetting.updateMany({
-    where: { id: SETTING_ID, sendingStoppedAt: null },
-    data: { sendingStoppedAt: now, sendingStoppedReason: reason },
-  });
-  if (stopped.count > 0) {
+  if (await stopSending(reason, now)) {
     await raiseAlert('sending_stopped', ALERT_KEY, `All marketing sending is stopped. ${reason} over the last 7 days.`);
   }
   return verdict;
 }
 
-/** Lifts the stop. Emails sent before this moment no longer count toward the next check. */
+/**
+ * Turns the instance stop on with this reason. Returns false when it was already on (the first
+ * reason is kept, and nothing is recorded). Shared by the 7-day rate check and the Gmail Postmaster check.
+ */
+export async function stopSending(reason: string, now: Date = new Date(), postmasterDate?: string): Promise<boolean> {
+  // postmasterDate: the Gmail figure a Postmaster stop is for, recorded with the stop (kept after a lift).
+  const stopped = await db.emailSetting.updateMany({
+    where: { id: SETTING_ID, sendingStoppedAt: null },
+    data: {
+      sendingStoppedAt: now,
+      sendingStoppedReason: reason,
+      ...(postmasterDate ? { stoppedForPostmasterDate: postmasterDate } : {}),
+    },
+  });
+  return stopped.count > 0;
+}
+
+/**
+ * When the stop that is on is the Postmaster check's own (made for an earlier Gmail figure), records
+ * that it also covers the figure of `postmasterDate`, so one lift settles both. False when sending is
+ * not stopped, or is stopped for another reason.
+ */
+export async function coverWithPostmasterStop(postmasterDate: string): Promise<boolean> {
+  const covered = await db.emailSetting.updateMany({
+    where: { id: SETTING_ID, sendingStoppedAt: { not: null }, sendingStoppedReason: { startsWith: POSTMASTER_REASON_PREFIX } },
+    data: { stoppedForPostmasterDate: postmasterDate },
+  });
+  return covered.count > 0;
+}
+
+/**
+ * Lifts the stop. Emails sent before this moment no longer count toward the next check. Resolves the
+ * stop alert, and the Postmaster banner too unless a campaign is still paused for a Gmail figure.
+ */
 export async function liftSendingStop(userId: string, actorEmail = '', ip?: string): Promise<void> {
   await db.emailSetting.updateMany({
     where: { id: SETTING_ID },
@@ -83,4 +114,5 @@ export async function liftSendingStop(userId: string, actorEmail = '', ip?: stri
   });
   logAuditEvent({ action: 'SENDING_STOP_LIFTED', actorId: userId, actorEmail, ip });
   await resolveAlert(ALERT_KEY);
+  await resolvePostmasterAlertsIfClear();
 }

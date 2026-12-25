@@ -124,7 +124,7 @@ async function loadDashboard() {
             { unsubscribedAt: { gte: since7 } },
           ],
         },
-        select: { subject: true, status: true, createdAt: true, openedAt: true, clickedAt: true, bouncedAt: true, unsubscribedAt: true },
+        select: { subject: true, status: true, createdAt: true, openedAt: true, clickedAt: true, bouncedAt: true, refusedAt: true, unsubscribedAt: true },
         orderBy: { createdAt: 'desc' },
         take: 3000,
       }),
@@ -193,13 +193,16 @@ async function loadDashboard() {
     } else buckets.set(key, { subject, kind, count: 1, at });
   };
   let bounces7 = 0;
+  let refused7 = 0;
   for (const log of recentLogs) {
     if (log.status === 'SENT') add(log.subject, 'sent', log.createdAt);
     add(log.subject, 'opened', log.openedAt);
     add(log.subject, 'clicked', log.clickedAt);
-    add(log.subject, 'bounced', log.bouncedAt);
+    if (!log.refusedAt) add(log.subject, 'bounced', log.bouncedAt);
     add(log.subject, 'unsubscribed', log.unsubscribedAt);
-    if (log.bouncedAt && log.bouncedAt >= since7) bounces7 += 1;
+    if (log.refusedAt) {
+      if (log.refusedAt >= since7) refused7 += 1;
+    } else if (log.bouncedAt && log.bouncedAt >= since7) bounces7 += 1;
   }
   const activity = [...buckets.values()].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 7);
 
@@ -220,7 +223,7 @@ async function loadDashboard() {
     activeWorkflowCount,
     workflowCount,
     sendingNow,
-    issues: { failedCampaigns, failedSends7, bounces7, complaints7 },
+    issues: { failedCampaigns, failedSends7, bounces7, refused7, complaints7 },
     activity,
   };
 }
@@ -323,6 +326,7 @@ export default async function DashboardPage() {
   if (d.issues.failedCampaigns) issues.push(`${d.issues.failedCampaigns} campaign${d.issues.failedCampaigns === 1 ? '' : 's'} failed to send`);
   if (d.issues.failedSends7) issues.push(`${d.issues.failedSends7} email${d.issues.failedSends7 === 1 ? '' : 's'} failed to send this week`);
   if (d.issues.bounces7) issues.push(`${d.issues.bounces7} bounce${d.issues.bounces7 === 1 ? '' : 's'} this week`);
+  if (d.issues.refused7) issues.push(`${d.issues.refused7} email${d.issues.refused7 === 1 ? '' : 's'} refused (spam or blocklist) this week`);
   if (d.issues.complaints7) issues.push(`${d.issues.complaints7} spam report${d.issues.complaints7 === 1 ? '' : 's'} this week`);
 
   return (
@@ -396,7 +400,7 @@ export default async function DashboardPage() {
             foot={
               <span className="text-[13px] text-[#6E6A64]">
                 {d.health.stopReason ? `Stopped: ${d.health.stopReason}. ` : ''}
-                {d.health.deliveredPct < 95 ? 'Some sends failed. ' : ''}Bounces {formatPct(d.health.bouncePct)}, spam reports {formatPct(d.health.complaintPct)}
+                {d.health.deliveredPct < 95 ? 'Some sends failed. ' : ''}Bounces {formatPct(d.health.bouncePct)}, refused (spam or blocklist) {formatPct(d.health.refusedPct)}, spam reports {formatPct(d.health.complaintPct)}
               </span>
             }
           />

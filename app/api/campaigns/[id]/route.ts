@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { displayReason } from '@/lib/deliverability/bounce-reasons';
 import { route } from '@/lib/http/route';
 
 async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +21,9 @@ async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: s
     return NextResponse.json({ success: false, error: 'Broadcast not found' }, { status: 404 });
   }
 
-  return NextResponse.json({ success: true, data: broadcast });
+  // Scrub the provider's text on the server; the raw error never reaches the browser.
+  const recipients = broadcast.recipients.map((r) => ({ ...r, error: displayReason(r.status, r.error) }));
+  return NextResponse.json({ success: true, data: { ...broadcast, recipients } });
 }
 
 async function handleDELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

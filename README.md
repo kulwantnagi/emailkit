@@ -14,6 +14,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 - **Multi-Provider Delivery**: Amazon SES, Resend, and Brevo with encrypted credential storage (`VAULT_KEY`), open/click tracking, bounce/complaint webhooks, and one-click unsubscribe (`RFC 8058`).
 - **Team & RBAC**: Super Admin, Admin, Editor, and Viewer roles with email invitations and audit logging.
 - **Sending well**: campaigns pause themselves on high bounce, complaint or unsubscribe rates, all sending stops when the last 7 days look bad, throttled sends are retried, the SES batch size follows your account's limits, and admins get alerts. See [Sending well](#sending-well).
+- **Honest measurement**: opens and clicks by security scanners are left out, delivered, delayed and refused events are recorded, every bounce gets a plain reason, spam and blocklist refusals are counted apart from bounces (without suppressing the address), and each campaign's results are split by inbox provider (Gmail, Outlook, Yahoo, iCloud). Gmail's own spam rate is read daily from Google Postmaster Tools, and admins are alerted when refusals name a blocklist.
 
 ---
 
@@ -21,7 +22,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 
 EmailKit watches its own sending and holds back before your provider or the inbox providers do. The numbers below live in `lib/deliverability/limits.ts`.
 
-> **This needs the bounce and complaint webhook.** Auto-pause and the sending stop count the bounce and complaint events your provider sends back. For Amazon SES those events must reach EmailKit through SNS (Settings → Domain shows the address and steps). Without them the counts stay at 0 and neither guard ever fires.
+> **This needs the bounce and complaint webhook.** Auto-pause and the sending stop count the bounce and complaint events your provider sends back. For Amazon SES those events must reach EmailKit through SNS (Settings → Domain shows the address and steps). Without them the counts stay at 0 and neither guard ever fires. Also publish Delivery, DeliveryDelay, Reject and Rendering Failure events to the same SNS topic, so EmailKit knows what was delivered, delayed or refused. With Resend or Brevo, subscribe the webhook to the delivered and delayed events as well as bounces and complaints.
 
 **Campaign auto-pause.** Before every page of 25 recipients, a sending campaign is checked. It pauses when any of these is passed (rate is of the emails it has sent, and the count must be reached too):
 
@@ -29,7 +30,7 @@ EmailKit watches its own sending and holds back before your provider or the inbo
 | --- | --- | --- |
 | Hard bounces | 2.5% | 5 |
 | Spam complaints | 0.08% | 2 |
-| Provider refusals (not counted yet) | 2% | 10 |
+| Refused (spam or blocklist) | 2% | 10 |
 | Unsubscribes | 2% | 20 |
 
 A paused campaign shows why on its page. Fix the cause, then press **Resume** (admins and super admins). Only emails sent after the resume count toward the next pause.
@@ -38,9 +39,34 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
 
+**Feedback-ID and List-Id.** Campaign, sequence and workflow emails carry a `List-Id` naming your company and instance, and a `Feedback-ID` naming the campaign, sequence or workflow, so Google Postmaster Tools can break complaints down by it. Amazon SES writes its own `Feedback-ID`, so sends through the SES API carry only `List-Id` ([AWS note](https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ses-custom-values-feedback-header/)).
+
 **Automatic batch size (Amazon SES).** Settings → Delivery → Emails per minute. Automatic reads your SES account (`ses:GetAccount`) on every tick: one tick sends up to 80% of your SES send rate for 40 seconds (e.g. 448 at 14/s), capped by what is left of your 24-hour quota and at 2,000, with the sends spaced at the same 80% of the rate. When the daily quota is used up, campaigns wait and Settings → Delivery says so. If EmailKit can't read the account it sends 40 a minute. Choose "A fixed number" (1 to 500) to set the size yourself; other providers send 40 a minute unless you set a number.
 
-**Admin alerts.** A paused campaign or a sending stop is shown on the dashboard and emailed to every admin and super admin, once per event. The alert clears when the campaign is resumed or the stop is lifted.
+**Gmail spam rate (Google Postmaster Tools).** Once a day, from 06:00 UTC, EmailKit reads the spam rate Gmail reports for your From domain. Once an admin has confirmed the figure (step 5), at 0.08% or more every sending campaign pauses, and at 0.30% or more all marketing sending stops (as above). If Google can't be read, the error shows in Settings → Delivery and sending is left as it was. To set it up:
+
+1. Verify your sending domain in [Postmaster Tools](https://postmaster.google.com) with a Google account.
+2. In Google Cloud, enable the Gmail Postmaster Tools API and create an OAuth client ID of type *Web application*. Add the redirect URI `<APP_URL>/api/postmaster/callback`, where `<APP_URL>` is your `NEXT_PUBLIC_APP_URL` (e.g. `https://mail.example.com/api/postmaster/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (on Cloudflare: `npx wrangler secret put GOOGLE_CLIENT_ID`, then the same for the secret), and redeploy.
+4. In Settings → Delivery → Gmail spam rate, an admin presses **Connect** and signs in with the Google account from step 1. EmailKit asks only for read access to traffic stats (`postmaster.traffic.readonly`) and keeps the refresh token encrypted.
+5. After the first read, the card shows the rate and asks you to check it against postmaster.google.com. Google does not document whether the API gives a ratio or a percent, so until an admin presses **Confirm**, EmailKit only shows the rate and never pauses or stops sending. Confirming acts on the figure on screen straight away: if it is over a limit, campaigns pause or sending stops at once. Connecting again (another account or domain) asks for confirmation again.
+
+Each day's figure acts once: if Google still reports the same day the next morning, nothing happens again. If acting fails (say the database is busy), or another stop is on when a figure says stop, the stored figure is tried again every 10 minutes, all day, without asking Google again. A Postmaster stop that an admin lifts is not made again by the same figure or an older one, but a newer figure over the limit stops sending again. Lifting any other stop (a bounce stop, say) does not exempt a Postmaster figure. A campaign the check paused for a figure and an admin then resumed is not paused again by that figure or an older one; a campaign resumed from another pause (a bounce pause, say) is still paused by a new Postmaster figure. The read runs on the first tick of 06:00 to 06:59 UTC that day; a failed read is retried every 10 minutes within that hour.
+
+**Refused mail.** When an inbox provider refuses an email as spam, or because a blocklist names your sending server, the email counts as refused, not as a bounce. The address is not suppressed: the problem is the sender, not the mailbox. The one exception: an address that refuses as spam 3 times within 30 days is retired (marked bounced and suppressed), and the refused email says why. Blocklist refusals never retire an address. A bounce that says the mailbox does not exist is always a bounce and suppresses the address, whatever else the text says. A blocklist is recognised when the refusal names Spamhaus, Barracuda, SpamCop, SORBS, UCEPROTECT or SURBL, or says "blocklist"/"blacklist" in its text; a list named only by its host (for example `bl.blocklist.de`) is not yet recognised and is treated as an ordinary bounce.
+
+**By inbox provider.** Each campaign's page splits its results by the recipient's provider (Gmail, Outlook, Yahoo, iCloud, Other): sent, delivered, opened, clicked, bounced, refused and complained. Delivered shows "—" when your provider sends no delivery events for that campaign.
+
+**Opens and clicks are people only.** Opens and clicks by security scanners and link-preview fetchers (a known scanner user agent, no user agent, or within 2 minutes of delivery) are recorded but left out of open and click stats. Expect open rates to drop after upgrading: the old figures counted these machines.
+
+**Admin alerts.** Each alert is shown on the dashboard and emailed to every admin and super admin when it is raised. Admins can dismiss a banner.
+
+| Alert | Raised when | Clears when |
+| --- | --- | --- |
+| Campaign paused | A campaign passes an auto-pause level | The campaign is resumed |
+| Sending stopped | The 7-day check stops all marketing sending | The stop is lifted |
+| Gmail spam rate | A confirmed Postmaster figure is over a limit (one alert per day's figure, so each new figure over the limit emails again) | A later figure is under the limit, the stop is lifted, or the last campaign paused for a Gmail figure is resumed. After a lift or a resume it stays while another campaign is still paused for a Gmail figure or sending is still stopped for one |
+| Blocklist | Bounces naming the same blocklist (Spamhaus, Barracuda, SpamCop, SORBS, UCEPROTECT, SURBL) come from 3 or more recipient domains within an hour. At most once a day per list | Dismissed by an admin |
 
 ---
 
@@ -200,6 +226,37 @@ UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "send
 
 **Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40). To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
+### Honest measurement (migrations 0017 to 0020)
+
+| File | What it does |
+| --- | --- |
+| `0017_machine_events.sql` | Marks opens and clicks made by security scanners (`EmailLog.machineOpenAt`, `EmailClick.machine`) |
+| `0018_delivery_events.sql` | Delivered, delayed and refused events and the bounce reason on `EmailLog`, plus an index on `(bounceKind, bouncedAt)` |
+| `0019_inbox_provider.sql` | `EmailLog.inboxProvider`, and fills it in for existing rows (one `UPDATE` over the whole table; on a large log, run it at a quiet time) |
+| `0020_postmaster.sql` | The `PostmasterConnection` table, plus the columns that remember which Gmail spam-rate figure paused or stopped sending |
+
+**Cloudflare Workers + D1:**
+```bash
+for n in 0017_machine_events 0018_delivery_events 0019_inbox_provider 0020_postmaster; do
+  npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/${n}.sql
+done
+```
+
+**Node + SQLite:**
+```bash
+for n in 0017 0018 0019 0020; do
+  npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/${n}_*.sql
+done
+```
+`npx prisma db push` adds the columns but not the 0019 backfill, so older emails show as "other" in the provider report until you run 0019's `UPDATE` by hand.
+
+**0019 on a large D1 table.** The two `UPDATE` statements in 0019 go over every row of `EmailLog`, and on a big log D1 can time out. If that happens, the `ALTER TABLE` at the top has already added the column, so do **not** run the file again (it would fail with "duplicate column name"). To be sure, `npx wrangler d1 execute emailkit-d1 --remote --command 'SELECT "inboxProvider" FROM "EmailLog" LIMIT 1'` should answer without a "no such column" error; if it does give that error, the file was rolled back and can be run again as a whole. Instead run only its two `UPDATE` statements, in order: Step 1 (lines 10 to 13 of `prisma/migrations/0019_inbox_provider.sql`), then Step 2 (lines 16 to 26). Copy each into a file (say `0019-step1.sql` and `0019-step2.sql`) and run:
+```bash
+npx wrangler d1 execute emailkit-d1 --remote --file 0019-step1.sql
+npx wrangler d1 execute emailkit-d1 --remote --file 0019-step2.sql
+```
+Each statement either finishes or changes nothing, so a step that timed out can be run again. Run Step 2 only after Step 1 has finished, and only once: run again on finished rows it would turn every provider into "other" (if that happens, run Step 1 and then Step 2 again).
+
 ---
 
 ## Environment Variables
@@ -216,6 +273,8 @@ UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "send
 | `AUTH_SECRET` | Session & token signing secret | *Required* |
 | `CRON_SECRET` | Bearer secret for `/api/cron/tick` | *Required* |
 | `VAULT_KEY` | Encryption key for stored provider API keys | *Required* |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID, for the Gmail spam rate from Postmaster Tools | — |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret for the same client | — |
 | `LOG_RETENTION_MONTHS` | Delete send logs, link clicks and finished campaigns' recipient rows older than this many months (campaign totals are kept). `0` keeps everything | `24` |
 | `UPLOADS_DIR` | Node servers only: folder for the logo and favicon uploaded in Settings. Keep it on a persistent volume. On Cloudflare they go to the `ASSETS_BUCKET` R2 bucket | the SQLite database's folder + `/uploads`, else `./data/uploads` |
 

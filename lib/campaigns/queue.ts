@@ -216,6 +216,7 @@ export async function processCampaign(
     const result = await outbox.deliver(recipientFromContact(contact), message, {
       kind: 'CAMPAIGN',
       broadcastRecipientId: recipientId,
+      broadcastId,
     });
     budget.remaining--;
     if (result.ok) {

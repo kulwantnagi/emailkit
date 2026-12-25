@@ -151,6 +151,7 @@ model Broadcast {
   lockedUntil     DateTime? // held by the tick that is currently sending a batch
   pausedAt        DateTime? // when the send was paused for its bounce, complaint or unsubscribe rate
   pausedReason    String? // why it was paused, in plain words
+  pausedForPostmasterDate String? // YYYY-MM-DD Gmail figure the Postmaster check last paused it for; kept after a resume
   pauseOverrideAt DateTime? // when it was last resumed: only emails sent after this count towards the next pause
   recipientsCount Int                  @default(0)
   deliveredCount  Int                  @default(0)
@@ -301,6 +302,7 @@ model EmailSetting {
   sendingStoppedAt     DateTime? // set while all marketing sending is stopped (block-level rates)
   sendingStoppedReason String?
   sendingStopLiftedAt  DateTime? // when an admin last lifted the stop; earlier emails no longer count
+  stoppedForPostmasterDate String? // YYYY-MM-DD Gmail figure the Postmaster check last stopped sending for; kept after a lift
   trackOpens     Boolean  @default(true)
   trackClicks    Boolean  @default(true)
   optInTemplateId String?
@@ -316,16 +318,24 @@ model EmailLog {
   toEmail   String
   subject   String
   template  String?
-  status    String   @default("SENT") // PENDING, SENT, FAILED
+  status    String   @default("SENT") // PENDING (logged before the send; set to SENT or FAILED after), SENT, FAILED, BOUNCED (hard bounce or refusal; refusedAt set for a refusal), COMPLAINED
   error     String?
   contactId String?
   origin    String?  // CAMPAIGN, SEQUENCE, WORKFLOW
   originId  String?  // BroadcastRecipient.id, SequenceEmail.id or WorkflowRun.id
   messageId String?
   openedAt  DateTime?
+  machineOpenAt DateTime? // first open by a scanner or preview fetch; not counted as an open
   clickedAt DateTime? // first click on a tracked link
   bouncedAt DateTime?
+  deliveredAt DateTime? // the provider confirmed delivery
+  deferredCount Int @default(0) // times the receiving server delayed this email
+  lastDeferralAt DateTime?
+  lastDeferral String?
+  refusedAt DateTime? // set when the receiving server refused this email as unsolicited or blocklisted (bounceKind 'unsolicited', 'blocklist' or 'blocklist:<list>'); counted as refused, not bounced
+  bounceKind String? // why it bounced: unsolicited | blocklist | blocklist:<list> (e.g. blocklist:spamhaus) | mailbox_full | abandoned | no_such_user | rate_limited | other. Null for complaints and mail that did not bounce.
   unsubscribedAt DateTime? // the reader unsubscribed from this email
+  inboxProvider String? // gmail | outlook | yahoo | icloud | other, from the recipient's domain
   createdAt DateTime @default(now())
 
   @@index([toEmail])
@@ -333,6 +343,7 @@ model EmailLog {
   @@index([createdAt])
   @@index([contactId, openedAt])
   @@index([messageId])
+  @@index([bounceKind, bouncedAt])
 }
 
 // One row per click on a tracked link, for the per-link report.
@@ -342,6 +353,7 @@ model EmailClick {
   url             String
   broadcastId     String?
   sequenceEmailId String?
+  machine         Boolean  @default(false) // a scanner's click; kept, but left out of reports
   createdAt       DateTime @default(now())
 
   @@index([broadcastId])
@@ -517,4 +529,21 @@ model DeliverabilityAlert {
   emailedAt  DateTime?
 
   @@index([resolvedAt])
+}
+
+// Google Postmaster Tools link (R2.7). One row: the admin connects once with Google OAuth.
+// refreshToken is encrypted with encryptSecret (lib/crypto/vault.ts) and never leaves the server.
+// lastError holds a short sanitized message, never a token.
+model PostmasterConnection {
+  id            String    @id @default("default")
+  refreshToken  String
+  domain        String
+  connectedAt   DateTime  @default(now())
+  confirmedAt   DateTime? // an admin checked the rate against postmaster.google.com; null = observe only
+  lastReadAt    DateTime? // last successful read
+  lastCheckedAt DateTime? // last attempt, successful or not (failed reads retry at most every 10 minutes)
+  lastDataDate  String? // YYYY-MM-DD (UTC) of the figure last read (display and observation)
+  lastActedDate String? // YYYY-MM-DD of the last figure enforced; set only after enforcement succeeded
+  lastSpamRate  Float?
+  lastError     String?
 }

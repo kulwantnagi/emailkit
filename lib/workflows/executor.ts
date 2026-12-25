@@ -387,7 +387,7 @@ async function executeSendEmail(ctx: StepExecutionContext, contact?: any): Promi
   const result = await outbox.deliver(
     recipient,
     { subject, html, fromName },
-    { kind: 'WORKFLOW', workflowRunId: ctx.runId }
+    { kind: 'WORKFLOW', workflowRunId: ctx.runId, workflowId: ctx.workflowId }
   );
 
   if (!result.ok) {

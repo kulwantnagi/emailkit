@@ -89,7 +89,7 @@ export async function processDueSequences(now: Date = new Date()) {
     const sendRes = await outbox.deliver(
       recipientFromContact(contact),
       { subject: currentEmail.subject, html: currentEmail.htmlContent },
-      { kind: 'SEQUENCE', sequenceEmailId: currentEmail.id }
+      { kind: 'SEQUENCE', sequenceEmailId: currentEmail.id, sequenceId: sequence.id }
     );
 
     if (sendRes.ok) {

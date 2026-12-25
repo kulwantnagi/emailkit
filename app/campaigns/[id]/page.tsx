@@ -8,7 +8,9 @@ import { ArrowLeft, CheckCircle2, AlertCircle, Clock, Send, Eye, Users, RefreshC
 import { CampaignActions } from '@/components/campaigns/CampaignActions';
 import { PausedBanner } from '@/components/campaigns/PausedBanner';
 import { CampaignStatusBadge } from '@/components/campaigns/StatusBadge';
-import { rate, summariseLinkClicks, type LinkStat } from '@/lib/analytics/reports';
+import { displayReason } from '@/lib/deliverability/bounce-reasons';
+import { providerBreakdown, rate, summariseLinkClicks, type LinkStat, type ProviderRow } from '@/lib/analytics/reports';
+import { INBOX_PROVIDER_LABELS } from '@/lib/deliverability/inbox-provider';
 
 export const revalidate = 0;
 
@@ -18,6 +20,7 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
   let broadcast: any = null;
   let childResends: any[] = [];
   let links: LinkStat[] = [];
+  let providers: ProviderRow[] = [];
 
   try {
     broadcast = await db.broadcast.findUnique({
@@ -39,11 +42,15 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
       });
       links = summariseLinkClicks(
         await db.emailClick.findMany({
-          where: { broadcastId: id },
+          where: { broadcastId: id, machine: false },
           select: { url: true, emailLogId: true },
           take: 20000,
         })
       );
+      providers = await providerBreakdown(id).catch((err) => {
+        console.error('Failed to load results by inbox provider:', err);
+        return [];
+      });
     }
   } catch (err) {
     console.error('Failed to load campaign details:', err);
@@ -211,6 +218,48 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
           ))}
         </div>
 
+        {/* Results by inbox provider */}
+        {providers.length > 0 && (
+          <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
+            <div className="p-6 border-b border-stone-100">
+              <h3 className="font-medium text-base text-stone-900">By inbox provider</h3>
+              <p className="text-xs text-stone-500">
+                Results by where the email landed. Opened counts people only, not scanners. Company addresses are under Other.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-stone-200/80 bg-stone-50/60 text-[11px] font-medium text-stone-500 ">
+                    <th className="py-3 px-6">Provider</th>
+                    <th className="py-3 px-6 text-right">Sent</th>
+                    <th className="py-3 px-6 text-right">Delivered</th>
+                    <th className="py-3 px-6 text-right">Opened (people)</th>
+                    <th className="py-3 px-6 text-right">Clicked</th>
+                    <th className="py-3 px-6 text-right">Bounced</th>
+                    <th className="py-3 px-6 text-right">Refused</th>
+                    <th className="py-3 px-6 text-right">Complained</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {providers.map((row) => (
+                    <tr key={row.provider}>
+                      <td className="py-3.5 px-6 font-medium text-stone-800">{INBOX_PROVIDER_LABELS[row.provider]}</td>
+                      <td className="py-3.5 px-6 text-right font-medium text-stone-900">{formatNumber(row.sent)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{row.delivered === null ? '—' : formatNumber(row.delivered)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.opened)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.clicked)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.bounced)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.refused)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.complained)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Link clicks */}
         <div className="bg-white rounded-2xl border border-stone-200/80  overflow-hidden">
           <div className="p-6 border-b border-stone-100">
@@ -287,7 +336,7 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
                         </span>
                       </td>
                       <td className="py-3.5 px-6 text-xs text-stone-500">{formatDate(r.deliveredAt || r.createdAt)}</td>
-                      <td className="py-3.5 px-6 text-xs text-stone-400 font-mono truncate max-w-xs">{r.error || '-'}</td>
+                      <td className="py-3.5 px-6 text-xs text-stone-400 font-mono truncate max-w-xs">{displayReason(r.status, r.error) || '-'}</td>
                     </tr>
                   ))}
                 </tbody>

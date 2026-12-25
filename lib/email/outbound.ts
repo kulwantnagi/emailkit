@@ -6,6 +6,9 @@ import { emailHeaderLogo, getBrand } from '@/lib/brand/brand';
 import { oneClickUnsubscribeUrl, signUnsubscribeLinks, trackLinks } from '@/lib/email/links';
 import { APP_URL } from '@/lib/config/app';
 import { htmlToText } from '@/lib/email/plain-text';
+import { feedbackId, listId } from '@/lib/deliverability/headers';
+import { inboxProviderOf } from '@/lib/deliverability/inbox-provider';
+import { isLikelyMachine, type EventSignal } from '@/lib/deliverability/machine';
 
 export { renderForRecipient };
 
@@ -16,9 +19,9 @@ export { renderForRecipient };
  */
 
 export type DeliveryOrigin =
-  | { kind: 'CAMPAIGN'; broadcastRecipientId: string }
-  | { kind: 'SEQUENCE'; sequenceEmailId: string }
-  | { kind: 'WORKFLOW'; workflowRunId: string };
+  | { kind: 'CAMPAIGN'; broadcastRecipientId: string; broadcastId: string }
+  | { kind: 'SEQUENCE'; sequenceEmailId: string; sequenceId: string }
+  | { kind: 'WORKFLOW'; workflowRunId: string; workflowId: string };
 
 export interface OutboundRecipient extends MergeContext {
   contactId?: string | null;
@@ -61,6 +64,8 @@ export interface OutboxOptions {
   trackClicks: boolean;
   /** Company name and postal address line added to the bottom of every email. */
   senderAddress?: string;
+  /** Named in the List-Id header. */
+  companyName?: string | null;
   /** The brand logo shown at the top of every email. */
   headerLogo?: HeaderLogo;
 }
@@ -108,6 +113,15 @@ export function createOutbox(options: OutboxOptions): Outbox {
       } catch (error) {
         console.error('Could not build the List-Unsubscribe header:', error);
       }
+      try {
+        headers = {
+          ...headers,
+          'Feedback-ID': feedbackId(origin, sourceId(origin), options.baseUrl),
+          'List-Id': listId(options.companyName ?? null, options.baseUrl),
+        };
+      } catch (error) {
+        console.error('Could not build the Feedback-ID and List-Id headers:', error);
+      }
 
       const result = await options.transport.send({
         to: recipient.email,
@@ -123,6 +137,18 @@ export function createOutbox(options: OutboxOptions): Outbox {
       return { ...result, trackingId, subject };
     },
   };
+}
+
+/** The campaign, sequence or workflow an email belongs to. */
+function sourceId(origin: DeliveryOrigin): string {
+  switch (origin.kind) {
+    case 'CAMPAIGN':
+      return origin.broadcastId;
+    case 'SEQUENCE':
+      return origin.sequenceId;
+    case 'WORKFLOW':
+      return origin.workflowId;
+  }
 }
 
 function originId(origin: DeliveryOrigin): string {
@@ -146,6 +172,7 @@ export const prismaDeliveryLog: DeliveryLog = {
         contactId,
         origin: origin.kind,
         originId: originId(origin),
+        inboxProvider: inboxProviderOf(toEmail),
       },
       select: { id: true },
     });
@@ -176,6 +203,7 @@ export async function openOutbox(): Promise<Outbox> {
     baseUrl: APP_URL,
     trackOpens: settings.trackOpens !== false,
     trackClicks: settings.trackClicks !== false,
+    companyName: settings.companyName,
     senderAddress: formatSenderAddress(settings.companyName, settings.companyAddress),
     headerLogo: emailHeaderLogo(APP_URL, brand, settings.companyName || settings.fromName || ''),
   });
@@ -204,11 +232,19 @@ export function recipientFromContact(contact: {
  * Records an open reported by the tracking pixel. Handles new EmailLog ids and
  * legacy BroadcastRecipient ids from emails sent before this module existed.
  */
-export async function recordOpen(trackingId: string): Promise<void> {
+export async function recordOpen(trackingId: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, origin: true, originId: true, contactId: true },
+    select: { id: true, openedAt: true, machineOpenAt: true, origin: true, originId: true, contactId: true, createdAt: true, deliveredAt: true },
   });
+
+  // A scanner or a fetch right after sending is not a reader: note it and count nothing.
+  if (signal && isLikelyMachine({ userAgent: signal.userAgent, sentAt: log?.createdAt ?? new Date(0), deliveredAt: log?.deliveredAt ?? null, now: signal.now })) {
+    if (log && !log.openedAt && !log.machineOpenAt) {
+      await db.emailLog.update({ where: { id: log.id }, data: { machineOpenAt: new Date() } });
+    }
+    return;
+  }
 
   let contactId: string | null = null;
   let broadcastRecipientId: string | null = null;
@@ -257,12 +293,17 @@ export async function recordOpen(trackingId: string): Promise<void> {
  * Records the first click on a tracked link in an email. Later clicks on the same
  * email are not counted again, so click counts mean "people who clicked".
  */
-export async function recordClick(trackingId: string, url?: string): Promise<void> {
+export async function recordClick(trackingId: string, url?: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true },
+    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true, createdAt: true, deliveredAt: true },
   });
   if (!log) return;
+
+  // A scanner clicking every link is kept apart: one flagged row, no counters, no engagement, no implied open.
+  const machine = signal
+    ? isLikelyMachine({ userAgent: signal.userAgent, sentAt: log.createdAt, deliveredAt: log.deliveredAt, now: signal.now })
+    : false;
 
   // Every click is kept, with its link, for the per-link report.
   if (url) {
@@ -281,6 +322,7 @@ export async function recordClick(trackingId: string, url?: string): Promise<voi
           url: url.slice(0, 2000),
           broadcastId,
           sequenceEmailId: log.origin === 'SEQUENCE' ? log.originId : null,
+          machine,
         },
       });
     } catch (error) {
@@ -288,7 +330,7 @@ export async function recordClick(trackingId: string, url?: string): Promise<voi
     }
   }
 
-  if (log.clickedAt) return;
+  if (machine || log.clickedAt) return;
 
   // A click proves the email was opened, even when the reader's mail app blocks the open pixel.
   if (!log.openedAt) {

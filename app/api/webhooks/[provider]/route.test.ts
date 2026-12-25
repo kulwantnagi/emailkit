@@ -10,7 +10,7 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/lib/email/bounces', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/email/bounces')>()),
-  recordDeliveryProblem: vi.fn(async () => {}),
+  recordDeliveryEvent: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/email/webhook-auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/email/webhook-auth')>()),
@@ -18,7 +18,7 @@ vi.mock('@/lib/email/webhook-auth', async (importOriginal) => ({
 }));
 
 import { POST } from './route';
-import { recordDeliveryProblem } from '@/lib/email/bounces';
+import { recordDeliveryEvent } from '@/lib/email/bounces';
 import { webhookToken } from '@/lib/email/links';
 
 const call = (provider: string, body: unknown, opts: { token?: string; headers?: Record<string, string> } = {}) =>
@@ -34,7 +34,7 @@ const call = (provider: string, body: unknown, opts: { token?: string; headers?:
 describe('POST /api/webhooks/[provider]', () => {
   beforeEach(() => {
     process.env.AUTH_SECRET = 'test-secret-for-webhooks';
-    vi.mocked(recordDeliveryProblem).mockClear();
+    vi.mocked(recordDeliveryEvent).mockClear();
     resendSecret.mockReturnValue(null);
     snsSigned.mockResolvedValue(true);
   });
@@ -42,7 +42,7 @@ describe('POST /api/webhooks/[provider]', () => {
   it('rejects Brevo calls without the right token', async () => {
     expect((await call('brevo', { event: 'hard_bounce', email: 'a@x.co' })).status).toBe(401);
     expect((await call('brevo', { event: 'hard_bounce', email: 'a@x.co' }, { token: 'wrong-token-value-0000a' })).status).toBe(401);
-    expect(recordDeliveryProblem).not.toHaveBeenCalled();
+    expect(recordDeliveryEvent).not.toHaveBeenCalled();
   });
 
   it('records a Brevo hard bounce when the token comes in the Authorization header', async () => {
@@ -52,7 +52,7 @@ describe('POST /api/webhooks/[provider]', () => {
       { headers: { authorization: `Bearer ${webhookToken()}` } }
     );
     expect(await res.json()).toEqual({ success: true, recorded: 1 });
-    expect(recordDeliveryProblem).toHaveBeenCalledWith({ email: 'a@x.co', kind: 'hard_bounce', reason: 'gone', messageId: undefined });
+    expect(recordDeliveryEvent).toHaveBeenCalledWith({ email: 'a@x.co', kind: 'hard_bounce', reason: 'gone', messageId: undefined });
     // The older form, with the token in the address, still works.
     expect((await call('brevo', { event: 'spam', email: 'b@x.co' }, { token: webhookToken() })).status).toBe(200);
   });
@@ -69,10 +69,10 @@ describe('POST /api/webhooks/[provider]', () => {
     const headers = { 'svix-id': 'msg_1', 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` };
 
     expect((await call('resend', body, { headers })).status).toBe(200);
-    expect(recordDeliveryProblem).toHaveBeenCalledTimes(1);
+    expect(recordDeliveryEvent).toHaveBeenCalledTimes(1);
     expect((await call('resend', body.replace('a@x.co', 'victim@x.co'), { headers })).status).toBe(401);
     expect((await call('resend', body, { token: webhookToken() })).status).toBe(401);
-    expect(recordDeliveryProblem).toHaveBeenCalledTimes(1);
+    expect(recordDeliveryEvent).toHaveBeenCalledTimes(1);
   });
 
   it('records an SES complaint only when the token matches and Amazon signed the message', async () => {
@@ -85,12 +85,12 @@ describe('POST /api/webhooks/[provider]', () => {
     expect((await call('ses', body)).status).toBe(401);
     snsSigned.mockResolvedValue(false);
     expect((await call('ses', body, { token: webhookToken() })).status).toBe(401);
-    expect(recordDeliveryProblem).not.toHaveBeenCalled();
+    expect(recordDeliveryEvent).not.toHaveBeenCalled();
 
     snsSigned.mockResolvedValue(true);
     const res = await call('ses', body, { token: webhookToken() });
     expect((await res.json()).recorded).toBe(1);
-    expect(vi.mocked(recordDeliveryProblem).mock.calls[0][0]).toMatchObject({ email: 'a@x.co', kind: 'complaint' });
+    expect(vi.mocked(recordDeliveryEvent).mock.calls[0][0]).toMatchObject({ email: 'a@x.co', kind: 'complaint' });
   });
 
   it('will not fetch an SNS confirmation address that is not Amazon', async () => {

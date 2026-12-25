@@ -4,15 +4,16 @@ vi.mock('@/lib/db', () => ({
   db: {
     emailSetting: { findUnique: vi.fn(), updateMany: vi.fn() },
     emailLog: { groupBy: vi.fn(), count: vi.fn() },
+    broadcast: { count: vi.fn(async () => 0) },
   },
 }));
-vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
+vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn(), resolveAlertsOfKind: vi.fn() }));
 vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
 
 import { db } from '@/lib/db';
 import { logAuditEvent } from '@/lib/audit/audit-logger';
 import { raiseAlert, resolveAlert } from './alerts';
-import { evaluateSendingStop, instanceCounts, liftSendingStop, sendingStopped } from './sending-stop';
+import { evaluateSendingStop, instanceCounts, liftSendingStop, sendingStopped, stopSending } from './sending-stop';
 
 const mocked = db as any;
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -32,7 +33,7 @@ function logs(byStatus: Record<string, number>, unsubscribed = 0) {
   mocked.emailLog.groupBy.mockResolvedValue(
     Object.entries(byStatus).map(([status, n]) => ({ status, _count: { _all: n } }))
   );
-  mocked.emailLog.count.mockResolvedValue(unsubscribed);
+  mocked.emailLog.count.mockImplementation(async (args: any) => (args.where.refusedAt ? 0 : unsubscribed));
 }
 
 beforeEach(() => {
@@ -48,6 +49,16 @@ describe('instanceCounts', () => {
     expect(counts).toEqual({ sent: 100, bounced: 8, complained: 2, refused: 0, unsubscribed: 4 });
     const where = mocked.emailLog.groupBy.mock.calls[0][0].where;
     expect(where.createdAt.gte.getTime()).toBe(NOW.getTime() - 7 * DAY);
+  });
+});
+
+describe('instanceCounts and refusals', () => {
+  it('splits BOUNCED by refusedAt: refusals are not bounces', async () => {
+    mocked.emailLog.groupBy.mockResolvedValue([{ status: 'SENT', _count: { _all: 90 } }, { status: 'BOUNCED', _count: { _all: 7 } }]);
+    mocked.emailLog.count.mockImplementation(async (args: any) => (args.where.refusedAt ? 3 : 0));
+    const counts = await instanceCounts(7, NOW);
+    expect(mocked.emailLog.groupBy.mock.calls[0][0].where.refusedAt).toBeNull();
+    expect(counts).toEqual({ sent: 100, bounced: 7, complained: 0, refused: 3, unsubscribed: 0 });
   });
 });
 
@@ -123,5 +134,32 @@ describe('liftSendingStop', () => {
     expect(call.data.sendingStopLiftedAt).toBeInstanceOf(Date);
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'SENDING_STOP_LIFTED', actorId: 'u1', actorEmail: 'a@x.co' }));
     expect(resolveAlert).toHaveBeenCalledWith('sending_stopped');
+  });
+});
+
+describe('stopSending', () => {
+  it('sets the stop with the reason only when it is off', async () => {
+    await expect(stopSending('Gmail spam rate of 0.40% (limit 0.30%)', NOW)).resolves.toBe(true);
+    expect(mocked.emailSetting.updateMany).toHaveBeenCalledWith({
+      where: { id: 'default', sendingStoppedAt: null },
+      data: { sendingStoppedAt: NOW, sendingStoppedReason: 'Gmail spam rate of 0.40% (limit 0.30%)' },
+    });
+    mocked.emailSetting.updateMany.mockResolvedValue({ count: 0 });
+    await expect(stopSending('again', NOW)).resolves.toBe(false);
+  });
+});
+
+describe('stopSending for a Postmaster figure', () => {
+  it('records the figure date with the stop', async () => {
+    await stopSending('Gmail spam rate of 0.40% (limit 0.30%)', NOW, '2026-12-23');
+    expect(mocked.emailSetting.updateMany).toHaveBeenCalledWith({
+      where: { id: 'default', sendingStoppedAt: null },
+      data: { sendingStoppedAt: NOW, sendingStoppedReason: 'Gmail spam rate of 0.40% (limit 0.30%)', stoppedForPostmasterDate: '2026-12-23' },
+    });
+  });
+
+  it('a lift keeps the figure date', async () => {
+    await liftSendingStop('u1');
+    expect(mocked.emailSetting.updateMany.mock.calls[0][0].data).not.toHaveProperty('stoppedForPostmasterDate');
   });
 });

@@ -9,12 +9,12 @@ import {
   parseBrevoEvent,
   parseResendEvent,
   parseSesEvent,
-  recordDeliveryProblem,
-  type DeliveryProblem,
+  recordDeliveryEvent,
+  type DeliveryEvent,
 } from '@/lib/email/bounces';
 
 /**
- * Bounce and spam-complaint notifications from the email provider.
+ * Delivery, delay, rejection, bounce and spam-complaint notifications from the email provider.
  *
  *   /api/webhooks/brevo    Brevo does not sign its calls. The token is sent in the
  *                          Authorization header (or, as a fallback, ?token= in the address).
@@ -59,7 +59,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ prov
     throw new HttpError(400, 'Invalid JSON body');
   }
 
-  let problems: DeliveryProblem[] = [];
+  let problems: DeliveryEvent[] = [];
 
   if (provider === 'brevo') {
     problems = parseBrevoEvent(body);
@@ -88,10 +88,10 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ prov
   let recorded = 0;
   for (const problem of problems.slice(0, 100)) {
     try {
-      await recordDeliveryProblem(problem);
+      await recordDeliveryEvent(problem);
       recorded++;
     } catch (error) {
-      console.error('Could not record a delivery problem:', error);
+      console.error('Could not record a delivery event:', error);
     }
   }
 

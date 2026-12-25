@@ -8,6 +8,8 @@
     "nodejs_compat"
   ],
   "workers_dev": true,
+  // Secrets (set with `npx wrangler secret put NAME`, never in this file): AUTH_SECRET, CRON_SECRET, VAULT_KEY.
+  // Optional, for the Gmail spam rate from Google Postmaster Tools: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
   // Every minute: sequence drips and delayed automation steps (needs the CRON_SECRET worker secret)
   "triggers": {
     "crons": ["* * * * *"]
