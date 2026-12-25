@@ -67,14 +67,22 @@ export async function evaluateSendingStop(now: Date = new Date()): Promise<RateV
   if (!verdict) return null;
 
   const reason = describeVerdict(verdict);
+  if (await stopSending(reason, now)) {
+    await raiseAlert('sending_stopped', ALERT_KEY, `All marketing sending is stopped. ${reason} over the last 7 days.`);
+  }
+  return verdict;
+}
+
+/**
+ * Turns the instance stop on with this reason. Returns false when it was already on (the first
+ * reason is kept). Shared by the 7-day rate check and the Gmail Postmaster check.
+ */
+export async function stopSending(reason: string, now: Date = new Date()): Promise<boolean> {
   const stopped = await db.emailSetting.updateMany({
     where: { id: SETTING_ID, sendingStoppedAt: null },
     data: { sendingStoppedAt: now, sendingStoppedReason: reason },
   });
-  if (stopped.count > 0) {
-    await raiseAlert('sending_stopped', ALERT_KEY, `All marketing sending is stopped. ${reason} over the last 7 days.`);
-  }
-  return verdict;
+  return stopped.count > 0;
 }
 
 /** Lifts the stop. Emails sent before this moment no longer count toward the next check. */

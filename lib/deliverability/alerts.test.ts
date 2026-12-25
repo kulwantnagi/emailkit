@@ -119,6 +119,9 @@ describe('raiseAlert', () => {
     expect(send.mock.calls[0][0].html).toContain('/settings/delivery');
     send.mockClear();
     await raise('postmaster_spam:x.co', 'Spam', 'postmaster_spam');
+    expect(send.mock.calls[0][0].html).toContain('/settings/delivery"');
+    send.mockClear();
+    await raise('blocklist:x', 'Listed', 'blocklist');
     expect(send.mock.calls[0][0].html).toMatch(/href="[^"]*\/"/);
   });
 

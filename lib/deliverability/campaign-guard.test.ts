@@ -10,7 +10,7 @@ vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
 
 import { db } from '@/lib/db';
 import { raiseAlert } from './alerts';
-import { campaignCounts, checkCampaignHealth, countsWhere } from './campaign-guard';
+import { campaignCounts, checkCampaignHealth, countsWhere, pauseSendingCampaigns } from './campaign-guard';
 
 const mocked = db as any;
 const row = (o: Record<string, unknown> = {}) => [{ sent: 0, bounced: 0, complained: 0, unsubscribed: 0, refused: 0, ...o }];
@@ -104,5 +104,17 @@ describe('checkCampaignHealth', () => {
     mocked.broadcast.updateMany.mockResolvedValue({ count: 0 });
     await checkCampaignHealth('b1');
     expect(raiseAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('pauseSendingCampaigns', () => {
+  it('moves only SENDING campaigns to PAUSED with the reason', async () => {
+    mocked.broadcast.updateMany.mockResolvedValue({ count: 3 });
+    const at = new Date('2026-12-25T06:00:00Z');
+    await expect(pauseSendingCampaigns('Gmail spam rate of 0.10% (limit 0.08%)', at)).resolves.toBe(3);
+    expect(mocked.broadcast.updateMany).toHaveBeenCalledWith({
+      where: { status: 'SENDING' },
+      data: { status: 'PAUSED', pausedAt: at, pausedReason: 'Gmail spam rate of 0.10% (limit 0.08%)' },
+    });
   });
 });

@@ -42,6 +42,13 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Automatic batch size (Amazon SES).** Settings → Delivery → Emails per minute. Automatic reads your SES account (`ses:GetAccount`) on every tick: one tick sends up to 80% of your SES send rate for 40 seconds (e.g. 448 at 14/s), capped by what is left of your 24-hour quota and at 2,000, with the sends spaced at the same 80% of the rate. When the daily quota is used up, campaigns wait and Settings → Delivery says so. If EmailKit can't read the account it sends 40 a minute. Choose "A fixed number" (1 to 500) to set the size yourself; other providers send 40 a minute unless you set a number.
 
+**Gmail spam rate (Google Postmaster Tools).** Once a day at 06:00 UTC EmailKit reads the spam rate Gmail reports for your From domain. At 0.08% or more, every sending campaign pauses; at 0.30% or more, all marketing sending stops (as above). If Google can't be read, the error shows in Settings → Delivery and sending is left as it was. To set it up:
+
+1. Verify your sending domain in [Postmaster Tools](https://postmaster.google.com) with a Google account.
+2. In Google Cloud, enable the Gmail Postmaster Tools API and create an OAuth client ID of type *Web application*. Add the redirect URI `<APP_URL>/api/postmaster/callback`, where `<APP_URL>` is your `NEXT_PUBLIC_APP_URL` (e.g. `https://mail.example.com/api/postmaster/callback`).
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (on Cloudflare: `npx wrangler secret put GOOGLE_CLIENT_ID`, then the same for the secret), and redeploy.
+4. In Settings → Delivery → Gmail spam rate, an admin presses **Connect** and signs in with the Google account from step 1. EmailKit asks only for read access to traffic stats (`postmaster.traffic.readonly`) and keeps the refresh token encrypted.
+
 **Admin alerts.** A paused campaign or a sending stop is shown on the dashboard and emailed to every admin and super admin, once per event. The alert clears when the campaign is resumed or the stop is lifted.
 
 ---
@@ -218,6 +225,8 @@ UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "send
 | `AUTH_SECRET` | Session & token signing secret | *Required* |
 | `CRON_SECRET` | Bearer secret for `/api/cron/tick` | *Required* |
 | `VAULT_KEY` | Encryption key for stored provider API keys | *Required* |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID, for the Gmail spam rate from Postmaster Tools | — |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret for the same client | — |
 | `LOG_RETENTION_MONTHS` | Delete send logs, link clicks and finished campaigns' recipient rows older than this many months (campaign totals are kept). `0` keeps everything | `24` |
 | `UPLOADS_DIR` | Node servers only: folder for the logo and favicon uploaded in Settings. Keep it on a persistent volume. On Cloudflare they go to the `ASSETS_BUCKET` R2 bucket | the SQLite database's folder + `/uploads`, else `./data/uploads` |
 

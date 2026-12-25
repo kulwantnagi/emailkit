@@ -12,7 +12,7 @@ vi.mock('@/lib/audit/audit-logger', () => ({ logAuditEvent: vi.fn() }));
 import { db } from '@/lib/db';
 import { logAuditEvent } from '@/lib/audit/audit-logger';
 import { raiseAlert, resolveAlert } from './alerts';
-import { evaluateSendingStop, instanceCounts, liftSendingStop, sendingStopped } from './sending-stop';
+import { evaluateSendingStop, instanceCounts, liftSendingStop, sendingStopped, stopSending } from './sending-stop';
 
 const mocked = db as any;
 const NOW = new Date('2026-12-24T12:00:00Z');
@@ -133,5 +133,17 @@ describe('liftSendingStop', () => {
     expect(call.data.sendingStopLiftedAt).toBeInstanceOf(Date);
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'SENDING_STOP_LIFTED', actorId: 'u1', actorEmail: 'a@x.co' }));
     expect(resolveAlert).toHaveBeenCalledWith('sending_stopped');
+  });
+});
+
+describe('stopSending', () => {
+  it('sets the stop with the reason only when it is off', async () => {
+    await expect(stopSending('Gmail spam rate of 0.40% (limit 0.30%)', NOW)).resolves.toBe(true);
+    expect(mocked.emailSetting.updateMany).toHaveBeenCalledWith({
+      where: { id: 'default', sendingStoppedAt: null },
+      data: { sendingStoppedAt: NOW, sendingStoppedReason: 'Gmail spam rate of 0.40% (limit 0.30%)' },
+    });
+    mocked.emailSetting.updateMany.mockResolvedValue({ count: 0 });
+    await expect(stopSending('again', NOW)).resolves.toBe(false);
   });
 });

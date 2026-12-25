@@ -528,3 +528,16 @@ model DeliverabilityAlert {
 
   @@index([resolvedAt])
 }
+
+// Google Postmaster Tools link (R2.7). One row: the admin connects once with Google OAuth.
+// refreshToken is encrypted with encryptSecret (lib/crypto/vault.ts) and never leaves the server.
+// lastError holds a short sanitized message, never a token.
+model PostmasterConnection {
+  id           String    @id @default("default")
+  refreshToken String
+  domain       String
+  connectedAt  DateTime  @default(now())
+  lastReadAt   DateTime?
+  lastSpamRate Float?
+  lastError    String?
+}

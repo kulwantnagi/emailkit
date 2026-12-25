@@ -221,6 +221,114 @@ function SesBatchSize() {
   );
 }
 
+type PostmasterStatus = {
+  configured: boolean;
+  connected: boolean;
+  canConnect: boolean;
+  domain?: string;
+  lastSpamRate?: number | null;
+  lastReadAt?: string | null;
+  lastError?: string | null;
+};
+
+const POSTMASTER_OUTCOMES: Record<string, { ok: boolean; text: string }> = {
+  connected: { ok: true, text: 'Postmaster Tools is connected. EmailKit reads the spam rate every day at 06:00 UTC.' },
+  denied: { ok: false, text: 'Google access was not granted. Press Connect to try again.' },
+  invalid_state: { ok: false, text: 'The Google sign-in expired or was not started here. Press Connect to try again.' },
+  not_configured: { ok: false, text: 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET first.' },
+  no_domain: { ok: false, text: 'Save a From address first. Its domain is the one EmailKit reads.' },
+  error: { ok: false, text: 'Could not connect to Google. Press Connect to try again.' },
+};
+
+/** Gmail's spam rate from Google Postmaster Tools, read once a day. */
+function GmailSpamRate() {
+  const [status, setStatus] = useState<PostmasterStatus | null>(null);
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const key = new URLSearchParams(window.location.search).get('postmaster');
+    if (key && POSTMASTER_OUTCOMES[key]) setOutcome(POSTMASTER_OUTCOMES[key]);
+    fetch('/api/postmaster/status')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setStatus(json.data);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <Card
+      title="Gmail spam rate"
+      description="Read daily from Google Postmaster Tools. At 0.08% sending campaigns pause; at 0.30% all marketing sending stops."
+    >
+      {outcome && (
+        <div
+          role="status"
+          className={`mb-3 p-3.5 rounded-2xl text-xs flex items-start gap-2 ${
+            outcome.ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+          }`}
+        >
+          {outcome.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
+          <span className="break-words min-w-0">{outcome.text}</span>
+        </div>
+      )}
+      {!status ? (
+        <p className="text-xs text-stone-500">Loading…</p>
+      ) : !status.configured ? (
+        <p className="text-xs text-stone-500 leading-relaxed">
+          Not set up. Add a Google OAuth client as <span className="font-mono">GOOGLE_CLIENT_ID</span> and{' '}
+          <span className="font-mono">GOOGLE_CLIENT_SECRET</span>, then connect here. The README has the steps.
+        </p>
+      ) : !status.connected ? (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="text-xs text-stone-500 leading-relaxed flex-1">
+            Not connected. Verify your sending domain in Postmaster Tools first, then sign in with that Google account.
+          </p>
+          {status.canConnect ? (
+            <a href="/api/postmaster/connect" className={SECONDARY_BUTTON}>
+              Connect Google Postmaster Tools
+            </a>
+          ) : (
+            <p className="text-xs text-stone-500">An admin can connect it.</p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2 text-sm text-stone-700">
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <dt className="text-xs text-stone-500">Domain</dt>
+              <dd className="font-mono break-all">{status.domain}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-stone-500">Spam rate</dt>
+              <dd>{status.lastSpamRate == null ? 'Not read yet' : `${(status.lastSpamRate * 100).toFixed(2)}%`}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-stone-500">Last read</dt>
+              <dd>{status.lastReadAt ? new Date(status.lastReadAt).toLocaleString() : 'Not yet'}</dd>
+            </div>
+          </dl>
+          {status.lastError && (
+            <p role="status" className="text-xs text-amber-700 flex items-start gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span className="break-words min-w-0">Last read failed: {status.lastError}</span>
+            </p>
+          )}
+          {status.canConnect && (
+            <a href="/api/postmaster/connect" className="text-xs text-stone-500 underline hover:text-stone-800">
+              Connect again
+            </a>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function DeliverySettingsPage() {
   const { form, errors, update, save } = useSettings();
 
@@ -309,6 +417,7 @@ export default function DeliverySettingsPage() {
       </form>
       <SaveBar always />
       <TestEmail />
+      <GmailSpamRate />
     </>
   );
 }

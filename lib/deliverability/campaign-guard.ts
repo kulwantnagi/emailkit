@@ -103,6 +103,18 @@ export async function checkCampaignHealth(broadcastId: string): Promise<RateVerd
   return verdict;
 }
 
+/**
+ * Pauses every SENDING campaign with this reason (the Gmail Postmaster check). Campaigns in any
+ * other status are left alone. Returns how many were paused.
+ */
+export async function pauseSendingCampaigns(reason: string, now: Date = new Date()): Promise<number> {
+  const paused = await db.broadcast.updateMany({
+    where: { status: 'SENDING' },
+    data: { status: 'PAUSED', pausedAt: now, pausedReason: reason },
+  });
+  return paused.count;
+}
+
 /** For webhook and unsubscribe handlers: a failed health check must never fail the request that triggered it. */
 export async function checkCampaignHealthQuietly(broadcastId: string): Promise<void> {
   try {
