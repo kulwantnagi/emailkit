@@ -35,7 +35,7 @@ describe('recordDeliveryProblem with soft bounces', () => {
     mocked.emailLog.count.mockResolvedValue(2);
     await recordDeliveryProblem(soft);
 
-    expect(mocked.emailLog.update).toHaveBeenCalledWith({ where: { id: 'log1' }, data: { error: 'Soft bounce: MailboxFull', bounceKind: 'other' } });
+    expect(mocked.emailLog.update).toHaveBeenCalledWith({ where: { id: 'log1' }, data: { error: 'Soft bounce: MailboxFull', bounceKind: 'mailbox_full' } });
     expect(mocked.contact.updateMany).not.toHaveBeenCalled();
     expect(suppress).not.toHaveBeenCalled();
   });

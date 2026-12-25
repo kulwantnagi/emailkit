@@ -24,6 +24,9 @@ describe('classifyBounce', () => {
   it('rate_limited wins over unsolicited', () => {
     expect(classifyBounce('421-4.7.28 Gmail has detected an unusual rate of unsolicited mail').kind).toBe('rate_limited');
   });
+  it('MailboxFull without a space is mailbox_full', () => {
+    expect(classifyBounce('MailboxFull').kind).toBe('mailbox_full');
+  });
   it('abandoned', () => {
     expect(classifyBounce('550 The account has been disabled').kind).toBe('abandoned');
   });
@@ -48,6 +51,9 @@ describe('safeReason', () => {
   });
   it('strips IPv6', () => {
     expect(safeReason('from 2001:db8::ff00:42:8329 blocked')).not.toMatch(/2001/);
+  });
+  it('keeps a time like 10:30:15', () => {
+    expect(safeReason('Delayed at 10:30:15 retry')).toBe('Delayed at 10:30:15 retry');
   });
   it('caps at 160 characters', () => {
     expect(safeReason('word '.repeat(100))!.length).toBeLessThanOrEqual(160);

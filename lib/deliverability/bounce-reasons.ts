@@ -20,7 +20,7 @@ const PATTERNS: Array<[Exclude<BounceKind, 'blocklist' | 'other'>, RegExp]> = [
   ['rate_limited', /4\.7\.28|421-4\.7\.0|rate limited|too many|try again later|temporarily deferred/i],
   ['unsolicited', /5\.7\.1.*(unsolicited|spam)|550-5\.7\.1|policy reasons|bulk mail|message has been blocked|considered spam/i],
   ['abandoned', /inactive|disabled|abandoned|no longer (active|available)|account (has been )?suspended|mailbox unavailable.*inactive/i],
-  ['mailbox_full', /5\.2\.2|4\.2\.2|mailbox (is )?full|over quota|quota exceeded|insufficient storage/i],
+  ['mailbox_full', /5\.2\.2|4\.2\.2|mailbox\s*(is\s+)?full|over quota|quota exceeded|insufficient storage/i],
   ['no_such_user', /5\.1\.1|user unknown|no such user|does not exist|recipient not found|invalid recipient|address rejected/i],
 ];
 
@@ -42,13 +42,20 @@ export function bounceKindValue(text: string): string {
 
 const MAX_REASON = 160;
 
+/** An IPv6 address has `::`, or 4+ groups with a letter a-f or a group longer than 2 characters. A time like 10:30:15 does not. */
+function isIPv6(candidate: string): boolean {
+  if (candidate.includes('::')) return true;
+  const groups = candidate.split(':');
+  return groups.length >= 4 && (/[a-f]/i.test(candidate) || groups.some((g) => g.length > 2));
+}
+
 export function safeReason(text: string): string | null {
   const cleaned = (text || '')
     .replace(/[^\s<>"']+@[^\s<>"']+/g, ' ') // email addresses
     .replace(/(?:https?:\/\/|www\.)\S+/gi, ' ') // links
     .replace(/(^|\s)\/[\w./%~+-]+/g, ' ') // url paths
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, ' ') // IPv4
-    .replace(/\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/gi, ' ') // IPv6
+    .replace(/(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}/gi, (m) => (isIPv6(m) ? ' ' : m)) // IPv6
     .replace(/[A-Za-z0-9_-]{24,}/g, ' ') // keys and tokens
     .replace(/<\s*>|\[\s*\]|\(\s*\)/g, ' ')
     .replace(/\s+/g, ' ')

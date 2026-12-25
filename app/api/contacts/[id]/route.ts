@@ -173,10 +173,13 @@ async function handleGET(
   // Sort chronologically (newest first)
   activities.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+  // The relation carries the provider's raw error text; the scrubbed version is in `activities`.
+  const { broadcastRecipients: _raw, ...safeContact } = contact;
+
   return NextResponse.json({
     success: true,
     data: {
-      ...contact,
+      ...safeContact,
       stats: {
         totalSent,
         totalDelivered,
