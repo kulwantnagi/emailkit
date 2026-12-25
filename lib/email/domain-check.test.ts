@@ -156,6 +156,14 @@ describe('Amazon SES data', () => {
     expect(result.account.detail).toContain('PROBATION');
   });
 
+  it('paused sending fails the account, even when HEALTHY', async () => {
+    const result = await check({ identity, account: { ...account, sendingEnabled: false } });
+    expect(result.account).toMatchObject({
+      state: 'fail',
+      detail: 'Amazon SES has paused sending for this account. Check the account dashboard in the SES console.',
+    });
+  });
+
   it('identity error leaves DKIM unknown', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = await check({ identity: { error: 'Amazon SES Boom: secret arn:aws:iam::123' }, account });

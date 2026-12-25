@@ -116,8 +116,11 @@ function sesChecks(domain: string, { identity, account }: SesData) {
         `Amazon SES marks this account as ${account.enforcementStatus || 'not healthy'}. Check the reputation page in the SES console.`
       );
     }
+    if (!account.sendingEnabled) {
+      problems.push('Amazon SES has paused sending for this account. Check the account dashboard in the SES console.');
+    }
     status = problems.length
-      ? item('account', 'SES account', 'fail', problems.join('. '))
+      ? item('account', 'SES account', 'fail', problems.map((p, i) => (i < problems.length - 1 && !p.endsWith('.') ? `${p}.` : p)).join(' '))
       : item('account', 'SES account', 'pass', 'Production access is on and the account is healthy.');
   }
 
