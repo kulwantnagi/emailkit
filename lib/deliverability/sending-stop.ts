@@ -22,15 +22,17 @@ async function windowStart(days: number, now: Date): Promise<Date> {
 
 /**
  * Counts every email in the log over the window, by the same rule as the campaign counts
- * (status lists shared through SENT_STATUSES). `refused` stays 0 until refusals are recorded.
+ * (status lists shared through SENT_STATUSES). A refusal (refusedAt set) is a BOUNCED email that counts as
+ * `refused` and not as `bounced`; it is still sent.
  */
 export async function instanceCounts(days = 7, now: Date = new Date()): Promise<RateCounts> {
   const where = { createdAt: { gte: await windowStart(days, now) } };
-  const [byStatus, unsubscribed] = await Promise.all([
-    db.emailLog.groupBy({ by: ['status'], where, _count: { _all: true } }),
+  const [byStatus, refused, unsubscribed] = await Promise.all([
+    db.emailLog.groupBy({ by: ['status'], where: { ...where, refusedAt: null }, _count: { _all: true } }),
+    db.emailLog.count({ where: { ...where, refusedAt: { not: null } } }),
     db.emailLog.count({ where: { ...where, unsubscribedAt: { not: null } } }),
   ]);
-  const counts: RateCounts = { sent: 0, bounced: 0, complained: 0, refused: 0, unsubscribed };
+  const counts: RateCounts = { sent: refused, bounced: 0, complained: 0, refused, unsubscribed };
   for (const row of byStatus) {
     const n = row._count._all;
     if (SENT.has(row.status)) counts.sent += n;

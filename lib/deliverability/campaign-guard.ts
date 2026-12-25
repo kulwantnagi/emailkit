@@ -5,8 +5,8 @@ import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from '
 /**
  * Counts campaign emails the way the deliverability limits are judged.
  * sent = SENT, BOUNCED or COMPLAINED (a bounce or complaint was first a send);
- * bounced, complained = those statuses; unsubscribed = the reader unsubscribed from that email.
- * `refused` stays 0 until provider refusals are recorded.
+ * bounced = BOUNCED without refusedAt; refused = refusedAt set (refused as unsolicited, so a refusal is not also a bounce);
+ * complained = COMPLAINED; unsubscribed = the reader unsubscribed from that email.
  */
 /** An email that was sent: a bounce or complaint was first a send. Shared by the campaign and instance counts. */
 export const SENT_STATUSES = ['SENT', 'BOUNCED', 'COMPLAINED'] as const;
@@ -55,8 +55,9 @@ export async function countCampaignEmails(scope: CountScope): Promise<RateCounts
   const rows = await db.$queryRawUnsafe<Array<Record<string, unknown>>>(
     `SELECT
        SUM(CASE WHEN l."status" IN (${SENT_STATUSES.map((status) => `'${status}'`).join(', ')}) THEN 1 ELSE 0 END) AS sent,
-       SUM(CASE WHEN l."status" = 'BOUNCED' THEN 1 ELSE 0 END) AS bounced,
+       SUM(CASE WHEN l."status" = 'BOUNCED' AND l."refusedAt" IS NULL THEN 1 ELSE 0 END) AS bounced,
        SUM(CASE WHEN l."status" = 'COMPLAINED' THEN 1 ELSE 0 END) AS complained,
+       SUM(CASE WHEN l."refusedAt" IS NOT NULL THEN 1 ELSE 0 END) AS refused,
        SUM(CASE WHEN l."unsubscribedAt" IS NOT NULL THEN 1 ELSE 0 END) AS unsubscribed
      ${from}`,
     ...params
@@ -67,7 +68,7 @@ export async function countCampaignEmails(scope: CountScope): Promise<RateCounts
     sent: n(row.sent),
     bounced: n(row.bounced),
     complained: n(row.complained),
-    refused: 0,
+    refused: n(row.refused),
     unsubscribed: n(row.unsubscribed),
   };
 }

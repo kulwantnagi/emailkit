@@ -32,7 +32,7 @@ function logs(byStatus: Record<string, number>, unsubscribed = 0) {
   mocked.emailLog.groupBy.mockResolvedValue(
     Object.entries(byStatus).map(([status, n]) => ({ status, _count: { _all: n } }))
   );
-  mocked.emailLog.count.mockResolvedValue(unsubscribed);
+  mocked.emailLog.count.mockImplementation(async (args: any) => (args.where.refusedAt ? 0 : unsubscribed));
 }
 
 beforeEach(() => {
@@ -48,6 +48,16 @@ describe('instanceCounts', () => {
     expect(counts).toEqual({ sent: 100, bounced: 8, complained: 2, refused: 0, unsubscribed: 4 });
     const where = mocked.emailLog.groupBy.mock.calls[0][0].where;
     expect(where.createdAt.gte.getTime()).toBe(NOW.getTime() - 7 * DAY);
+  });
+});
+
+describe('instanceCounts and refusals', () => {
+  it('splits BOUNCED by refusedAt: refusals are not bounces', async () => {
+    mocked.emailLog.groupBy.mockResolvedValue([{ status: 'SENT', _count: { _all: 90 } }, { status: 'BOUNCED', _count: { _all: 7 } }]);
+    mocked.emailLog.count.mockImplementation(async (args: any) => (args.where.refusedAt ? 3 : 0));
+    const counts = await instanceCounts(7, NOW);
+    expect(mocked.emailLog.groupBy.mock.calls[0][0].where.refusedAt).toBeNull();
+    expect(counts).toEqual({ sent: 100, bounced: 7, complained: 0, refused: 3, unsubscribed: 0 });
   });
 });
 

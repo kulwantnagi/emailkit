@@ -13,7 +13,7 @@ import { raiseAlert } from './alerts';
 import { campaignCounts, checkCampaignHealth, countsWhere } from './campaign-guard';
 
 const mocked = db as any;
-const row = (o: Record<string, unknown> = {}) => [{ sent: 0, bounced: 0, complained: 0, unsubscribed: 0, ...o }];
+const row = (o: Record<string, unknown> = {}) => [{ sent: 0, bounced: 0, complained: 0, unsubscribed: 0, refused: 0, ...o }];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -22,9 +22,9 @@ beforeEach(() => {
 
 describe('campaignCounts', () => {
   it('counts sent, bounced, complained and unsubscribed in one query, as numbers', async () => {
-    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: BigInt(200), bounced: BigInt(6), complained: 1, unsubscribed: BigInt(2) }));
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: BigInt(200), bounced: BigInt(6), complained: 1, refused: BigInt(3), unsubscribed: BigInt(2) }));
     const counts = await campaignCounts('b1');
-    expect(counts).toEqual({ sent: 200, bounced: 6, complained: 1, refused: 0, unsubscribed: 2 });
+    expect(counts).toEqual({ sent: 200, bounced: 6, complained: 1, refused: 3, unsubscribed: 2 });
     expect(mocked.$queryRawUnsafe).toHaveBeenCalledTimes(1);
     const [sql, ...params] = mocked.$queryRawUnsafe.mock.calls[0];
     expect(sql).toMatch(/FROM "BroadcastRecipient" r CROSS JOIN "EmailLog" l/);
@@ -59,6 +59,20 @@ describe('checkCampaignHealth', () => {
     // The running batch owns the lock; pausing must not free it for a second batch.
     expect(call.data).not.toHaveProperty('lockedUntil');
     expect(raiseAlert).toHaveBeenCalledWith('campaign_paused', 'campaign_paused:b1', expect.stringContaining('Bounce rate'));
+  });
+
+  it('pauses past 2% refusals with at least 10', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: null });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 400, refused: 12 }));
+    const verdict = await checkCampaignHealth('b1');
+    expect(verdict).toMatchObject({ level: 'pause', metric: 'refusal' });
+    expect(mocked.broadcast.updateMany.mock.calls[0][0].data.status).toBe('PAUSED');
+  });
+
+  it('does not pause on fewer than 10 refusals', async () => {
+    mocked.broadcast.findUnique.mockResolvedValue({ status: 'SENDING', pauseOverrideAt: null });
+    mocked.$queryRawUnsafe.mockResolvedValue(row({ sent: 100, refused: 9 }));
+    expect(await checkCampaignHealth('b1')).toBeNull();
   });
 
   it('leaves a healthy campaign alone', async () => {

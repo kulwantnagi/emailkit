@@ -46,6 +46,17 @@ describe.skipIf(!database)('campaign counts on real SQLite', () => {
     database.exec(`INSERT INTO "Broadcast"(id,title,subject,htmlContent,updatedAt) VALUES ('b2','t','s','h',0)`);
     recipient.run('r-other', 'b2', 'o@x.co');
     log.run('l-other', 'o@x.co', 's', 'SENT', 'CAMPAIGN', 'r-other', T, null);
+    // refusals: a bounce that is a refusal, and a SENT email that carries refusedAt (counts as refused, not bounced)
+    database.exec(`INSERT INTO "Broadcast"(id,title,subject,htmlContent,updatedAt) VALUES ('b3','t','s','h',0)`);
+    recipient.run('r-ref1', 'b3', 'ref1@x.co');
+    recipient.run('r-ref2', 'b3', 'ref2@x.co');
+    recipient.run('r-hard', 'b3', 'hard@x.co');
+    recipient.run('r-ok', 'b3', 'ok@x.co');
+    log.run('l-ref1', 'ref1@x.co', 's', 'BOUNCED', 'CAMPAIGN', 'r-ref1', T, null);
+    log.run('l-ref2', 'ref2@x.co', 's', 'BOUNCED', 'CAMPAIGN', 'r-ref2', T, null);
+    log.run('l-hard', 'hard@x.co', 's', 'BOUNCED', 'CAMPAIGN', 'r-hard', T, null);
+    log.run('l-ok', 'ok@x.co', 's', 'SENT', 'CAMPAIGN', 'r-ok', T, null);
+    database.exec(`UPDATE "EmailLog" SET refusedAt = ${T}, bounceKind = 'unsolicited' WHERE id IN ('l-ref1','l-ref2')`);
     log.run('l-seq', 's@x.co', 's', 'SENT', 'SEQUENCE', 'r-other', T, null);
   });
 
@@ -59,8 +70,13 @@ describe.skipIf(!database)('campaign counts on real SQLite', () => {
   });
 
   it('counts the whole instance without a broadcast filter', async () => {
-    expect((await countCampaignEmails({})).sent).toBe(7);
+    expect((await countCampaignEmails({})).sent).toBe(11);
     expect((await countCampaignEmails({ since: new Date(T + 1) })).sent).toBe(3);
+  });
+
+  it('a refused email is not counted in bounced; it is counted in refused and in sent', async () => {
+    expect(await campaignCounts('b3')).toMatchObject({ sent: 4, bounced: 1, refused: 2 });
+    expect(await campaignCounts('b1')).toMatchObject({ refused: 0 });
   });
 
   it('looks up both tables by index', () => {

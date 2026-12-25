@@ -198,6 +198,26 @@ async function recordProgress(event: DeliveryEvent): Promise<void> {
 }
 
 /**
+ * A refusal ("refused as unsolicited") is recorded on the email only: BOUNCED with refusedAt. The contact,
+ * the suppression list, the recipient row and the campaign's bounce count are left alone. The campaign's
+ * health is still checked, because refusals count toward the pause level.
+ */
+async function recordRefusal(
+  log: { id: string; origin: string | null; originId: string | null },
+  note: string,
+  bounceKind: string | undefined
+): Promise<void> {
+  const now = new Date();
+  const claimed = await db.emailLog.updateMany({
+    where: { id: log.id, bouncedAt: null },
+    data: { bouncedAt: now, refusedAt: now, status: 'BOUNCED', error: note, bounceKind },
+  });
+  if (claimed.count === 0 || log.origin !== 'CAMPAIGN' || !log.originId) return;
+  const recipient = await db.broadcastRecipient.findUnique({ where: { id: log.originId }, select: { broadcastId: true } });
+  if (recipient) await checkCampaignHealthQuietly(recipient.broadcastId);
+}
+
+/**
  * Applies one reported event.
  * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
  * - Complaint: the contact is unsubscribed and the address suppressed for good.
@@ -213,7 +233,10 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
     return;
   }
 
-  if (kind === 'hard_bounce') {
+  // Refused as unsolicited: about the sender's reputation, not the mailbox. The address stays deliverable.
+  const refusal = (kind === 'hard_bounce' || kind === 'soft_bounce') && bounceKindValue(reason) === 'unsolicited';
+
+  if (kind === 'hard_bounce' && !refusal) {
     await markBounced(email);
   } else if (kind === 'complaint') {
     await db.contact.updateMany({
@@ -241,12 +264,18 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : SOFT_BOUNCE_NOTE}: ${reason}`.slice(0, 500);
   // Complaints get no bounceKind.
   const bounceKind = kind === 'complaint' ? undefined : bounceKindValue(reason);
+  if (refusal) {
+    await recordRefusal(log, note, bounceKind);
+    return;
+  }
   if (kind === 'soft_bounce') {
     await db.emailLog.update({ where: { id: log.id }, data: { error: note, bounceKind } });
     const recent = await db.emailLog.count({
       where: {
         toEmail: email,
         bouncedAt: null,
+        refusedAt: null,
+        OR: [{ bounceKind: null }, { bounceKind: { not: 'unsolicited' } }],
         error: { startsWith: SOFT_BOUNCE_NOTE },
         createdAt: { gte: new Date(Date.now() - SOFT_BOUNCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
       },
