@@ -146,9 +146,12 @@ model Broadcast {
   segmentId       String?
   segment         AudienceSegment?     @relation(fields: [segmentId], references: [id], onDelete: SetNull)
   filterConfig    Json?
-  status          String               @default("DRAFT") // DRAFT, SCHEDULED, SENDING, SENT, FAILED, CANCELLED
+  status          String               @default("DRAFT") // DRAFT, SCHEDULED, SENDING, PAUSED, SENT, FAILED, CANCELLED
   scheduledAt     DateTime? // when a SCHEDULED campaign starts sending
   lockedUntil     DateTime? // held by the tick that is currently sending a batch
+  pausedAt        DateTime? // when the send was paused for its bounce, complaint or unsubscribe rate
+  pausedReason    String? // why it was paused, in plain words
+  pauseOverrideAt DateTime? // when it was last resumed: only emails sent after this count towards the next pause
   recipientsCount Int                  @default(0)
   deliveredCount  Int                  @default(0)
   openedCount     Int                  @default(0)
@@ -177,8 +180,10 @@ model BroadcastRecipient {
   contact     Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   email       String
   name        String?
-  status      String    @default("PENDING") // PENDING, DELIVERED, OPENED, CLICKED, FAILED
+  status      String    @default("PENDING") // PENDING, DELIVERED, OPENED, CLICKED, FAILED, RETRY (provider throttled; sent again at nextAttemptAt)
   error       String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime?
   deliveredAt DateTime?
   openedAt    DateTime?
   createdAt   DateTime  @default(now())
@@ -292,7 +297,10 @@ model EmailSetting {
   sesConfigurationSet String?
   companyName    String? // shown with the postal address at the bottom of every email
   companyAddress String? // postal address; anti-spam laws require one in marketing email
-  sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick
+  sendBatchSize  Int      @default(40) // campaign emails sent per one-minute tick; 0 = automatic (SES only; other providers treat 0 as 40)
+  sendingStoppedAt     DateTime? // set while all marketing sending is stopped (block-level rates)
+  sendingStoppedReason String?
+  sendingStopLiftedAt  DateTime? // when an admin last lifted the stop; earlier emails no longer count
   trackOpens     Boolean  @default(true)
   trackClicks    Boolean  @default(true)
   optInTemplateId String?
@@ -321,6 +329,7 @@ model EmailLog {
   createdAt DateTime @default(now())
 
   @@index([toEmail])
+  @@index([origin, originId])
   @@index([createdAt])
   @@index([contactId, openedAt])
   @@index([messageId])
@@ -494,4 +503,18 @@ model TeamInvitation {
 
   @@index([email])
   @@index([status])
+}
+
+// Admin alerts from the deliverability checks. One row per key; a resolved alert is reopened, not duplicated.
+// kind: campaign_paused, sending_stopped, blocklist, postmaster_spam, signup_hold, confirmation_rate
+model DeliverabilityAlert {
+  id         String    @id @default(cuid())
+  kind       String
+  key        String    @unique
+  message    String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  emailedAt  DateTime?
+
+  @@index([resolvedAt])
 }

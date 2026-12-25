@@ -22,6 +22,14 @@ export interface SettingsPage {
   fields: SettingsField[];
 }
 
+/** sendBatchSize is on the Delivery page for SES (Automatic lives there) and on the Sender page otherwise. */
+export function pagesWithProblems(pages: SettingsPage[], problems: Partial<Record<string, string>>, provider: string): SettingsPage[] {
+  const home = provider === 'SES' ? 'delivery' : 'sender';
+  return pages.filter((page) =>
+    page.fields.some((field) => problems[field] && (field !== 'sendBatchSize' || page.slug === home))
+  );
+}
+
 export interface SettingsGroup {
   label: string;
   pages: SettingsPage[];
@@ -36,7 +44,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'Delivery provider',
         description: 'The service that sends your email, and a test send to check it works.',
         icon: Server,
-        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey'],
+        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey', 'sendBatchSize'],
       },
       {
         slug: 'sender',

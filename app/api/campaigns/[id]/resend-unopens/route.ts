@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { configuredBatchSize, processCampaign, unopenedWhere } from '@/lib/campaigns/queue';
+import { planCampaignBatch, processCampaign, unopenedWhere } from '@/lib/campaigns/queue';
 import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
+import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
 import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
 
 // GET: Returns unopened subscriber count and details for the broadcast
@@ -58,6 +59,11 @@ async function handlePOST(
     return NextResponse.json({ success: false, error: 'Original broadcast not found' }, { status: 404 });
   }
 
+  const stop = await sendingStopped();
+  if (stop.stopped) {
+    return NextResponse.json({ success: false, error: stoppedMessage(stop.reason) }, { status: 409 });
+  }
+
   const { companyAddress } = await getEmailSettings();
   if (senderAddressMissing({ companyAddress })) {
     return NextResponse.json({ success: false, error: SENDER_ADDRESS_MISSING }, { status: 400 });
@@ -90,9 +96,11 @@ async function handlePOST(
 
   let deliveredCount = 0;
   try {
+    const plan = await planCampaignBatch(20);
     const result = await processCampaign(resendBroadcast.id, {
-      remaining: await configuredBatchSize(),
+      remaining: plan.size,
       deadline: Date.now() + 20_000,
+      spacingMs: plan.spacingMs,
     });
     deliveredCount = result.sent;
   } catch (error) {

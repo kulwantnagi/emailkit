@@ -11,6 +11,15 @@ export async function runScheduledWork(now: Date = new Date()) {
   const sequences = await processDueSequences(now);
   const workflows = await resumeDueWorkflowRuns(now);
   const campaigns = await processDueCampaigns(now);
+  // The instance-wide rate check runs every ten minutes. It must never break the tick.
+  if (now.getMinutes() % 10 === 0) {
+    try {
+      const { evaluateSendingStop } = await import('@/lib/deliverability/sending-stop');
+      await evaluateSendingStop(now);
+    } catch (error) {
+      console.error('Sending stop check failed:', error);
+    }
+  }
   // Once an hour is plenty for housekeeping.
   if (now.getMinutes() === 0) {
     const { pruneRateLimits } = await import('@/lib/http/rate-limit');

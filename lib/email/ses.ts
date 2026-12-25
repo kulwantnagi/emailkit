@@ -1,4 +1,5 @@
 import { AwsClient } from 'aws4fetch';
+import { isRetryableSendError } from '@/lib/deliverability/transient';
 
 /**
  * Amazon SES adapter (SES API v2, SendEmail).
@@ -27,7 +28,19 @@ export interface SesResult {
   ok: boolean;
   messageId?: string;
   error?: string;
+  /** HTTP status of SES's reply, when there was one. */
+  status?: number;
+  /** SES error type from x-amzn-errortype, e.g. Throttling. */
+  errorType?: string;
+  /** True only when SES throttled us: the email was not accepted, so it may be tried again. */
+  retryable?: boolean;
 }
+
+/**
+ * How long one provider send may take. A send that hangs must not outlive the campaign lock (5 min).
+ * Its outcome is unknown, so a timeout is final: the send is never repeated (lib/deliverability/transient.ts).
+ */
+export const SEND_TIMEOUT_MS = 30_000;
 
 // e.g. us-east-1, ap-south-1, us-gov-west-1. The region becomes part of the hostname.
 const REGION_PATTERN = /^[a-z]{2}(-[a-z]+)+-\d$/;
@@ -91,6 +104,7 @@ export async function sendViaSes(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(buildSesBody(message, credentials.configurationSet)),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
   const res = await fetcher(request);
@@ -105,7 +119,13 @@ export async function sendViaSes(
   if (!res.ok) {
     const type = (res.headers.get('x-amzn-errortype') || '').split(':')[0];
     const detail = data.message || data.Message || raw.slice(0, 300) || `HTTP ${res.status}`;
-    return { ok: false, error: type ? `Amazon SES ${type}: ${detail}` : `Amazon SES: ${detail}` };
+    return {
+      ok: false,
+      error: type ? `Amazon SES ${type}: ${detail}` : `Amazon SES: ${detail}`,
+      status: res.status,
+      errorType: type || undefined,
+      retryable: isRetryableSendError({ status: res.status, type, message: detail }),
+    };
   }
 
   return { ok: true, messageId: data.MessageId };

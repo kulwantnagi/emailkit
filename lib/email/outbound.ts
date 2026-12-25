@@ -38,6 +38,8 @@ export interface DeliveryResult {
   subject: string;
   messageId?: string;
   error?: string;
+  /** The provider throttled this send; it was not accepted and may be tried again. */
+  retryable?: boolean;
 }
 
 /** Persistence for one delivery attempt. The trackingId it returns is what the open pixel reports. */

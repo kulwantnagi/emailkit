@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { PROVIDERS, type EmailSettingsForm } from '@/lib/email/settings';
@@ -73,12 +73,161 @@ function TestEmail() {
   );
 }
 
+/** Red banner while all marketing sending is stopped. The lift route only accepts admins. */
+function SendingStopBanner() {
+  const [reason, setReason] = useState<string | null | undefined>(undefined); // undefined: not loaded, null: not stopped
+  const [canLift, setCanLift] = useState(false);
+  const [lifting, setLifting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/settings/sending-stop')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setCanLift(Boolean(json.data.canLift));
+        if (live && json.success) setReason(json.data.stopped ? json.data.reason ?? 'rates passed the safe limit' : null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const lift = async () => {
+    setLifting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/settings/sending-stop', { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not lift the stop.');
+      setReason(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not lift the stop.');
+    } finally {
+      setLifting(false);
+    }
+  };
+
+  if (!reason) return null;
+  return (
+    <div role="alert" className="mb-4 p-4 rounded-2xl text-sm flex flex-col sm:flex-row sm:items-center gap-3 bg-rose-50 text-rose-800 border border-rose-200">
+      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="break-words">
+          All marketing sending is stopped: {reason}. Find and fix the cause (a bad import, a broken form) before lifting the stop.
+        </p>
+        {error && <p className="mt-1 text-xs">{error}</p>}
+      </div>
+      {canLift && (
+        <button type="button" onClick={lift} disabled={lifting} className={SECONDARY_BUTTON}>
+          {lifting && <Loader2 className="w-4 h-4 animate-spin" />}
+          <span>Lift the stop</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Pace = {
+  applies: boolean;
+  perMinute?: number;
+  maxSendRate?: number;
+  remaining24h?: number | null;
+  error?: string;
+  /** Why nothing can be sent right now, e.g. the daily quota is used up. */
+  reason?: string;
+};
+
+/** Batch size for SES: Automatic (from the account's limits) or a fixed number. */
+function SesBatchSize() {
+  const { form, errors, update } = useSettings();
+  const automatic = form.sendBatchSize === 0;
+  const [pace, setPace] = useState<Pace | null>(null);
+  // What the fixed-number box shows. Only a whole number from 1 to 500 reaches the form, so
+  // clearing the box never turns into 0 (Automatic) and never saves an empty value.
+  const [text, setText] = useState(String(form.sendBatchSize));
+
+  useEffect(() => {
+    if (!automatic) setText((current) => (Number(current) === form.sendBatchSize ? current : String(form.sendBatchSize)));
+  }, [automatic, form.sendBatchSize]);
+  const textValid = /^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 500;
+
+  useEffect(() => {
+    if (!automatic) return;
+    let live = true;
+    fetch('/api/settings/email/pace')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setPace(json.data);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [automatic]);
+
+  const live = (() => {
+    if (!automatic || !pace?.applies) return null;
+    if (pace.error) {
+      return `Couldn't read your SES limits: ${pace.error}. Add ses:GetAccount to the IAM policy. Sending uses 40 a minute until then.`;
+    }
+    if (pace.reason) return pace.reason;
+    const left = pace.remaining24h == null ? 'no daily limit' : `${pace.remaining24h.toLocaleString('en-US')} left today`;
+    return `Up to ${pace.perMinute?.toLocaleString('en-US')} emails a minute (SES rate ${pace.maxSendRate}/s, ${left})`;
+  })();
+
+  return (
+    <Field id="settings-sendBatchSize" label="Emails per minute" required error={errors.sendBatchSize}>
+      <div className="space-y-2 max-w-md">
+        <select
+          id="settings-sendBatchSize"
+          value={automatic ? 'auto' : 'fixed'}
+          onChange={(e) => update('sendBatchSize', e.target.value === 'auto' ? 0 : 40)}
+          className={`${INPUT_CLASS} border-stone-200`}
+        >
+          <option value="auto">Automatic (from Amazon SES limits)</option>
+          <option value="fixed">A fixed number</option>
+        </select>
+        {!automatic && (
+          <input
+            type="number"
+            min={1}
+            max={500}
+            aria-label="Emails per minute"
+            value={text}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setText(raw);
+              const n = Number(raw);
+              if (/^\d+$/.test(raw.trim()) && n >= 1 && n <= 500) update('sendBatchSize', n);
+            }}
+            onBlur={() => {
+              if (!textValid) setText(String(form.sendBatchSize));
+            }}
+            aria-invalid={!textValid || Boolean(errors.sendBatchSize)}
+            className={`${INPUT_CLASS} ${errors.sendBatchSize || !textValid ? 'border-rose-300' : 'border-stone-200'}`}
+          />
+        )}
+        {!automatic && !textValid && (
+          <p className="text-xs text-rose-600">Enter a number from 1 to 500. Until then {form.sendBatchSize} is kept.</p>
+        )}
+        {live && (
+          <p role="status" className={`text-xs ${pace?.error || pace?.reason ? 'text-amber-700' : 'text-stone-500'}`}>
+            {live}
+          </p>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 export default function DeliverySettingsPage() {
   const { form, errors, update, save } = useSettings();
 
   return (
     <>
       <PageIntro slug="delivery" />
+      <SendingStopBanner />
       <form onSubmit={save} noValidate>
         <Card>
           <RadioGroup
@@ -108,8 +257,13 @@ export default function DeliverySettingsPage() {
           {form.provider === 'SES' && (
             <div className="mt-6 pt-6 border-t border-stone-100 space-y-4">
               <p className="text-xs text-stone-500 leading-relaxed">
-                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span>. Your From address or its domain must be
-                verified in the same region.
+                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span> and{' '}
+                <span className="font-mono">ses:GetAccount</span> (read for the Automatic batch size). Your From address or its
+                domain must be verified in the same region.
+              </p>
+              <p className="text-xs text-stone-500 leading-relaxed">
+                Campaign auto-pause and the 7-day sending stop work only when SES bounce and complaint events reach EmailKit
+                through SNS. Set that up under Settings → Domain. Without it the rates stay at 0 and neither ever fires.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="settings-sesAccessKeyId" label="Access key ID" required error={errors.sesAccessKeyId}>
@@ -130,6 +284,7 @@ export default function DeliverySettingsPage() {
                   <SettingsInput field="sesConfigurationSet" placeholder="my-configuration-set" mono />
                 </Field>
               </div>
+              <SesBatchSize />
             </div>
           )}
 

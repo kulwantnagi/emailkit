@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { db } from '@/lib/db';
-import { sendViaSes } from './ses';
+import { sendViaSes, SEND_TIMEOUT_MS } from './ses';
+import { isRetryableSendError } from '@/lib/deliverability/transient';
 import { decryptSecret } from '@/lib/crypto/vault';
 import { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME } from '@/lib/config/app';
 
@@ -19,6 +20,17 @@ export interface SendEmailResult {
   provider: string;
   messageId?: string;
   error?: string;
+  /** HTTP status of the provider's reply, when there was one. */
+  status?: number;
+  /** Provider error type (SES), e.g. Throttling. */
+  errorType?: string;
+  /** True only when the provider throttled us or refused the connection: safe to try again. */
+  retryable?: boolean;
+}
+
+/** A failed provider reply, with the retry decision made in one place. */
+function failure(provider: string, status: number, error: string, errorType?: string): SendEmailResult {
+  return { ok: false, provider, error, status, errorType, retryable: isRetryableSendError({ status, type: errorType, message: error }) };
 }
 
 export async function getEmailSettings() {
@@ -93,7 +105,15 @@ export function createTransport(settings: EmailSettings): Transport {
         return await fn(envelope);
       } catch (error: any) {
         console.error('Email delivery error:', error);
-        return { ok: false, provider, error: error.message || 'Failed to send email' };
+        // Only a refused connection, or an SMTP 4xx reply, can say "throttled"; a timeout or other
+        // thrown error may have been accepted and is never retried.
+        const reply = typeof error.responseCode === 'number' && error.responseCode >= 400 && error.responseCode < 500;
+        const retryable = isRetryableSendError({
+          code: error.code ?? error.cause?.code,
+          status: reply ? error.responseCode : undefined,
+          message: reply ? error.message : undefined,
+        });
+        return { ok: false, provider, error: error.message || 'Failed to send email', retryable };
       }
     },
   });
@@ -106,6 +126,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { formattedFrom, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.resend.com/emails', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             Authorization: `Bearer ${settings.resendApiKey}`,
@@ -121,8 +142,8 @@ export function createTransport(settings: EmailSettings): Transport {
             headers: envelope.headers,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Resend delivery failed');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return failure(provider, res.status, data.message || 'Resend delivery failed');
         return { ok: true, provider, messageId: data.id };
       });
 
@@ -133,6 +154,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             'api-key': settings.brevoApiKey,
@@ -148,8 +170,8 @@ export function createTransport(settings: EmailSettings): Transport {
             headers: envelope.headers,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Brevo delivery failed');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return failure(provider, res.status, data.message || 'Brevo delivery failed');
         return { ok: true, provider, messageId: data.messageId };
       });
 
@@ -160,6 +182,7 @@ export function createTransport(settings: EmailSettings): Transport {
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           method: 'POST',
           headers: {
             Authorization: `Bearer ${settings.sendgridApiKey}`,
@@ -179,7 +202,7 @@ export function createTransport(settings: EmailSettings): Transport {
         });
         if (!res.ok) {
           const errText = await res.text();
-          throw new Error(errText || 'SendGrid delivery failed');
+          return failure(provider, res.status, errText || 'SendGrid delivery failed');
         }
         return { ok: true, provider };
       });
@@ -226,6 +249,10 @@ export function createTransport(settings: EmailSettings): Transport {
             tls: {
               rejectUnauthorized: false,
             },
+            // A silent server must not hold a send past the campaign lock; a timeout is final.
+            connectionTimeout: SEND_TIMEOUT_MS,
+            greetingTimeout: SEND_TIMEOUT_MS,
+            socketTimeout: SEND_TIMEOUT_MS,
           })
         : null;
 

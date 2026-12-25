@@ -1,0 +1,112 @@
+import { db } from '@/lib/db';
+import { raiseAlert } from './alerts';
+import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from './rate-levels';
+
+/**
+ * Counts campaign emails the way the deliverability limits are judged.
+ * sent = SENT, BOUNCED or COMPLAINED (a bounce or complaint was first a send);
+ * bounced, complained = those statuses; unsubscribed = the reader unsubscribed from that email.
+ * `refused` stays 0 until provider refusals are recorded.
+ */
+/** An email that was sent: a bounce or complaint was first a send. Shared by the campaign and instance counts. */
+export const SENT_STATUSES = ['SENT', 'BOUNCED', 'COMPLAINED'] as const;
+
+export type CountScope = {
+  /** Only emails of this campaign. Left out: every campaign email. */
+  broadcastId?: string;
+  /** Only emails created after this time. */
+  since?: Date | null;
+};
+
+/**
+ * "createdAt" as epoch milliseconds, whatever way it was written: Prisma on SQLite stores integer
+ * milliseconds, Prisma on D1 stores ISO text ("2026-12-20T10:00:00.123+00:00"), and a column default
+ * stores "YYYY-MM-DD HH:MM:SS" text. Comparing the raw column to a bound Date would silently
+ * match nothing when the formats differ.
+ */
+const CREATED_MS = `(CASE WHEN typeof(l."createdAt") = 'integer' THEN l."createdAt"
+  ELSE CAST(round((julianday(l."createdAt") - 2440587.5) * 86400000) AS INTEGER) END)`;
+
+/**
+ * The FROM/WHERE part of the counting query, with its bound `?` parameters in order.
+ * With a campaign it starts from that campaign's recipients (BroadcastRecipient_broadcastId index)
+ * (CROSS JOIN pins that order, which SQLite would otherwise pick without statistics) and looks each email up by EmailLog(origin, originId); without one it is every campaign email.
+ */
+export function countsWhere(scope: CountScope): { from: string; params: unknown[] } {
+  const params: unknown[] = [];
+  let from: string;
+  if (scope.broadcastId) {
+    from = `FROM "BroadcastRecipient" r CROSS JOIN "EmailLog" l ON l."origin" = 'CAMPAIGN' AND l."originId" = r."id"
+     WHERE r."broadcastId" = ?`;
+    params.push(scope.broadcastId);
+  } else {
+    from = `FROM "EmailLog" l WHERE l."origin" = 'CAMPAIGN'`;
+  }
+  if (scope.since) {
+    from += ` AND ${CREATED_MS} > ?`;
+    params.push(scope.since.getTime());
+  }
+  return { from, params };
+}
+
+/** One aggregate query. SQLite and D1 may return bigint or number, so everything goes through Number(). */
+export async function countCampaignEmails(scope: CountScope): Promise<RateCounts> {
+  const { from, params } = countsWhere(scope);
+  const rows = await db.$queryRawUnsafe<Array<Record<string, unknown>>>(
+    `SELECT
+       SUM(CASE WHEN l."status" IN (${SENT_STATUSES.map((status) => `'${status}'`).join(', ')}) THEN 1 ELSE 0 END) AS sent,
+       SUM(CASE WHEN l."status" = 'BOUNCED' THEN 1 ELSE 0 END) AS bounced,
+       SUM(CASE WHEN l."status" = 'COMPLAINED' THEN 1 ELSE 0 END) AS complained,
+       SUM(CASE WHEN l."unsubscribedAt" IS NOT NULL THEN 1 ELSE 0 END) AS unsubscribed
+     ${from}`,
+    ...params
+  );
+  const row = rows[0] ?? {};
+  const n = (value: unknown) => Number(value ?? 0) || 0;
+  return {
+    sent: n(row.sent),
+    bounced: n(row.bounced),
+    complained: n(row.complained),
+    refused: 0,
+    unsubscribed: n(row.unsubscribed),
+  };
+}
+
+export function campaignCounts(broadcastId: string, since?: Date | null): Promise<RateCounts> {
+  return countCampaignEmails({ broadcastId, since });
+}
+
+/**
+ * Pauses a SENDING campaign whose rates are past the pause level. Does nothing for any other
+ * status, so a late bounce on a finished campaign changes nothing. After a resume, only emails
+ * created after `pauseOverrideAt` count, so the campaign is not paused again by the old ones.
+ */
+export async function checkCampaignHealth(broadcastId: string): Promise<RateVerdict> {
+  const broadcast = await db.broadcast.findUnique({
+    where: { id: broadcastId },
+    select: { status: true, pauseOverrideAt: true },
+  });
+  if (!broadcast || broadcast.status !== 'SENDING') return null;
+
+  const verdict = judgeRates(await campaignCounts(broadcastId, broadcast.pauseOverrideAt), 'pause');
+  if (!verdict) return null;
+
+  const reason = describeVerdict(verdict);
+  const paused = await db.broadcast.updateMany({
+    where: { id: broadcastId, status: 'SENDING' },
+    data: { status: 'PAUSED', pausedAt: new Date(), pausedReason: reason },
+  });
+  if (paused.count > 0) {
+    await raiseAlert('campaign_paused', `campaign_paused:${broadcastId}`, `A campaign was paused. ${reason}.`);
+  }
+  return verdict;
+}
+
+/** For webhook and unsubscribe handlers: a failed health check must never fail the request that triggered it. */
+export async function checkCampaignHealthQuietly(broadcastId: string): Promise<void> {
+  try {
+    await checkCampaignHealth(broadcastId);
+  } catch (error) {
+    console.error(`Campaign health check failed [${broadcastId}]:`, error);
+  }
+}

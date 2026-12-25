@@ -1,0 +1,48 @@
+// Single home of every deliverability threshold. No other file hard-codes these numbers.
+
+export const LIMITS = {
+  // Per-campaign pause: rate must be strictly above `rate` AND count >= `min`.
+  pause: {
+    bounce: { rate: 0.025, min: 5 }, // hard bounces / sent
+    complaint: { rate: 0.0008, min: 2 }, // spam complaints / sent
+    refusal: { rate: 0.02, min: 10 }, // provider refusals / sent
+    unsubscribe: { rate: 0.02, min: 20 }, // unsubscribes / sent
+  },
+  // Instance-wide block over the last 7 days.
+  block: {
+    bounce: { rate: 0.05, min: 10 },
+    complaint: { rate: 0.003, min: 3 },
+  },
+  // Gmail Postmaster spam rate (at or above these).
+  postmaster: {
+    pause: 0.0008, // pause campaigns at 0.08%
+    block: 0.003, // block the instance at 0.3%
+  },
+  // Staged first send to a new list.
+  FIRST_SEND: {
+    waitMinutes: 30, // wait before judging the first batch
+    resultsShare: 0.9, // share of the batch with a final result before judging
+    resultsWaitMinutes: 60, // longest wait for that share
+    minResultsShare: 0.5, // below this share, do not judge at all
+  },
+  // Gmail warm-up ramp.
+  GMAIL_WARMUP: {
+    firstDay: 2000, // Gmail recipients allowed on day one
+    growth: 2, // daily multiplier while fast
+    slowGrowth: 1.5, // daily multiplier after fastUntil
+    fastUntil: 16000, // daily volume where growth slows
+    lookbackDays: 45, // how far back to count prior Gmail sends
+    newDomainDays: 30, // a domain younger than this is "new"
+  },
+  // Back off when a provider defers mail.
+  BACKOFF: {
+    hours: 6, // how long to back off
+    minFirstDay: 200, // minimum sent on day one before backing off
+    minDeferred: 20, // minimum deferred count to trigger
+    minDeferredShare: 0.1, // minimum deferred share to trigger
+    windowMinutes: 60, // window the deferrals are counted in
+  },
+  SCANNER_WINDOW_MS: 120_000, // opens within this of send are treated as scanners
+  FULL_MAILBOX_DAYS: 7, // days a full mailbox is retried before it is a hard bounce
+  MAX_EMAIL_BYTES: 100_000, // largest email we will send
+} as const;

@@ -34,7 +34,7 @@ export function CampaignActions({ broadcast }: CampaignActionsProps) {
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const canResend = broadcast.status === 'SENT' && !broadcast.isResend;
-  const canCancel = broadcast.status === 'SCHEDULED' || broadcast.status === 'SENDING';
+  const canCancel = ['SCHEDULED', 'SENDING', 'PAUSED'].includes(broadcast.status);
   const isSending = broadcast.status === 'SENDING';
 
   // While a campaign is going out, keep the numbers on the page current.

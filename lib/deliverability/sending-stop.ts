@@ -1,0 +1,86 @@
+import { db } from '@/lib/db';
+import { logAuditEvent } from '@/lib/audit/audit-logger';
+import { raiseAlert, resolveAlert } from './alerts';
+import { SENT_STATUSES } from './campaign-guard';
+import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from './rate-levels';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SETTING_ID = 'default';
+const ALERT_KEY = 'sending_stopped';
+const SENT = new Set<string>(SENT_STATUSES);
+
+/** The window the instance is judged over: the last `days`, but never before the last lift. */
+async function windowStart(days: number, now: Date): Promise<Date> {
+  const windowed = new Date(now.getTime() - days * DAY_MS);
+  const setting = await db.emailSetting.findUnique({
+    where: { id: SETTING_ID },
+    select: { sendingStopLiftedAt: true },
+  });
+  const lifted = setting?.sendingStopLiftedAt;
+  return lifted && lifted.getTime() > windowed.getTime() ? lifted : windowed;
+}
+
+/**
+ * Counts every email in the log over the window, by the same rule as the campaign counts
+ * (status lists shared through SENT_STATUSES). `refused` stays 0 until refusals are recorded.
+ */
+export async function instanceCounts(days = 7, now: Date = new Date()): Promise<RateCounts> {
+  const where = { createdAt: { gte: await windowStart(days, now) } };
+  const [byStatus, unsubscribed] = await Promise.all([
+    db.emailLog.groupBy({ by: ['status'], where, _count: { _all: true } }),
+    db.emailLog.count({ where: { ...where, unsubscribedAt: { not: null } } }),
+  ]);
+  const counts: RateCounts = { sent: 0, bounced: 0, complained: 0, refused: 0, unsubscribed };
+  for (const row of byStatus) {
+    const n = row._count._all;
+    if (SENT.has(row.status)) counts.sent += n;
+    if (row.status === 'BOUNCED') counts.bounced += n;
+    if (row.status === 'COMPLAINED') counts.complained += n;
+  }
+  return counts;
+}
+
+export async function sendingStopped(): Promise<{ stopped: boolean; reason: string | null }> {
+  const setting = await db.emailSetting.findUnique({
+    where: { id: SETTING_ID },
+    select: { sendingStoppedAt: true, sendingStoppedReason: true },
+  });
+  if (!setting?.sendingStoppedAt) return { stopped: false, reason: null };
+  return { stopped: true, reason: setting.sendingStoppedReason ?? null };
+}
+
+/** The refusal a send request gets while sending is stopped. */
+export function stoppedMessage(reason: string | null): string {
+  return `Sending is stopped: ${reason ?? 'rates passed the safe limit'}. An admin can lift the stop in Settings → Delivery.`;
+}
+
+/**
+ * Stops all marketing sending when the last 7 days pass the block level. A stop that is already
+ * on is left as it is (no second update, no second alert).
+ */
+export async function evaluateSendingStop(now: Date = new Date()): Promise<RateVerdict> {
+  if ((await sendingStopped()).stopped) return null;
+
+  const verdict = judgeRates(await instanceCounts(7, now), 'block');
+  if (!verdict) return null;
+
+  const reason = describeVerdict(verdict);
+  const stopped = await db.emailSetting.updateMany({
+    where: { id: SETTING_ID, sendingStoppedAt: null },
+    data: { sendingStoppedAt: now, sendingStoppedReason: reason },
+  });
+  if (stopped.count > 0) {
+    await raiseAlert('sending_stopped', ALERT_KEY, `All marketing sending is stopped. ${reason} over the last 7 days.`);
+  }
+  return verdict;
+}
+
+/** Lifts the stop. Emails sent before this moment no longer count toward the next check. */
+export async function liftSendingStop(userId: string, actorEmail = '', ip?: string): Promise<void> {
+  await db.emailSetting.updateMany({
+    where: { id: SETTING_ID },
+    data: { sendingStoppedAt: null, sendingStoppedReason: null, sendingStopLiftedAt: new Date() },
+  });
+  logAuditEvent({ action: 'SENDING_STOP_LIFTED', actorId: userId, actorEmail, ip });
+  await resolveAlert(ALERT_KEY);
+}

@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { openOutbox } from '@/lib/email/outbound';
+import { sendingStopped } from '@/lib/deliverability/sending-stop';
 import { contactIntake } from '@/lib/contacts/intake';
 import { buildSegmentWhereClause } from '@/lib/segments/resolver';
 import { nextStepNumber } from '@/lib/workflows/graph';
@@ -61,6 +62,8 @@ export interface StepExecutionResult {
 
 // Guards against canvas cycles (e.g. a filter looping back on itself) without a delay in between.
 const MAX_STEPS_PER_INVOCATION = 100;
+// A run held at an email step while sending is stopped is looked at again after this long.
+const STOPPED_RECHECK_MS = 10 * 60 * 1000;
 
 export async function triggerWorkflow(
   workflowId: string,
@@ -191,6 +194,19 @@ export async function executeWorkflowRun(runId: string, fromStepNumber = 1): Pro
     } else {
       switch (step.actionType) {
         case 'SEND_EMAIL':
+          if ((await sendingStopped()).stopped) {
+            // Hold the run at this step, due again later, so it carries on after the stop is lifted.
+            await db.workflowRun.update({
+              where: { id: run.id },
+              data: {
+                status: 'PAUSED_DELAY',
+                currentStepNumber: step.stepNumber,
+                currentPayload,
+                resumeAt: new Date(Date.now() + STOPPED_RECHECK_MS),
+              },
+            });
+            return;
+          }
           result = await executeSendEmail(ctx, run.contact);
           break;
         case 'ASSIGN_TAG':

@@ -19,6 +19,7 @@ import {
 import { APP_NAME } from '@/lib/config/app';
 import { db } from '@/lib/db';
 import { Header } from '@/components/Header';
+import { AlertBanner } from '@/components/dashboard/AlertBanner';
 import { Greeting } from '@/components/dashboard/Greeting';
 import { TimeAgo } from '@/components/dashboard/TimeAgo';
 import { getHealthSummary, formatPct } from '@/lib/dashboard/health';
@@ -283,7 +284,14 @@ function StatCard({ label, value, aside, foot, href }: { label: string; value: s
   );
 }
 
-function HealthPill({ healthy }: { healthy: boolean }) {
+function HealthPill({ healthy, stopped }: { healthy: boolean; stopped?: boolean }) {
+  if (stopped) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FBE9E7] px-2 py-0.5 text-xs font-medium text-[#B3261E]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#B3261E]" /> Sending stopped
+      </span>
+    );
+  }
   return healthy ? (
     <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E9F4EC] px-2 py-0.5 text-xs font-medium text-[#1F7A43]">
       <span className="h-1.5 w-1.5 rounded-full bg-[#2E9E5B]" /> Healthy
@@ -322,6 +330,8 @@ export default async function DashboardPage() {
       <Header hideTitle />
 
       <div className={`${PAGE_CLASS} py-8 sm:py-10 space-y-6`}>
+        <AlertBanner />
+
         {/* Greeting */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -382,9 +392,10 @@ export default async function DashboardPage() {
             href="/settings"
             label="Deliverability"
             value={formatPct(d.health.deliveredPct)}
-            aside={<HealthPill healthy={d.health.healthy} />}
+            aside={<HealthPill healthy={d.health.healthy} stopped={d.health.stopReason !== null} />}
             foot={
               <span className="text-[13px] text-[#6E6A64]">
+                {d.health.stopReason ? `Stopped: ${d.health.stopReason}. ` : ''}
                 {d.health.deliveredPct < 95 ? 'Some sends failed. ' : ''}Bounces {formatPct(d.health.bouncePct)}, spam reports {formatPct(d.health.complaintPct)}
               </span>
             }

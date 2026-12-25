@@ -28,12 +28,12 @@ describe('POST /api/campaigns/[id]/cancel', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('cancels only campaigns that are scheduled or still sending', async () => {
+  it('cancels only campaigns that are scheduled, sending or paused', async () => {
     session.mockResolvedValue(as('admin'));
     updateMany.mockResolvedValue({ count: 1 });
     expect((await call()).status).toBe(200);
     expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'b1', status: { in: ['SCHEDULED', 'SENDING'] } },
+      where: { id: 'b1', status: { in: ['SCHEDULED', 'SENDING', 'PAUSED'] } },
       data: { status: 'CANCELLED', lockedUntil: null },
     });
   });
