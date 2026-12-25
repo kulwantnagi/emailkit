@@ -19,6 +19,7 @@ import {
 import { APP_NAME } from '@/lib/config/app';
 import { db } from '@/lib/db';
 import { Header } from '@/components/Header';
+import { AlertBanner } from '@/components/dashboard/AlertBanner';
 import { Greeting } from '@/components/dashboard/Greeting';
 import { TimeAgo } from '@/components/dashboard/TimeAgo';
 import { getHealthSummary, formatPct } from '@/lib/dashboard/health';
@@ -329,6 +330,8 @@ export default async function DashboardPage() {
       <Header hideTitle />
 
       <div className={`${PAGE_CLASS} py-8 sm:py-10 space-y-6`}>
+        <AlertBanner />
+
         {/* Greeting */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>

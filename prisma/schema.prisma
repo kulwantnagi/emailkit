@@ -504,3 +504,17 @@ model TeamInvitation {
   @@index([email])
   @@index([status])
 }
+
+// Admin alerts from the deliverability checks. One row per key; a resolved alert is reopened, not duplicated.
+// kind: campaign_paused, sending_stopped, blocklist, postmaster_spam, signup_hold, confirmation_rate
+model DeliverabilityAlert {
+  id         String    @id @default(cuid())
+  kind       String
+  key        String    @unique
+  message    String
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  emailedAt  DateTime?
+
+  @@index([resolvedAt])
+}
