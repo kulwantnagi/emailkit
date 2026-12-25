@@ -212,6 +212,30 @@ UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "send
 
 **Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40). To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
+### Honest measurement (migrations 0017 to 0020)
+
+| File | What it does |
+| --- | --- |
+| `0017_machine_events.sql` | Marks opens and clicks made by security scanners (`EmailLog.machineOpenAt`, `EmailClick.machine`) |
+| `0018_delivery_events.sql` | Delivered, delayed and refused events and the bounce reason on `EmailLog`, plus an index on `(bounceKind, bouncedAt)` |
+| `0019_inbox_provider.sql` | `EmailLog.inboxProvider`, and fills it in for existing rows (one `UPDATE` over the whole table; on a large log, run it at a quiet time) |
+| `0020_postmaster.sql` | The `PostmasterConnection` table, plus the columns that remember which Gmail spam-rate figure paused or stopped sending |
+
+**Cloudflare Workers + D1:**
+```bash
+for n in 0017_machine_events 0018_delivery_events 0019_inbox_provider 0020_postmaster; do
+  npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/${n}.sql
+done
+```
+
+**Node + SQLite:**
+```bash
+for n in 0017 0018 0019 0020; do
+  npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/${n}_*.sql
+done
+```
+`npx prisma db push` adds the columns but not the 0019 backfill, so older emails show as "other" in the provider report until you run 0019's `UPDATE` by hand.
+
 ---
 
 ## Environment Variables
