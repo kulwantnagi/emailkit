@@ -263,7 +263,9 @@ export default function DeliverySettingsPage() {
               </p>
               <p className="text-xs text-stone-500 leading-relaxed">
                 Campaign auto-pause and the 7-day sending stop work only when SES bounce and complaint events reach EmailKit
-                through SNS. Set that up under Settings → Domain. Without it the rates stay at 0 and neither ever fires.
+                through SNS. Set that up under Settings → Domain. Without it the rates stay at 0 and neither ever fires. Also publish
+                Delivery, DeliveryDelay, Reject and Rendering Failure events to the same SNS topic, so EmailKit can show what was
+                delivered, delayed or refused.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="settings-sesAccessKeyId" label="Access key ID" required error={errors.sesAccessKeyId}>

@@ -8,34 +8,43 @@ import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard'
  * and the email it relates to.
  */
 
-export type DeliveryProblemKind = 'hard_bounce' | 'soft_bounce' | 'complaint';
+export type DeliveryEventKind = 'delivered' | 'deferred' | 'rejected' | 'hard_bounce' | 'soft_bounce' | 'complaint';
 
-export interface DeliveryProblem {
+export interface DeliveryEvent {
   email: string;
-  kind: DeliveryProblemKind;
+  kind: DeliveryEventKind;
   reason: string;
   messageId?: string;
+  at?: string;
 }
+
+/** The old names, kept so nothing else breaks. */
+export type DeliveryProblemKind = DeliveryEventKind;
+export type DeliveryProblem = DeliveryEvent;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const address = (value: unknown): string => text(value).toLowerCase();
 
 /** Brevo transactional webhook. https://developers.brevo.com/docs/transactional-webhooks */
-export function parseBrevoEvent(body: any): DeliveryProblem[] {
+export function parseBrevoEvent(body: any): DeliveryEvent[] {
   const events = Array.isArray(body) ? body : [body];
-  const problems: DeliveryProblem[] = [];
+  const problems: DeliveryEvent[] = [];
   for (const event of events) {
     const email = address(event?.email);
     if (!email) continue;
     const name = text(event?.event).toLowerCase();
-    const kind: DeliveryProblemKind | null =
+    const kind: DeliveryEventKind | null =
       name === 'hard_bounce' || name === 'invalid_email' || name === 'blocked'
         ? 'hard_bounce'
-        : name === 'soft_bounce' || name === 'deferred'
+        : name === 'soft_bounce'
           ? 'soft_bounce'
           : name === 'spam' || name === 'complaint'
             ? 'complaint'
-            : null;
+            : name === 'delivered'
+              ? 'delivered'
+              : name === 'deferred'
+                ? 'deferred'
+                : null;
     if (!kind) continue;
     problems.push({
       email,
@@ -48,39 +57,72 @@ export function parseBrevoEvent(body: any): DeliveryProblem[] {
 }
 
 /** The SES event carried inside an SNS notification (classic notifications and event publishing). */
-export function parseSesEvent(message: any): DeliveryProblem[] {
+export function parseSesEvent(message: any): DeliveryEvent[] {
   const type = text(message?.notificationType || message?.eventType).toLowerCase();
   const messageId = text(message?.mail?.messageId) || undefined;
+  const destinations = (): string[] =>
+    (Array.isArray(message?.mail?.destination) ? message.mail.destination : []).map(address).filter(Boolean);
 
   if (type === 'bounce') {
     const permanent = text(message?.bounce?.bounceType).toLowerCase() === 'permanent';
     return (message?.bounce?.bouncedRecipients || [])
       .map((r: any) => ({
         email: address(r?.emailAddress),
-        kind: (permanent ? 'hard_bounce' : 'soft_bounce') as DeliveryProblemKind,
+        kind: (permanent ? 'hard_bounce' : 'soft_bounce') as DeliveryEventKind,
         reason: text(r?.diagnosticCode) || text(message?.bounce?.bounceSubType) || 'Bounced',
         messageId,
       }))
-      .filter((p: DeliveryProblem) => p.email);
+      .filter((p: DeliveryEvent) => p.email);
   }
   if (type === 'complaint') {
     return (message?.complaint?.complainedRecipients || [])
       .map((r: any) => ({
         email: address(r?.emailAddress),
-        kind: 'complaint' as DeliveryProblemKind,
+        kind: 'complaint' as DeliveryEventKind,
         reason: text(message?.complaint?.complaintFeedbackType) || 'Marked as spam',
         messageId,
       }))
-      .filter((p: DeliveryProblem) => p.email);
+      .filter((p: DeliveryEvent) => p.email);
+  }
+  if (type === 'delivery') {
+    const at = text(message?.delivery?.timestamp) || undefined;
+    const recipients: unknown[] = message?.delivery?.recipients?.length ? message.delivery.recipients : destinations();
+    return recipients
+      .map((r) => ({ email: address(r), kind: 'delivered' as DeliveryEventKind, reason: 'Delivered', messageId, at }))
+      .filter((p) => p.email);
+  }
+  if (type === 'deliverydelay') {
+    const delay = text(message?.deliveryDelay?.delayType) || 'Delayed';
+    return (message?.deliveryDelay?.delayedRecipients || [])
+      .map((r: any) => ({
+        email: address(r?.emailAddress),
+        kind: 'deferred' as DeliveryEventKind,
+        reason: [delay, text(r?.diagnosticCode)].filter(Boolean).join(': '),
+        messageId,
+      }))
+      .filter((p: DeliveryEvent) => p.email);
+  }
+  if (type === 'reject' || type === 'rendering failure' || type === 'renderingfailure') {
+    const reason =
+      text(message?.reject?.reason) || text(message?.failure?.errorMessage) || (type === 'reject' ? 'Rejected' : 'Rendering failed');
+    return destinations().map((email) => ({ email, kind: 'rejected' as DeliveryEventKind, reason, messageId }));
   }
   return [];
 }
 
 /** Resend webhook. https://resend.com/docs/dashboard/webhooks/event-types */
-export function parseResendEvent(body: any): DeliveryProblem[] {
+export function parseResendEvent(body: any): DeliveryEvent[] {
   const type = text(body?.type).toLowerCase();
-  const kind: DeliveryProblemKind | null =
-    type === 'email.bounced' ? 'hard_bounce' : type === 'email.complained' ? 'complaint' : null;
+  const kind: DeliveryEventKind | null =
+    type === 'email.bounced'
+      ? 'hard_bounce'
+      : type === 'email.complained'
+        ? 'complaint'
+        : type === 'email.delivered'
+          ? 'delivered'
+          : type === 'email.delivery_delayed'
+            ? 'deferred'
+            : null;
   if (!kind) return [];
   const to = body?.data?.to;
   const recipients: unknown[] = Array.isArray(to) ? to : [to];
@@ -88,7 +130,9 @@ export function parseResendEvent(body: any): DeliveryProblem[] {
     .map((value) => ({
       email: address(value),
       kind,
-      reason: text(body?.data?.bounce?.message) || (kind === 'complaint' ? 'Marked as spam' : 'Bounced'),
+      reason:
+        text(body?.data?.bounce?.message) ||
+        (kind === 'complaint' ? 'Marked as spam' : kind === 'delivered' ? 'Delivered' : kind === 'deferred' ? 'Delayed' : 'Bounced'),
       messageId: text(body?.data?.email_id) || undefined,
     }))
     .filter((p) => p.email);
@@ -120,15 +164,53 @@ async function markBounced(email: string): Promise<void> {
 }
 
 /**
- * Applies one reported problem.
+ * Delivered, delayed and rejected events only touch the email they are about, found by the provider's
+ * message id. Webhooks also arrive for mail EmailKit did not log (transactional), so no match is a no-op.
+ * None of these count as a bounce or a complaint, and none touch the contact, the suppression list or a campaign.
+ */
+async function recordProgress(event: DeliveryEvent): Promise<void> {
+  if (!event.messageId) return;
+  const log = await db.emailLog.findFirst({
+    where: { messageId: event.messageId, toEmail: event.email },
+    select: { id: true },
+  });
+  if (!log) return;
+
+  if (event.kind === 'delivered') {
+    const when = event.at ? new Date(event.at) : new Date();
+    await db.emailLog.updateMany({
+      where: { id: log.id, deliveredAt: null },
+      data: { deliveredAt: Number.isNaN(when.getTime()) ? new Date() : when },
+    });
+  } else if (event.kind === 'deferred') {
+    await db.emailLog.update({
+      where: { id: log.id },
+      data: { deferredCount: { increment: 1 }, lastDeferralAt: new Date(), lastDeferral: event.reason.slice(0, 500) },
+    });
+  } else {
+    // Never accepted by the provider. A bounce already recorded stays a bounce.
+    await db.emailLog.updateMany({
+      where: { id: log.id, bouncedAt: null },
+      data: { status: 'FAILED', error: `Rejected: ${event.reason}`.slice(0, 500) },
+    });
+  }
+}
+
+/**
+ * Applies one reported event.
  * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
  * - Complaint: the contact is unsubscribed and the address suppressed for good.
  * - Soft bounce: noted on the email; the mailbox may work next time. After SOFT_BOUNCE_LIMIT
  *   different emails soft-bounce within SOFT_BOUNCE_WINDOW_DAYS, it is treated as a hard bounce,
  *   because mailing a dead or permanently full mailbox hurts the sender's reputation.
  */
-export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<void> {
+export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void> {
   const { email, kind, reason } = problem;
+
+  if (kind === 'delivered' || kind === 'deferred' || kind === 'rejected') {
+    await recordProgress(problem);
+    return;
+  }
 
   if (kind === 'hard_bounce') {
     await markBounced(email);
@@ -193,3 +275,6 @@ export async function recordDeliveryProblem(problem: DeliveryProblem): Promise<v
     }
   }
 }
+
+/** The old name. */
+export const recordDeliveryProblem = recordDeliveryEvent;

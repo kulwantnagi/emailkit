@@ -9,7 +9,7 @@ describe('parseBrevoEvent', () => {
         { event: 'hard_bounce', email: 'A@Example.com', reason: 'no such user', 'message-id': '<1@brevo>' },
         { event: 'soft_bounce', email: 'b@example.com' },
         { event: 'spam', email: 'c@example.com' },
-        { event: 'delivered', email: 'd@example.com' },
+        { event: 'opened', email: 'd@example.com' },
         { event: 'hard_bounce' },
       ])
     ).toEqual([
@@ -44,7 +44,7 @@ describe('parseSesEvent', () => {
     expect(
       parseSesEvent({ notificationType: 'Complaint', complaint: { complainedRecipients: [{ emailAddress: 'a@x.co' }] } })
     ).toEqual([{ email: 'a@x.co', kind: 'complaint', reason: 'Marked as spam', messageId: undefined }]);
-    expect(parseSesEvent({ notificationType: 'Delivery' })).toEqual([]);
+    expect(parseSesEvent({ notificationType: 'Send' })).toEqual([]);
     expect(parseSesEvent(null)).toEqual([]);
   });
 });
@@ -55,7 +55,7 @@ describe('parseResendEvent', () => {
       { email: 'a@x.co', kind: 'hard_bounce', reason: 'Bounced', messageId: 're_1' },
     ]);
     expect(parseResendEvent({ type: 'email.complained', data: { to: 'a@x.co' } })[0].kind).toBe('complaint');
-    expect(parseResendEvent({ type: 'email.delivered', data: { to: ['a@x.co'] } })).toEqual([]);
+    expect(parseResendEvent({ type: 'email.opened', data: { to: ['a@x.co'] } })).toEqual([]);
   });
 });
 
@@ -74,5 +74,44 @@ describe('strongerReason', () => {
     expect(strongerReason('COMPLAINT', 'UNSUBSCRIBED')).toBe('COMPLAINT');
     expect(strongerReason('UNSUBSCRIBED', 'BOUNCED')).toBe('BOUNCED');
     expect(strongerReason(null, 'MANUAL')).toBe('MANUAL');
+  });
+});
+
+describe('delivery, delay and rejection events', () => {
+  it('Brevo: delivered and deferred, and deferred is no longer a soft bounce', () => {
+    expect(parseBrevoEvent({ event: 'delivered', email: 'a@x.co', 'message-id': '<1>' })).toEqual([
+      { email: 'a@x.co', kind: 'delivered', reason: 'delivered', messageId: '<1>' },
+    ]);
+    expect(parseBrevoEvent({ event: 'deferred', email: 'a@x.co', reason: 'greylisted' })[0]).toMatchObject({
+      kind: 'deferred',
+      reason: 'greylisted',
+    });
+  });
+
+  it('SES: Delivery, DeliveryDelay, Reject and Rendering Failure', () => {
+    const mail = { messageId: 'ses-1', destination: ['A@x.co'] };
+    expect(
+      parseSesEvent({ eventType: 'Delivery', mail, delivery: { recipients: ['A@x.co'], timestamp: '2026-12-01T10:00:00Z' } })
+    ).toEqual([{ email: 'a@x.co', kind: 'delivered', reason: 'Delivered', messageId: 'ses-1', at: '2026-12-01T10:00:00Z' }]);
+    expect(
+      parseSesEvent({
+        eventType: 'DeliveryDelay',
+        mail,
+        deliveryDelay: { delayType: 'MailboxFull', delayedRecipients: [{ emailAddress: 'a@x.co', diagnosticCode: '452 full' }] },
+      })
+    ).toEqual([{ email: 'a@x.co', kind: 'deferred', reason: 'MailboxFull: 452 full', messageId: 'ses-1' }]);
+    expect(parseSesEvent({ eventType: 'Reject', mail, reject: { reason: 'Bad content' } })).toEqual([
+      { email: 'a@x.co', kind: 'rejected', reason: 'Bad content', messageId: 'ses-1' },
+    ]);
+    expect(
+      parseSesEvent({ eventType: 'Rendering Failure', mail, failure: { errorMessage: 'Missing variable' } })[0]
+    ).toMatchObject({ kind: 'rejected', reason: 'Missing variable' });
+  });
+
+  it('Resend: delivered and delivery_delayed', () => {
+    expect(parseResendEvent({ type: 'email.delivered', data: { to: ['a@x.co'], email_id: 're_1' } })).toEqual([
+      { email: 'a@x.co', kind: 'delivered', reason: 'Delivered', messageId: 're_1' },
+    ]);
+    expect(parseResendEvent({ type: 'email.delivery_delayed', data: { to: ['a@x.co'] } })[0].kind).toBe('deferred');
   });
 });

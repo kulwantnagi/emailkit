@@ -208,11 +208,11 @@ export function recipientFromContact(contact: {
 export async function recordOpen(trackingId: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, machineOpenAt: true, origin: true, originId: true, contactId: true, createdAt: true },
+    select: { id: true, openedAt: true, machineOpenAt: true, origin: true, originId: true, contactId: true, createdAt: true, deliveredAt: true },
   });
 
   // A scanner or a fetch right after sending is not a reader: note it and count nothing.
-  if (signal && isLikelyMachine({ userAgent: signal.userAgent, sentAt: log?.createdAt ?? new Date(0), deliveredAt: null, now: signal.now })) {
+  if (signal && isLikelyMachine({ userAgent: signal.userAgent, sentAt: log?.createdAt ?? new Date(0), deliveredAt: log?.deliveredAt ?? null, now: signal.now })) {
     if (log && !log.openedAt && !log.machineOpenAt) {
       await db.emailLog.update({ where: { id: log.id }, data: { machineOpenAt: new Date() } });
     }
@@ -269,13 +269,13 @@ export async function recordOpen(trackingId: string, signal?: EventSignal): Prom
 export async function recordClick(trackingId: string, url?: string, signal?: EventSignal): Promise<void> {
   const log = await db.emailLog.findUnique({
     where: { id: trackingId },
-    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true, createdAt: true },
+    select: { id: true, openedAt: true, clickedAt: true, origin: true, originId: true, contactId: true, createdAt: true, deliveredAt: true },
   });
   if (!log) return;
 
   // A scanner clicking every link is kept apart: one flagged row, no counters, no engagement, no implied open.
   const machine = signal
-    ? isLikelyMachine({ userAgent: signal.userAgent, sentAt: log.createdAt, deliveredAt: null, now: signal.now })
+    ? isLikelyMachine({ userAgent: signal.userAgent, sentAt: log.createdAt, deliveredAt: log.deliveredAt, now: signal.now })
     : false;
 
   // Every click is kept, with its link, for the per-link report.

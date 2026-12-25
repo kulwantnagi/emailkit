@@ -82,3 +82,27 @@ describe('recordClick with a signal', () => {
     expect(db.broadcast.update).toHaveBeenCalledWith({ where: { id: 'b1' }, data: { clickedCount: { increment: 1 } } });
   });
 });
+
+describe('the scanner window starts at delivery when it is known', () => {
+  const deliveredAt = new Date(SENT.getTime() + 5 * 60_000);
+  // 6 minutes after sending is long past the window, but only 1 minute after delivery.
+  const SIGNAL = { userAgent: 'Mozilla/5.0 Chrome/120', now: SENT.getTime() + 6 * 60_000 };
+
+  it('an open soon after delivery is a machine open', async () => {
+    db.emailLog.findUnique.mockResolvedValue(log({ deliveredAt }));
+    await recordOpen('log1', SIGNAL);
+    expect(db.emailLog.update).toHaveBeenCalledWith({ where: { id: 'log1' }, data: { machineOpenAt: expect.any(Date) } });
+  });
+
+  it('the same open with no delivery time counts', async () => {
+    db.emailLog.findUnique.mockResolvedValue(log({ deliveredAt: null }));
+    await recordOpen('log1', SIGNAL);
+    expect(db.emailLog.update).toHaveBeenCalledWith({ where: { id: 'log1' }, data: { openedAt: expect.any(Date) } });
+  });
+
+  it('a click soon after delivery is a machine click', async () => {
+    db.emailLog.findUnique.mockResolvedValue(log({ deliveredAt }));
+    await recordClick('log1', 'https://example.com/a', SIGNAL);
+    expect(db.emailClick.create.mock.calls[0][0].data).toMatchObject({ machine: true });
+  });
+});

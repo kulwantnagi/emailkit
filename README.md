@@ -21,7 +21,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 
 EmailKit watches its own sending and holds back before your provider or the inbox providers do. The numbers below live in `lib/deliverability/limits.ts`.
 
-> **This needs the bounce and complaint webhook.** Auto-pause and the sending stop count the bounce and complaint events your provider sends back. For Amazon SES those events must reach EmailKit through SNS (Settings → Domain shows the address and steps). Without them the counts stay at 0 and neither guard ever fires.
+> **This needs the bounce and complaint webhook.** Auto-pause and the sending stop count the bounce and complaint events your provider sends back. For Amazon SES those events must reach EmailKit through SNS (Settings → Domain shows the address and steps). Without them the counts stay at 0 and neither guard ever fires. Also publish Delivery, DeliveryDelay, Reject and Rendering Failure events to the same SNS topic, so EmailKit knows what was delivered, delayed or refused.
 
 **Campaign auto-pause.** Before every page of 25 recipients, a sending campaign is checked. It pauses when any of these is passed (rate is of the emails it has sent, and the count must be reached too):
 

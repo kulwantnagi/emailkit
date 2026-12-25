@@ -28,13 +28,14 @@ export async function GET(
     const sentLog = recipientId
       ? await db.emailLog.findFirst({
           where: { origin: 'CAMPAIGN', originId: recipientId },
-          select: { createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          select: { createdAt: true, deliveredAt: true },
         }).catch(() => null)
       : null;
     const machine = isLikelyMachine({
       userAgent: req.headers.get('user-agent'),
       sentAt: sentLog?.createdAt ?? new Date(0),
-      deliveredAt: null,
+      deliveredAt: sentLog?.deliveredAt ?? null,
     });
 
     if (!machine) {

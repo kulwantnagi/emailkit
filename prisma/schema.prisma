@@ -326,6 +326,12 @@ model EmailLog {
   machineOpenAt DateTime? // first open by a scanner or preview fetch; not counted as an open
   clickedAt DateTime? // first click on a tracked link
   bouncedAt DateTime?
+  deliveredAt DateTime? // the provider confirmed delivery
+  deferredCount Int @default(0) // times the receiving server delayed this email
+  lastDeferralAt DateTime?
+  lastDeferral String?
+  refusedAt DateTime? // set when sending to this address was refused by a blocklist (filled later)
+  bounceKind String? // why it bounced (filled later)
   unsubscribedAt DateTime? // the reader unsubscribed from this email
   createdAt DateTime @default(now())
 
@@ -334,6 +340,7 @@ model EmailLog {
   @@index([createdAt])
   @@index([contactId, openedAt])
   @@index([messageId])
+  @@index([bounceKind, bouncedAt])
 }
 
 // One row per click on a tracked link, for the per-link report.
