@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyBounce, displayReason, safeReason } from './bounce-reasons';
+import { classifyBounce, displayReason, hasMailboxGoneSignal, safeReason } from './bounce-reasons';
 
 describe('classifyBounce', () => {
   it('unsolicited', () => {
@@ -77,5 +77,14 @@ describe('displayReason', () => {
   it('scrubs other statuses and returns null for no error', () => {
     expect(displayReason('FAILED', 'timeout to 10.0.0.1')).toBe('timeout to');
     expect(displayReason('SENT', null)).toBeNull();
+  });
+});
+
+describe('hasMailboxGoneSignal', () => {
+  it('is true for a missing or abandoned mailbox, false for a plain refusal or a full mailbox', () => {
+    expect(hasMailboxGoneSignal('550 5.1.1 user unknown considered spam')).toBe(true);
+    expect(hasMailboxGoneSignal('account has been suspended')).toBe(true);
+    expect(hasMailboxGoneSignal('550 5.7.1 message considered spam')).toBe(false);
+    expect(hasMailboxGoneSignal('mailbox full')).toBe(false);
   });
 });

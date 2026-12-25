@@ -24,6 +24,12 @@ const PATTERNS: Array<[Exclude<BounceKind, 'blocklist' | 'other'>, RegExp]> = [
   ['no_such_user', /5\.1\.1|user unknown|no such user|does not exist|recipient not found|invalid recipient|address rejected/i],
 ];
 
+/** True when the text says the mailbox itself is gone (no such user, abandoned). Such a bounce is never just a refusal. */
+export function hasMailboxGoneSignal(text: string): boolean {
+  const value = text || '';
+  return PATTERNS.some(([kind, pattern]) => (kind === 'no_such_user' || kind === 'abandoned') && pattern.test(value));
+}
+
 export function classifyBounce(text: string): { kind: BounceKind; list?: string } {
   const value = text || '';
   if (BLOCKLIST.test(value)) {

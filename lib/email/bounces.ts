@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { suppress } from '@/lib/contacts/suppression';
 import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
-import { bounceKindValue } from '@/lib/deliverability/bounce-reasons';
+import { bounceKindValue, hasMailboxGoneSignal } from '@/lib/deliverability/bounce-reasons';
 
 /**
  * Bounce and spam-complaint handling: turns what Brevo, Amazon SES (via SNS) and
@@ -203,6 +203,7 @@ async function recordProgress(event: DeliveryEvent): Promise<void> {
  * health is still checked, because refusals count toward the pause level.
  */
 async function recordRefusal(
+  email: string,
   log: { id: string; origin: string | null; originId: string | null },
   note: string,
   bounceKind: string | undefined
@@ -212,7 +213,17 @@ async function recordRefusal(
     where: { id: log.id, bouncedAt: null },
     data: { bouncedAt: now, refusedAt: now, status: 'BOUNCED', error: note, bounceKind },
   });
-  if (claimed.count === 0 || log.origin !== 'CAMPAIGN' || !log.originId) return;
+  if (claimed.count === 0) return;
+  // An address that keeps refusing is retired like one that keeps soft-bouncing.
+  const refusals = await db.emailLog.count({
+    where: {
+      toEmail: email,
+      refusedAt: { not: null },
+      createdAt: { gte: new Date(Date.now() - SOFT_BOUNCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+    },
+  });
+  if (softBounceLimitReached(refusals)) await markBounced(email);
+  if (log.origin !== 'CAMPAIGN' || !log.originId) return;
   const recipient = await db.broadcastRecipient.findUnique({ where: { id: log.originId }, select: { broadcastId: true } });
   if (recipient) await checkCampaignHealthQuietly(recipient.broadcastId);
 }
@@ -233,8 +244,9 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
     return;
   }
 
-  // Refused as unsolicited: about the sender's reputation, not the mailbox. The address stays deliverable.
-  const refusal = (kind === 'hard_bounce' || kind === 'soft_bounce') && bounceKindValue(reason) === 'unsolicited';
+  // Refused as unsolicited: about the sender's reputation, not the mailbox. The address stays deliverable,
+  // unless the same text says the mailbox is gone (then it is a normal bounce) or it keeps refusing (see recordRefusal).
+  const refusal = (kind === 'hard_bounce' || kind === 'soft_bounce') && bounceKindValue(reason) === 'unsolicited' && !hasMailboxGoneSignal(reason);
 
   if (kind === 'hard_bounce' && !refusal) {
     await markBounced(email);
@@ -265,7 +277,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   // Complaints get no bounceKind.
   const bounceKind = kind === 'complaint' ? undefined : bounceKindValue(reason);
   if (refusal) {
-    await recordRefusal(log, note, bounceKind);
+    await recordRefusal(email, log, note, bounceKind);
     return;
   }
   if (kind === 'soft_bounce') {

@@ -82,8 +82,10 @@ describe('recordDeliveryProblem with an inbox refusal (unsolicited)', () => {
   it('unsolicited refusal does not retire the address', async () => {
     mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
     mocked.broadcastRecipient.findUnique.mockResolvedValue({ id: 'r1', broadcastId: 'b1' });
+    mocked.emailLog.count.mockResolvedValue(1);
     await recordDeliveryProblem({ ...soft, kind: 'soft_bounce', reason: refusal });
-    expect(mocked.emailLog.count).not.toHaveBeenCalled();
+    // Only the refusal count is looked at, never the soft-bounce count.
+    expect(mocked.emailLog.count.mock.calls[0][0].where.error).toBeUndefined();
     expect(mocked.contact.updateMany).not.toHaveBeenCalled();
     expect(suppress).not.toHaveBeenCalled();
   });
@@ -91,6 +93,7 @@ describe('recordDeliveryProblem with an inbox refusal (unsolicited)', () => {
   it('a hard unsolicited bounce does not suppress the address', async () => {
     mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
     mocked.broadcastRecipient.findUnique.mockResolvedValue({ id: 'r1', broadcastId: 'b1' });
+    mocked.emailLog.count.mockResolvedValue(1);
     await recordDeliveryProblem({ ...soft, kind: 'hard_bounce', reason: refusal });
     expect(mocked.contact.updateMany).not.toHaveBeenCalled();
     expect(suppress).not.toHaveBeenCalled();
@@ -119,5 +122,34 @@ describe('recordDeliveryProblem with an inbox refusal (unsolicited)', () => {
     const where = mocked.emailLog.count.mock.calls[0][0].where;
     expect(where.refusedAt).toBeNull();
     expect(where.OR).toEqual([{ bounceKind: null }, { bounceKind: { not: 'unsolicited' } }]);
+  });
+
+  it('hard bounce saying the mailbox does not exist is not a refusal, even with spam wording', async () => {
+    mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
+    mocked.broadcastRecipient.findUnique.mockResolvedValue({ id: 'r1', broadcastId: 'b1' });
+    await recordDeliveryProblem({ ...soft, kind: 'hard_bounce', reason: '550 5.1.1 user unknown - message considered spam' });
+    expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
+    const data = mocked.emailLog.updateMany.mock.calls[0][0].data;
+    expect(data.refusedAt).toBeUndefined();
+    expect(data.status).toBe('BOUNCED');
+  });
+
+  it('two refusals do not retire', async () => {
+    mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
+    mocked.emailLog.count.mockResolvedValue(2);
+    await recordDeliveryProblem({ ...soft, reason: refusal });
+    expect(suppress).not.toHaveBeenCalled();
+    expect(mocked.contact.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('third refusal within the window retires the address', async () => {
+    mocked.emailLog.updateMany.mockResolvedValue({ count: 1 });
+    mocked.emailLog.count.mockResolvedValue(3);
+    await recordDeliveryProblem({ ...soft, reason: refusal });
+    const where = mocked.emailLog.count.mock.calls[0][0].where;
+    expect(where).toMatchObject({ toEmail: 'a@x.co', refusedAt: { not: null } });
+    expect(Math.round((Date.now() - where.createdAt.gte.getTime()) / 86_400_000)).toBe(30);
+    expect(mocked.contact.updateMany).toHaveBeenCalledWith({ where: { email: 'a@x.co', status: { not: 'BOUNCED' } }, data: { status: 'BOUNCED' } });
+    expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
   });
 });

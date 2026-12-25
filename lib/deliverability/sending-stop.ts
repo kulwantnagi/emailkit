@@ -29,7 +29,7 @@ export async function instanceCounts(days = 7, now: Date = new Date()): Promise<
   const where = { createdAt: { gte: await windowStart(days, now) } };
   const [byStatus, refused, unsubscribed] = await Promise.all([
     db.emailLog.groupBy({ by: ['status'], where: { ...where, refusedAt: null }, _count: { _all: true } }),
-    db.emailLog.count({ where: { ...where, refusedAt: { not: null } } }),
+    db.emailLog.count({ where: { ...where, refusedAt: { not: null }, status: { in: [...SENT_STATUSES] } } }),
     db.emailLog.count({ where: { ...where, unsubscribedAt: { not: null } } }),
   ]);
   const counts: RateCounts = { sent: refused, bounced: 0, complained: 0, refused, unsubscribed };
