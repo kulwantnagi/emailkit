@@ -246,7 +246,7 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
                     <tr key={row.provider}>
                       <td className="py-3.5 px-6 font-medium text-stone-800">{INBOX_PROVIDER_LABELS[row.provider]}</td>
                       <td className="py-3.5 px-6 text-right font-medium text-stone-900">{formatNumber(row.sent)}</td>
-                      <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.delivered)}</td>
+                      <td className="py-3.5 px-6 text-right text-stone-600">{row.delivered === null ? '—' : formatNumber(row.delivered)}</td>
                       <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.opened)}</td>
                       <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.clicked)}</td>
                       <td className="py-3.5 px-6 text-right text-stone-600">{formatNumber(row.bounced)}</td>

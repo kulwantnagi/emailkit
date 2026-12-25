@@ -55,7 +55,9 @@ export function breakdown(
   }));
 }
 
-export type ProviderRow = { provider: InboxProvider } & RateCounts & { delivered: number; opened: number; clicked: number };
+/** delivered is null when the campaign has no delivery events at all (the provider sends none, or the
+ * webhook is not set up), so the page shows "—" instead of a misleading 0. */
+export type ProviderRow = { provider: InboxProvider } & RateCounts & { delivered: number | null; opened: number; clicked: number };
 
 /**
  * A campaign's results split by the recipient's inbox provider, in the fixed order gmail, outlook,
@@ -96,8 +98,10 @@ export async function providerBreakdown(broadcastId: string): Promise<ProviderRo
       if (key !== 'provider') (prev[key] as number) += next[key] as number;
     }
   }
+  const anyDelivered = [...byProvider.values()].some((row) => (row.delivered ?? 0) > 0);
   return INBOX_PROVIDERS.flatMap((provider) => {
     const row = byProvider.get(provider);
-    return row && row.sent > 0 ? [row] : [];
+    if (!row || row.sent <= 0) return [];
+    return [anyDelivered ? row : { ...row, delivered: null }];
   });
 }

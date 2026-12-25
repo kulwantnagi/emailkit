@@ -54,6 +54,12 @@ describe.skipIf(!database)('providerBreakdown on real SQLite', () => {
     ]);
   });
 
+  it('a campaign with no delivery events at all shows delivered as unknown, not 0', async () => {
+    expect(await providerBreakdown('b2')).toEqual([
+      { provider: 'gmail', sent: 1, delivered: null, bounced: 0, refused: 0, complained: 0, opened: 0, clicked: 0, unsubscribed: 0 },
+    ]);
+  });
+
   it('a campaign with no sent emails has no rows', async () => {
     expect(await providerBreakdown('nope')).toEqual([]);
   });
