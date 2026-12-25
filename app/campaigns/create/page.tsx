@@ -33,6 +33,8 @@ import { useEmailDraft } from '@/components/editor/useEmailDraft';
 import { previewHtml } from '@/lib/email/render';
 import { useBrandHeaderLogo } from '@/components/editor/useBrandHeaderLogo';
 import { APP_NAME } from '@/lib/config/app';
+import { PresendChecklist } from '@/components/campaigns/PresendChecklist';
+import { hasBlock, type PresendCheck } from '@/lib/deliverability/presend';
 
 const DEFAULT_NORMAL_TEXT = `Hi {{firstName}},
 
@@ -83,6 +85,9 @@ export default function CreateCampaignPage() {
   const [scheduleAt, setScheduleAt] = useState('');
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [checks, setChecks] = useState<PresendCheck[]>([]);
+  // Holds the send button while the checks run, so a second click cannot start a second send.
+  const [isChecking, setIsChecking] = useState(false);
 
   // Fetch Tags and Segments
   useEffect(() => {
@@ -208,6 +213,35 @@ export default function CreateCampaignPage() {
     updateCount();
   }, [audienceType, selectedTags, selectedSegmentId]);
 
+  // Null when the checks could not run; the send route runs them again either way.
+  const fetchChecks = async (signal?: AbortSignal): Promise<PresendCheck[] | null> => {
+    try {
+      const res = await fetch('/api/campaigns/checks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject, previewText, html: draft.html, fromEmail: senderEmail }),
+        signal,
+      });
+      const data = await res.json();
+      return res.ok && data.success ? data.checks : null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Keep the checklist in step with the draft.
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const next = await fetchChecks(controller.signal);
+      if (!controller.signal.aborted) setChecks(next ?? []);
+    }, 800);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [subject, previewText, draft.html, senderEmail]);
+
   const handleSendTest = async () => {
     if (!testEmail || !testEmail.includes('@')) {
       toast.warning('Please enter a valid email address');
@@ -256,6 +290,17 @@ export default function CreateCampaignPage() {
       return;
     }
 
+    setIsChecking(true);
+    const latest = await fetchChecks();
+    setIsChecking(false);
+    if (latest) {
+      setChecks(latest);
+      if (hasBlock(latest)) {
+        toast.warning('Fix the blocking checks before sending.');
+        return;
+      }
+    }
+
     const ok = await askConfirm(
       scheduledDate
         ? {
@@ -297,6 +342,7 @@ export default function CreateCampaignPage() {
       });
 
       const data = await res.json();
+      if (Array.isArray(data.checks)) setChecks(data.checks);
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to send broadcast');
       }
@@ -402,7 +448,7 @@ export default function CreateCampaignPage() {
             </label>
             <button
               onClick={handleSendBroadcast}
-              disabled={isSending || recipientCount === 0}
+              disabled={isSending || isChecking || recipientCount === 0 || hasBlock(checks)}
               className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#1A1A1A] hover:bg-black disabled:opacity-50 disabled:cursor-not-allowed rounded-xl  transition-all "
             >
               {isSending ? (
@@ -426,6 +472,8 @@ export default function CreateCampaignPage() {
             <span>{errorMessage}</span>
           </div>
         )}
+
+        <PresendChecklist checks={checks} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Column: Subject & Editor */}

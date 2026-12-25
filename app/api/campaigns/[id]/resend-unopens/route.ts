@@ -5,6 +5,8 @@ import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
 import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
+import { hasBlock } from '@/lib/deliverability/presend';
+import { checkDraft } from '@/lib/deliverability/presend-context';
 
 // GET: Returns unopened subscriber count and details for the broadcast
 async function handleGET(
@@ -64,8 +66,8 @@ async function handlePOST(
     return NextResponse.json({ success: false, error: stoppedMessage(stop.reason) }, { status: 409 });
   }
 
-  const { companyAddress } = await getEmailSettings();
-  if (senderAddressMissing({ companyAddress })) {
+  const settings = await getEmailSettings();
+  if (senderAddressMissing(settings)) {
     return NextResponse.json({ success: false, error: SENDER_ADDRESS_MISSING }, { status: 400 });
   }
 
@@ -77,10 +79,24 @@ async function handlePOST(
     }, { status: 400 });
   }
 
+  const resendSubject = String(customSubject || `Did you miss this? ${original.subject}`);
+  const checks = await checkDraft(
+    {
+      subject: resendSubject,
+      previewText: original.previewText,
+      html: original.htmlContent,
+      fromEmail: senderEmail || original.senderEmail,
+    },
+    settings
+  );
+  if (hasBlock(checks)) {
+    return NextResponse.json({ success: false, error: 'Fix the blocking checks before sending', checks }, { status: 422 });
+  }
+
   const resendBroadcast = await db.broadcast.create({
     data: {
       title: `Resend: ${original.title || original.subject}`,
-      subject: customSubject || `Did you miss this? ${original.subject}`,
+      subject: resendSubject,
       previewText: original.previewText,
       designJson: original.designJson as any,
       htmlContent: original.htmlContent,

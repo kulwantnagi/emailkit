@@ -50,4 +50,13 @@ export const LIMITS = {
   SCANNER_WINDOW_MS: 120_000, // opens within this of send are treated as scanners
   FULL_MAILBOX_DAYS: 7, // days a full mailbox is retried before it is a hard bounce
   MAX_EMAIL_BYTES: 100_000, // largest email we will send
+  // Pre-send checklist.
+  PRESEND: {
+    subjectMaxChars: 120, // longer subjects get a warning
+    minVisibleChars: 500, // an email with images and less text than this is "image only"
+    domainCheckTimeoutMs: 3000, // longest wait for the sender domain's DNS records
+    contactSample: 5000, // contacts read to find which custom fields exist
+  },
 } as const;
+
+export const MAX_EMAIL_BYTES = LIMITS.MAX_EMAIL_BYTES;

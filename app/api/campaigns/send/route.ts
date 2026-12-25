@@ -6,6 +6,8 @@ import { route } from '@/lib/http/route';
 import { getEmailSettings } from '@/lib/email/delivery';
 import { sendingStopped, stoppedMessage } from '@/lib/deliverability/sending-stop';
 import { SENDER_ADDRESS_MISSING, senderAddressMissing } from '@/lib/email/settings';
+import { hasBlock } from '@/lib/deliverability/presend';
+import { checkDraft } from '@/lib/deliverability/presend-context';
 
 /**
  * Queues a campaign. The first batch goes out in this request, so a small list is
@@ -32,8 +34,8 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Subject and HTML content are required' }, { status: 400 });
   }
 
-  const { companyAddress } = await getEmailSettings();
-  if (senderAddressMissing({ companyAddress })) {
+  const settings = await getEmailSettings();
+  if (senderAddressMissing(settings)) {
     return NextResponse.json({ success: false, error: SENDER_ADDRESS_MISSING }, { status: 400 });
   }
 
@@ -65,6 +67,14 @@ async function handlePOST(req: NextRequest) {
       { success: false, error: 'No active subscribed contacts matched the chosen audience criteria.' },
       { status: 404 }
     );
+  }
+
+  const checks = await checkDraft(
+    { subject: String(subject), previewText: previewText || null, html: String(htmlContent), fromEmail: senderEmail },
+    settings
+  );
+  if (hasBlock(checks)) {
+    return NextResponse.json({ success: false, error: 'Fix the blocking checks before sending', checks }, { status: 422 });
   }
 
   const broadcast = await db.broadcast.create({

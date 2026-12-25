@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, RefreshCw, AlertCircle, CheckCircle2, Send, Users } from 'lucide-react';
 import { Modal, ModalBody, ModalFooter } from '@/components/ui/Modal';
+import { PresendChecklist } from '@/components/campaigns/PresendChecklist';
+import type { PresendCheck } from '@/lib/deliverability/presend';
 
 interface ResendUnopensModalProps {
   broadcastId: string;
@@ -29,6 +31,7 @@ export function ResendUnopensModal({
   } | null>(null);
   const [subject, setSubject] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [checks, setChecks] = useState<PresendCheck[]>([]);
 
   useEffect(() => {
     if (isOpen) {
@@ -39,6 +42,7 @@ export function ResendUnopensModal({
   const fetchUnopensInfo = async () => {
     setLoading(true);
     setError(null);
+    setChecks([]);
     try {
       const res = await fetch(`/api/campaigns/${broadcastId}/resend-unopens`);
       const json = await res.json();
@@ -63,6 +67,7 @@ export function ResendUnopensModal({
 
     setSubmitting(true);
     setError(null);
+    setChecks([]);
 
     try {
       const res = await fetch(`/api/campaigns/${broadcastId}/resend-unopens`, {
@@ -76,6 +81,9 @@ export function ResendUnopensModal({
         onClose();
         router.push(`/campaigns/${json.resendBroadcastId}`);
         router.refresh();
+      } else if (Array.isArray(json.checks)) {
+        // Keep the form open, so a subject problem can be fixed here.
+        setChecks(json.checks);
       } else {
         setError(json.error || 'Failed to dispatch resend');
       }
@@ -137,6 +145,7 @@ export function ResendUnopensModal({
               </div>
             ) : (
               <div className="space-y-4">
+                <PresendChecklist checks={checks} />
                 <div>
                   <label htmlFor="resend-subject" className="block text-xs font-medium text-stone-700  mb-1.5">
                     New subject line
