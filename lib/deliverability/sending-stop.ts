@@ -75,12 +75,17 @@ export async function evaluateSendingStop(now: Date = new Date()): Promise<RateV
 
 /**
  * Turns the instance stop on with this reason. Returns false when it was already on (the first
- * reason is kept). Shared by the 7-day rate check and the Gmail Postmaster check.
+ * reason is kept, and nothing is recorded). Shared by the 7-day rate check and the Gmail Postmaster check.
  */
-export async function stopSending(reason: string, now: Date = new Date()): Promise<boolean> {
+export async function stopSending(reason: string, now: Date = new Date(), postmasterDate?: string): Promise<boolean> {
+  // postmasterDate: the Gmail figure a Postmaster stop is for, recorded with the stop (kept after a lift).
   const stopped = await db.emailSetting.updateMany({
     where: { id: SETTING_ID, sendingStoppedAt: null },
-    data: { sendingStoppedAt: now, sendingStoppedReason: reason },
+    data: {
+      sendingStoppedAt: now,
+      sendingStoppedReason: reason,
+      ...(postmasterDate ? { stoppedForPostmasterDate: postmasterDate } : {}),
+    },
   });
   return stopped.count > 0;
 }

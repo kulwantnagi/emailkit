@@ -5,7 +5,7 @@ import { decryptSecret, encryptSecret } from '@/lib/crypto/vault';
 import { LIMITS } from './limits';
 import { raiseAlert, resolveAlert } from './alerts';
 import { stopSending } from './sending-stop';
-import { pauseSendingCampaigns } from './campaign-guard';
+import { pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
 
 /*
  * Google Postmaster Tools (R2.7): read the domain's Gmail spam rate once a day.
@@ -297,9 +297,10 @@ const RETRY_MS = 10 * 60 * 1000;
  *
  * Acts only on a confirmed connection and a figure newer than lastActedDate. lastActedDate is written
  * only after enforcement succeeded (or the figure needed no action), so a failure is retried on the
- * next call instead of the figure being lost. A stop is skipped when the stop was lifted on or after
- * the figure's day. A pause skips only campaigns an admin resumed after a Postmaster pause for this
- * figure's day or a later one (pausedForPostmasterDate); other resumes do not exempt a campaign.
+ * next call instead of the figure being lost. A stop is skipped only when a Postmaster stop was already
+ * made for this figure's day or a later one (stoppedForPostmasterDate, kept after a lift); lifting any
+ * other stop does not exempt it. A pause skips only campaigns an admin resumed after a Postmaster pause
+ * for this figure's day or a later one (pausedForPostmasterDate); other resumes do not exempt a campaign.
  */
 export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
   const conn = await db.postmasterConnection.findUnique({ where: { id: CONNECTION_ID } });
@@ -321,20 +322,31 @@ export async function enforcePostmaster(now: Date = new Date()): Promise<void> {
   const reason = `Gmail spam rate of ${percent(rate)} (limit ${percent(limit)})`;
   const seen = `Gmail reports a spam rate of ${percent(rate)} for ${conn.domain} on ${date}`;
   if (verdict === 'block') {
-    const setting = await db.emailSetting.findUnique({ where: { id: 'default' }, select: { sendingStopLiftedAt: true } });
-    const lifted = setting?.sendingStopLiftedAt;
-    if (!(lifted && date <= utcDay(lifted))) {
-      await stopSending(reason, now);
-      await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
+    const setting = await db.emailSetting.findUnique({ where: { id: 'default' }, select: { stoppedForPostmasterDate: true } });
+    const stoppedFor = setting?.stoppedForPostmasterDate;
+    if (stoppedFor && stoppedFor >= date) {
+      // A Postmaster stop for this figure or a later one was already made (and may since have been
+      // lifted by an admin who saw it). Nothing more to do for this figure.
+      await acted();
+      return;
     }
-  } else {
-    const paused = await pauseSendingCampaigns(reason, now, date);
-    await raiseAlert(
-      'postmaster_spam',
-      key,
-      paused > 0 ? `${seen}. Sending campaigns are paused.` : `${seen}. No campaign was sending.`
-    );
+    if (await stopSending(reason, now, date)) {
+      await raiseAlert('postmaster_spam', key, `${seen}. All marketing sending is stopped.`);
+      await acted();
+    } else {
+      // Already stopped for another reason. Not marked acted: if that stop is lifted, this figure stops
+      // sending on the next check.
+      await raiseAlert('postmaster_spam', key, `${seen}. Sending is already stopped for another reason. If that stop is lifted, the next daily check stops sending for this figure.`);
+    }
+    return;
   }
+
+  const paused = (await pauseSendingCampaigns(reason, now, date)) || (await postmasterPausedCount(date));
+  await raiseAlert(
+    'postmaster_spam',
+    key,
+    paused > 0 ? `${seen}. Sending campaigns are paused.` : `${seen}. No campaign was sending.`
+  );
   await acted();
 }
 

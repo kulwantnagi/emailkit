@@ -302,6 +302,7 @@ model EmailSetting {
   sendingStoppedAt     DateTime? // set while all marketing sending is stopped (block-level rates)
   sendingStoppedReason String?
   sendingStopLiftedAt  DateTime? // when an admin last lifted the stop; earlier emails no longer count
+  stoppedForPostmasterDate String? // YYYY-MM-DD Gmail figure the Postmaster check last stopped sending for; kept after a lift
   trackOpens     Boolean  @default(true)
   trackClicks    Boolean  @default(true)
   optInTemplateId String?

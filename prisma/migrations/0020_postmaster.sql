@@ -18,3 +18,8 @@ CREATE TABLE "PostmasterConnection" (
 -- The Gmail figure (YYYY-MM-DD) a campaign was last paused for by the Postmaster check. Kept after a
 -- resume, so a campaign resumed from that pause is not paused again by the same or an older figure.
 ALTER TABLE "Broadcast" ADD COLUMN "pausedForPostmasterDate" TEXT;
+
+-- The Gmail figure (YYYY-MM-DD) the Postmaster check last stopped all sending for. Kept after a lift,
+-- so a lifted Postmaster stop is not made again by the same or an older figure. Lifting any other stop
+-- leaves it alone.
+ALTER TABLE "EmailSetting" ADD COLUMN "stoppedForPostmasterDate" TEXT;

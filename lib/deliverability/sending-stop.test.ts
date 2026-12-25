@@ -147,3 +147,18 @@ describe('stopSending', () => {
     await expect(stopSending('again', NOW)).resolves.toBe(false);
   });
 });
+
+describe('stopSending for a Postmaster figure', () => {
+  it('records the figure date with the stop', async () => {
+    await stopSending('Gmail spam rate of 0.40% (limit 0.30%)', NOW, '2026-12-23');
+    expect(mocked.emailSetting.updateMany).toHaveBeenCalledWith({
+      where: { id: 'default', sendingStoppedAt: null },
+      data: { sendingStoppedAt: NOW, sendingStoppedReason: 'Gmail spam rate of 0.40% (limit 0.30%)', stoppedForPostmasterDate: '2026-12-23' },
+    });
+  });
+
+  it('a lift keeps the figure date', async () => {
+    await liftSendingStop('u1');
+    expect(mocked.emailSetting.updateMany.mock.calls[0][0].data).not.toHaveProperty('stoppedForPostmasterDate');
+  });
+});

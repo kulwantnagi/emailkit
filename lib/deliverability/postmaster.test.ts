@@ -8,13 +8,13 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
 vi.mock('./sending-stop', () => ({ stopSending: vi.fn(async () => true) }));
-vi.mock('./campaign-guard', () => ({ pauseSendingCampaigns: vi.fn(async () => 2) }));
+vi.mock('./campaign-guard', () => ({ pauseSendingCampaigns: vi.fn(async () => 2), postmasterPausedCount: vi.fn(async () => 0) }));
 
 import { db } from '@/lib/db';
 import { encryptSecret } from '@/lib/crypto/vault';
 import { raiseAlert, resolveAlert } from './alerts';
 import { stopSending } from './sending-stop';
-import { pauseSendingCampaigns } from './campaign-guard';
+import { pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
 import {
   POSTMASTER_SCOPE,
   confirmConnection,
@@ -93,7 +93,7 @@ beforeEach(() => {
   connection();
   mocked.postmasterConnection.findUnique.mockImplementation(async () => (row ? { ...row } : null));
   mocked.postmasterConnection.update.mockImplementation(async ({ data }: any) => Object.assign(row!, data));
-  mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: null });
+  mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', stoppedForPostmasterDate: null });
 });
 
 describe('judgePostmaster', () => {
@@ -217,7 +217,7 @@ describe('sanitizeError', () => {
 describe('runPostmasterCheck', () => {
   it('confirmed connection blocks at 0.003: stops sending with the reason and raises the alert', async () => {
     await runPostmasterCheck(NOW, googleFetcher(0.003) as any);
-    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW);
+    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW, '2026-12-23');
     expect(pauseSendingCampaigns).not.toHaveBeenCalled();
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('0.30%'));
     expect(updates()[0]).toEqual({
@@ -236,6 +236,14 @@ describe('runPostmasterCheck', () => {
     expect(pauseSendingCampaigns).toHaveBeenCalledWith('Gmail spam rate of 0.08% (limit 0.08%)', NOW, '2026-12-23');
     expect(stopSending).not.toHaveBeenCalled();
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('paused'));
+  });
+
+  it('a pause retry counts campaigns already paused for this date', async () => {
+    (pauseSendingCampaigns as any).mockResolvedValueOnce(0);
+    (postmasterPausedCount as any).mockResolvedValueOnce(3);
+    await runPostmasterCheck(NOW, googleFetcher(0.001) as any);
+    expect(postmasterPausedCount).toHaveBeenCalledWith('2026-12-23');
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('Sending campaigns are paused'));
   });
 
   it('raises the alert for a new over-limit figure with zero campaigns paused', async () => {
@@ -321,24 +329,43 @@ describe('runPostmasterCheck acts once per figure', () => {
     expect(row!.lastActedDate).toBe('2026-12-23');
   });
 
-  it('lift, then same date: no re-stop', async () => {
-    // Day 23 is new to the check, but the admin lifted the stop on day 24, after seeing it.
+  it('lifting a bounce stop does not suppress a Postmaster block', async () => {
+    // A Phase 1 bounce stop was lifted on day 24; no Postmaster stop was ever made.
     connection({ lastActedDate: '2026-12-22' });
-    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-24T09:00:00Z') });
+    mocked.emailSetting.findUnique.mockResolvedValue({
+      fromEmail: 'news@example.com',
+      sendingStopLiftedAt: new Date('2026-12-24T09:00:00Z'),
+      stoppedForPostmasterDate: null,
+    });
     await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.40% (limit 0.30%)', NOW, '2026-12-23');
+    expect(row!.lastActedDate).toBe('2026-12-23');
+  });
+
+  it('lift of Postmaster stop for day D: same D not re-blocked, D+1 blocks', async () => {
+    // The check stopped sending for day 23, and an admin lifted it. stoppedForPostmasterDate stays '2026-12-23'.
+    connection({ lastActedDate: '2026-12-22', lastDataDate: '2026-12-23', lastSpamRate: 0.004 });
+    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', stoppedForPostmasterDate: '2026-12-23' });
+    await enforcePostmaster(NOW);
     expect(stopSending).not.toHaveBeenCalled();
     expect(raiseAlert).not.toHaveBeenCalled();
+    expect(row!.lastActedDate).toBe('2026-12-23'); // the lift settles this figure
+    // The next figure, day 24, is still over the limit: it blocks.
+    connection({ lastActedDate: '2026-12-23', lastDataDate: '2026-12-24', lastSpamRate: 0.004 });
+    await enforcePostmaster(new Date('2026-12-26T06:00:00Z'));
+    expect(stopSending).toHaveBeenCalledWith(expect.any(String), new Date('2026-12-26T06:00:00Z'), '2026-12-24');
+    expect(row!.lastActedDate).toBe('2026-12-24');
+  });
+
+  it('a stop already on for another reason is not marked acted, so a later lift still blocks', async () => {
+    (stopSending as any).mockResolvedValueOnce(false);
+    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
+    expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.stringContaining('another reason'));
+    expect(row!.lastActedDate).toBeNull();
+    // The other stop is lifted; the next check enforces the same figure.
+    await enforcePostmaster(new Date(NOW.getTime() + 60_000));
+    expect(stopSending).toHaveBeenCalledTimes(2);
     expect(row!.lastActedDate).toBe('2026-12-23');
-    // A lift on day 23 itself also covers day 23's figure.
-    connection({ lastActedDate: '2026-12-22' });
-    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-23T22:00:00Z') });
-    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
-    expect(stopSending).not.toHaveBeenCalled();
-    // A lift before the data day does not.
-    connection({ lastActedDate: '2026-12-22' });
-    mocked.emailSetting.findUnique.mockResolvedValue({ fromEmail: 'news@example.com', sendingStopLiftedAt: new Date('2026-12-22T09:00:00Z') });
-    await runPostmasterCheck(NOW, googleFetcher(0.004) as any);
-    expect(stopSending).toHaveBeenCalledTimes(1);
   });
 
   it('skips the Google read when today was already read', async () => {
@@ -378,7 +405,7 @@ describe('enforcePostmaster after confirming', () => {
     });
     await confirmConnection(NOW);
     await enforcePostmaster(NOW);
-    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW);
+    expect(stopSending).toHaveBeenCalledWith('Gmail spam rate of 0.30% (limit 0.30%)', NOW, '2026-12-23');
     expect(raiseAlert).toHaveBeenCalledWith('postmaster_spam', 'postmaster_spam:example.com', expect.any(String));
     expect(row!.lastActedDate).toBe('2026-12-23');
   });

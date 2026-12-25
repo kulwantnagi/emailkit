@@ -120,6 +120,11 @@ export async function pauseSendingCampaigns(reason: string, now: Date, postmaste
   return paused.count;
 }
 
+/** How many campaigns are paused right now by the Postmaster check for the figure of this date. */
+export function postmasterPausedCount(postmasterDate: string): Promise<number> {
+  return db.broadcast.count({ where: { status: 'PAUSED', pausedForPostmasterDate: postmasterDate } });
+}
+
 /** For webhook and unsubscribe handlers: a failed health check must never fail the request that triggered it. */
 export async function checkCampaignHealthQuietly(broadcastId: string): Promise<void> {
   try {

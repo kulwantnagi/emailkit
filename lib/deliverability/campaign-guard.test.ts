@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({
   db: {
-    broadcast: { findUnique: vi.fn(), updateMany: vi.fn() },
+    broadcast: { findUnique: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
     $queryRawUnsafe: vi.fn(),
   },
 }));
@@ -10,7 +10,7 @@ vi.mock('./alerts', () => ({ raiseAlert: vi.fn(), resolveAlert: vi.fn() }));
 
 import { db } from '@/lib/db';
 import { raiseAlert } from './alerts';
-import { campaignCounts, checkCampaignHealth, countsWhere, pauseSendingCampaigns } from './campaign-guard';
+import { campaignCounts, checkCampaignHealth, countsWhere, pauseSendingCampaigns, postmasterPausedCount } from './campaign-guard';
 
 const mocked = db as any;
 const row = (o: Record<string, unknown> = {}) => [{ sent: 0, bounced: 0, complained: 0, unsubscribed: 0, refused: 0, ...o }];
@@ -157,5 +157,13 @@ describe('pauseSendingCampaigns (Gmail Postmaster)', () => {
       'older-day': 'PAUSED',
       draft: 'DRAFT',
     });
+  });
+});
+
+describe('postmasterPausedCount', () => {
+  it('counts PAUSED campaigns paused for this figure date', async () => {
+    mocked.broadcast.count.mockResolvedValue(2);
+    await expect(postmasterPausedCount('2026-12-23')).resolves.toBe(2);
+    expect(mocked.broadcast.count).toHaveBeenCalledWith({ where: { status: 'PAUSED', pausedForPostmasterDate: '2026-12-23' } });
   });
 });
