@@ -18,7 +18,8 @@ export const INBOX_PROVIDER_LABELS: Record<InboxProvider, string> = {
   other: 'Other',
 };
 
-const EXACT: Record<string, InboxProvider> = {
+/** A Map, not an object: a domain like 'constructor' or '__proto__' must not match an inherited key. */
+const EXACT = new Map<string, InboxProvider>(Object.entries({
   'gmail.com': 'gmail',
   'googlemail.com': 'gmail',
   'msn.com': 'outlook',
@@ -28,7 +29,7 @@ const EXACT: Record<string, InboxProvider> = {
   'icloud.com': 'icloud',
   'me.com': 'icloud',
   'mac.com': 'icloud',
-};
+} as Record<string, InboxProvider>));
 
 /** Families that exist under many country endings, e.g. hotmail.co.uk. */
 const PREFIXES: Array<[string, InboxProvider]> = [
@@ -42,7 +43,8 @@ export function inboxProviderOf(email: string): InboxProvider {
   const at = email.lastIndexOf('@');
   if (at < 0) return 'other';
   const domain = email.slice(at + 1).trim().toLowerCase();
-  if (EXACT[domain]) return EXACT[domain];
+  const exact = EXACT.get(domain);
+  if (exact) return exact;
   for (const [prefix, provider] of PREFIXES) {
     if (domain.startsWith(prefix) && domain.length > prefix.length) return provider;
   }

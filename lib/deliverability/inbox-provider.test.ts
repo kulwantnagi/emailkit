@@ -28,4 +28,15 @@ describe('inboxProviderOf', () => {
     expect(inboxProviderOf('a@msn.org')).toBe('other');
     expect(inboxProviderOf('no-at-sign')).toBe('other');
   });
+
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'a@%s is other, never an inherited object member',
+    (name) => expect(inboxProviderOf(`a@${name}`)).toBe('other')
+  );
+
+  it('only ever returns one of the five provider names', () => {
+    for (const email of ['a@constructor', 'a@__proto__', 'x', '', '@', 'a@b@c', 'a@gmail.com']) {
+      expect(['gmail', 'outlook', 'yahoo', 'icloud', 'other']).toContain(inboxProviderOf(email));
+    }
+  });
 });

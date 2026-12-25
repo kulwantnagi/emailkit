@@ -342,7 +342,6 @@ model EmailLog {
   @@index([contactId, openedAt])
   @@index([messageId])
   @@index([bounceKind, bouncedAt])
-  @@index([origin, inboxProvider])
 }
 
 // One row per click on a tracked link, for the per-link report.

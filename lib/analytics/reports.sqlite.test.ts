@@ -65,6 +65,7 @@ describe.skipIf(!database)('0019 backfill matches inboxProviderOf', () => {
       'a@gmail.com', 'A@GMAIL.COM', 'a@googlemail.com', 'a@outlook.com', 'a@outlook.fr', 'a@hotmail.co.uk', 'a@Hotmail.com',
       'a@live.com', 'a@live.co.uk', 'a@msn.com', 'a@yahoo.com', 'a@yahoo.co.in', 'a@ymail.com', 'a@rocketmail.com', 'a@aol.com',
       'a@icloud.com', 'a@me.com', 'a@mac.com', 'a@example.com', 'a@mygmail.com', 'a@gmail.com.evil.io', 'a@liveandlearn.com', 'a@msn.org',
+      'gmail.com', 'a@b@gmail.com', 'a@gmail.com ', ' a@gmail.com\t', 'a@outlook.', 'a@hotmail.', 'a@live.', 'a@yahoo.', 'noatsign', 'a@', '@', '', 'A@HOTMAIL.CO.UK', 'x@Yahoo.Com', 'a@ICLOUD.com', 'a@constructor', 'a@gmail.com@evil.io',
     ];
     const fresh = new sqlite.DatabaseSync(':memory:');
     const dir = join(process.cwd(), 'prisma/migrations');
