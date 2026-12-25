@@ -198,11 +198,19 @@ async function recordProgress(event: DeliveryEvent): Promise<void> {
   }
 }
 
+/** Spam refusals of one address, within SOFT_BOUNCE_WINDOW_DAYS, after which it is retired. */
+export const REFUSAL_LIMIT = SOFT_BOUNCE_LIMIT;
+const RETIRED_NOTE = `Address retired after ${REFUSAL_LIMIT} spam refusals in ${SOFT_BOUNCE_WINDOW_DAYS} days`;
+
 /**
  * A refusal (refused as unsolicited, or because a blocklist names our sending server) is recorded on the
  * email only: BOUNCED with refusedAt. The contact, the suppression list, the recipient row and the
  * campaign's bounce count are left alone. The campaign's health is still checked, because refusals count
  * toward the pause level. False when the email already had a bounce recorded.
+ *
+ * Only spam refusals (bounceKind 'unsolicited') count toward retiring the address: after REFUSAL_LIMIT of
+ * them within the window it is retired like one that keeps soft-bouncing, and the email says why.
+ * A blocklist refusal is about our sending server, never the address, so it never counts.
  */
 async function recordRefusal(
   email: string,
@@ -216,15 +224,25 @@ async function recordRefusal(
     data: { bouncedAt: now, refusedAt: now, status: 'BOUNCED', error: note, bounceKind },
   });
   if (claimed.count === 0) return false;
-  // An address that keeps refusing is retired like one that keeps soft-bouncing.
-  const refusals = await db.emailLog.count({
-    where: {
-      toEmail: email,
-      refusedAt: { not: null },
-      createdAt: { gte: new Date(Date.now() - SOFT_BOUNCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
-    },
-  });
-  if (softBounceLimitReached(refusals)) await markBounced(email);
+  if (bounceKind === 'unsolicited') {
+    const refusals = await db.emailLog.count({
+      where: {
+        toEmail: email,
+        refusedAt: { not: null },
+        bounceKind: 'unsolicited',
+        createdAt: { gte: new Date(Date.now() - SOFT_BOUNCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+      },
+    });
+    if (refusals >= REFUSAL_LIMIT) {
+      await markBounced(email);
+      // Shown on the recipient row as "Bounced: Address retired after ...".
+      const label = note.slice(0, note.indexOf(': ') + 2);
+      await db.emailLog.updateMany({
+        where: { id: log.id },
+        data: { error: `${label}${RETIRED_NOTE}. ${note.slice(label.length)}`.slice(0, 500) },
+      });
+    }
+  }
   if (log.origin !== 'CAMPAIGN' || !log.originId) return true;
   const recipient = await db.broadcastRecipient.findUnique({ where: { id: log.originId }, select: { broadcastId: true } });
   if (recipient) await checkCampaignHealthQuietly(recipient.broadcastId);
@@ -259,7 +277,8 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   }
 
   // Refused as unsolicited or blocklisted: about the sender, not the mailbox. The address stays deliverable,
-  // unless the same text says the mailbox is gone (then it is a normal bounce) or it keeps refusing (see recordRefusal).
+  // unless the same text says the mailbox is gone (then it is a normal bounce) or it keeps refusing as spam
+  // (see recordRefusal; blocklist refusals never retire it).
   const bounced = kind === 'hard_bounce' || kind === 'soft_bounce';
   const why = bounceKindValue(reason);
   const refusal = bounced && (why === 'unsolicited' || why.startsWith('blocklist')) && !hasMailboxGoneSignal(reason);
