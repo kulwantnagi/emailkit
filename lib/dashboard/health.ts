@@ -1,5 +1,7 @@
 import { db } from '@/lib/db';
 import { sendingStopped } from '@/lib/deliverability/sending-stop';
+import { SENT_STATUSES } from '@/lib/deliverability/campaign-guard';
+import { LIMITS } from '@/lib/deliverability/limits';
 
 export interface HealthSummary {
   days: number;
@@ -21,14 +23,16 @@ const pct = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
  * Deliverability over the last `days` days, from the email log: every email the
  * app sent (campaigns, sequences, automations), not only campaigns.
  * Healthy means at least 95% delivered (failed sends count against it), bounces
- * under 2% and spam complaints under 0.1%, the usual thresholds mailbox providers watch.
+ * under 2%, spam complaints under 0.1% (the usual thresholds mailbox providers watch) and refusals
+ * no higher than the campaign pause level for refusals (LIMITS.pause.refusal).
+ * Sent counts every email that went out, bounced and complained ones included (SENT_STATUSES).
  */
 export async function getHealthSummary(days = 30): Promise<HealthSummary> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const inWindow = { createdAt: { gte: since } };
 
   const [attempted, failed, bounced, refused, unsubscribed, complaints] = await Promise.all([
-    db.emailLog.count({ where: { ...inWindow, status: { in: ['SENT', 'FAILED'] } } }).catch(() => 0),
+    db.emailLog.count({ where: { ...inWindow, status: { in: [...SENT_STATUSES, 'FAILED'] } } }).catch(() => 0),
     db.emailLog.count({ where: { ...inWindow, status: 'FAILED' } }).catch(() => 0),
     db.emailLog.count({ where: { ...inWindow, bouncedAt: { not: null }, refusedAt: null } }).catch(() => 0),
     db.emailLog.count({ where: { ...inWindow, refusedAt: { not: null } } }).catch(() => 0),
@@ -53,7 +57,8 @@ export async function getHealthSummary(days = 30): Promise<HealthSummary> {
     refusedPct,
     complaintPct,
     unsubscribePct: pct(unsubscribed, sent),
-    healthy: !stop.stopped && deliveredPct >= 95 && bouncePct < 2 && complaintPct < 0.1,
+    healthy:
+      !stop.stopped && deliveredPct >= 95 && bouncePct < 2 && complaintPct < 0.1 && refusedPct <= LIMITS.pause.refusal.rate * 100,
     stopReason: stop.stopped ? stop.reason ?? 'rates passed the safe limit' : null,
   };
 }
