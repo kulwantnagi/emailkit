@@ -13,6 +13,34 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 - **Audience & Segments**: Tagging, dynamic rule-based segments, CSV import/export, engagement scoring, and cold-subscriber pruning.
 - **Multi-Provider Delivery**: Amazon SES, Resend, and Brevo with encrypted credential storage (`VAULT_KEY`), open/click tracking, bounce/complaint webhooks, and one-click unsubscribe (`RFC 8058`).
 - **Team & RBAC**: Super Admin, Admin, Editor, and Viewer roles with email invitations and audit logging.
+- **Sending well**: campaigns pause themselves on high bounce, complaint or unsubscribe rates, all sending stops when the last 7 days look bad, throttled sends are retried, the SES batch size follows your account's limits, and admins get alerts. See [Sending well](#sending-well).
+
+---
+
+## Sending well
+
+EmailKit watches its own sending and holds back before your provider or the inbox providers do. The numbers below live in `lib/deliverability/limits.ts`.
+
+> **This needs the bounce and complaint webhook.** Auto-pause and the sending stop count the bounce and complaint events your provider sends back. For Amazon SES those events must reach EmailKit through SNS (Settings → Domain shows the address and steps). Without them the counts stay at 0 and neither guard ever fires.
+
+**Campaign auto-pause.** Before every page of 25 recipients, a sending campaign is checked. It pauses when any of these is passed (rate is of the emails it has sent, and the count must be reached too):
+
+| Signal | Pauses above | With at least |
+| --- | --- | --- |
+| Hard bounces | 2.5% | 5 |
+| Spam complaints | 0.08% | 2 |
+| Provider refusals (not counted yet) | 2% | 10 |
+| Unsubscribes | 2% | 20 |
+
+A paused campaign shows why on its page. Fix the cause, then press **Resume** (admins and super admins). Only emails sent after the resume count toward the next pause.
+
+**Sending stop (last 7 days).** Every 10 minutes the whole installation is judged over the last 7 days. Above 5% hard bounces (with at least 10) or 0.3% complaints (with at least 3), marketing sending stops: no campaign starts or continues, and sending a new campaign or a resend is refused. Opt-in confirmations, password resets, team invites and alerts still go out. The stop stays on until an admin or super admin presses **Lift the stop** in Settings → Delivery. Emails sent before the lift no longer count toward the next check.
+
+**Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
+
+**Automatic batch size (Amazon SES).** Settings → Delivery → Emails per minute. Automatic reads your SES account (`ses:GetAccount`) on every tick: one tick sends up to 80% of your SES send rate for 40 seconds (e.g. 448 at 14/s), capped by what is left of your 24-hour quota and at 2,000, with the sends spaced at the same 80% of the rate. When the daily quota is used up, campaigns wait and Settings → Delivery says so. If EmailKit can't read the account it sends 40 a minute. Choose "A fixed number" (1 to 500) to set the size yourself; other providers send 40 a minute unless you set a number.
+
+**Admin alerts.** A paused campaign or a sending stop is shown on the dashboard and emailed to every admin and super admin, once per event. The alert clears when the campaign is resumed or the stop is lifted.
 
 ---
 
@@ -113,9 +141,11 @@ Every campaign with its status, audience and results.
    ```
    Paste the returned `database_id` into `wrangler.jsonc` and uncomment/update `routes` with your domain.
 
-3. **Apply D1 migrations**
+3. **Apply the database migrations**
+
+   `wrangler.jsonc` has no `migrations_dir` and the SQL files live in `prisma/migrations`, so run each file once, in order:
    ```bash
-   npx wrangler d1 migrations apply emailkit-d1 --remote
+   for f in prisma/migrations/0*.sql; do npx wrangler d1 execute emailkit-d1 --remote --file "$f"; done
    ```
 
 4. **Set production secrets**
@@ -130,6 +160,45 @@ Every campaign with its status, audience and results.
    npm run build:worker
    npm run deploy
    ```
+
+---
+
+## Upgrading
+
+Each file in `prisma/migrations` runs once, in number order. The files only add columns and tables, so running one a second time fails with "duplicate column" or "already exists": apply only the files your database doesn't have yet. Back up the database first.
+
+### Deliverability (migrations 0012 to 0016)
+
+| File | What it does |
+| --- | --- |
+| `0012_campaign_pause.sql` | Campaign pause columns and an index on `EmailLog` |
+| `0013_sending_stop.sql` | Sending stop columns on `EmailSetting` |
+| `0014_send_retry.sql` | Retry columns on `BroadcastRecipient` |
+| `0015_automatic_batch_size.sql` | Data only: SES installs still at the default 40 switch to Automatic (see the note below) |
+| `0016_alerts.sql` | The `DeliverabilityAlert` table |
+
+**Cloudflare Workers + D1** (use your `database_name` from `wrangler.jsonc`):
+```bash
+npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/0012_campaign_pause.sql
+npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/0013_sending_stop.sql
+npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/0014_send_retry.sql
+npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/0015_automatic_batch_size.sql
+npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/0016_alerts.sql
+```
+Then build and deploy as usual (`npm run build:worker && npm run deploy`).
+
+**Node + SQLite.** The build (`scripts/ensure-db.js`) only creates the tables of an empty database; it does not upgrade an existing one. With `DATABASE_URL` set to the live database, run on the server before starting the new version:
+```bash
+for n in 0012 0013 0014 0015 0016; do
+  npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/${n}_*.sql
+done
+```
+If you upgrade with `npx prisma db push` instead, it adds the columns and the table from `schema.prisma` but not the 0015 data change. Apply that by hand:
+```sql
+UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "sendBatchSize" = 40;
+```
+
+**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40). To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
 ---
 
