@@ -24,10 +24,27 @@ beforeEach(() => {
 });
 
 describe('checkDraft', () => {
+  it('lets the send through when the custom fields cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    checkSenderDomain.mockResolvedValue([]);
+    (db as any).contact.findMany.mockRejectedValue(new Error('D1 down'));
+    expect(await checkDraft(draft, settings as any)).toEqual([]);
+  });
+
+  it('only warns about an unknown field when the contact cap is reached', async () => {
+    checkSenderDomain.mockResolvedValue([]);
+    (db as any).contact.findMany.mockResolvedValue(Array.from({ length: 5000 }, () => ({ customFields: {} })));
+    expect(await checkDraft(draft, settings as any)).toMatchObject([{ id: 'merge_unknown', severity: 'warn' }]);
+  });
+
   it('knows contact custom fields and checks the draft sender domain', async () => {
     expect(await ids({ fromEmail: 'a@other.org' })).toEqual(['dmarc_missing']);
     expect(checkSenderDomain).toHaveBeenCalledWith('other.org', 'SMTP');
-    expect((db as any).contact.findMany).toHaveBeenCalledWith({ select: { customFields: true }, take: 5000 });
+    expect((db as any).contact.findMany).toHaveBeenCalledWith({
+      select: { customFields: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5000,
+    });
   });
 
   it('falls back to the saved From address', async () => {

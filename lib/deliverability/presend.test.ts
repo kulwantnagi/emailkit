@@ -42,6 +42,14 @@ describe('runPresendChecks', () => {
     expect(summary({ html: '<p>{{ FIRSTNAME }} {{City}} {{ custom.city }}</p>' })).toEqual([]);
   });
 
+  it('skips merge_unknown when the fields could not be read', () => {
+    expect(summary({ html: '<p>{{nope}}</p>', knownMergeFields: null })).toEqual([]);
+  });
+
+  it('only warns about an unknown field when not every contact was read', () => {
+    expect(summary({ html: '<p>{{nope}}</p>', mergeFieldsPartial: true })).toEqual(['merge_unknown:warn']);
+  });
+
   it('dmarc_missing', () => {
     expect(summary({ domainChecks: domain({ dmarc: 'fail' }) })).toEqual(['dmarc_missing:block']);
     expect(summary({ domainChecks: domain({ dmarc: 'unknown' }) })).toEqual([]);

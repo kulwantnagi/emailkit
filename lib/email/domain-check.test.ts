@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { checkSenderDomain, domainOf, type DnsLookup } from './domain-check';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { checkSenderDomain, domainOf, lookupViaDoh, type DnsLookup } from './domain-check';
 
 function dns(records: Record<string, string[]>): DnsLookup {
   return async (name, type) => records[`${type} ${name}`] ?? [];
@@ -61,5 +61,37 @@ describe('checkSenderDomain', () => {
     };
     const down = await checkSenderDomain('example.com', 'BREVO', failing);
     expect(down.map((r) => r.state)).toEqual(['unknown', 'unknown', 'unknown']);
+  });
+});
+
+describe('resolver errors', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const resolver = (Status: number) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ Status })));
+
+  it('reads SERVFAIL and REFUSED as unknown, not as a missing record', async () => {
+    for (const status of [2, 5]) {
+      resolver(status);
+      await expect(lookupViaDoh('example.com', 'TXT')).rejects.toThrow();
+      const result = await checkSenderDomain('example.com', 'BREVO');
+      expect(result.map((r) => r.state)).toEqual(['unknown', 'unknown', 'unknown']);
+    }
+  });
+
+  it('reads NOERROR without an answer and NXDOMAIN as no record', async () => {
+    for (const status of [0, 3]) {
+      resolver(status);
+      expect(await lookupViaDoh('example.com', 'TXT')).toEqual([]);
+    }
+  });
+});
+
+describe('DMARC on a multi-part suffix', () => {
+  it('finds the organisation record above a .co.uk subdomain', async () => {
+    const result = await checkSenderDomain(
+      'a.news.brand.co.uk',
+      'SES',
+      dns({ 'TXT _dmarc.brand.co.uk': ['v=DMARC1; p=none'] })
+    );
+    expect(result[2]).toMatchObject({ key: 'dmarc', state: 'pass' });
   });
 });

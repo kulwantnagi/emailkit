@@ -26,20 +26,34 @@ type EmailSettings = Awaited<ReturnType<typeof getEmailSettings>>;
 // A stand-in of the same length as a real delivery log id.
 const SAMPLE_TRACKING_ID = 'c000000000000000000000000';
 
-/** Built-in tokens, `{{name}}` (an alias applyMergeFields also fills), and custom fields contacts have. */
-async function knownMergeFields(): Promise<string[]> {
-  const contacts = await db.contact.findMany({ select: { customFields: true }, take: LIMITS.PRESEND.contactSample });
+/**
+ * Built-in tokens, `{{name}}` (an alias applyMergeFields also fills), and custom fields the newest
+ * contacts have. Null when they cannot be read: that must never stop a send.
+ */
+async function knownMergeFields(): Promise<{ names: string[]; partial: boolean } | null> {
+  let contacts: { customFields: unknown }[];
+  try {
+    contacts = await db.contact.findMany({
+      select: { customFields: true },
+      orderBy: { createdAt: 'desc' },
+      take: LIMITS.PRESEND.contactSample,
+    });
+  } catch (error) {
+    console.error('Could not read custom fields for the pre-send checks:', error);
+    return null;
+  }
   const custom = new Set<string>();
   for (const { customFields } of contacts) {
     if (customFields && typeof customFields === 'object' && !Array.isArray(customFields)) {
       for (const key of Object.keys(customFields)) custom.add(key);
     }
   }
-  return [
+  const names = [
     ...AVAILABLE_MERGE_FIELDS.map((field) => field.key.slice(2, -2)),
     'name',
     ...[...custom].flatMap((key) => [key, `custom.${key}`]),
   ];
+  return { names, partial: contacts.length >= LIMITS.PRESEND.contactSample };
 }
 
 /** Null on any failure or timeout: a DNS problem must never block a send. */
@@ -89,5 +103,12 @@ export async function checkDraft(draft: PresendDraft, settings: EmailSettings): 
     knownMergeFields(),
     domainChecks(fromEmail, settings.provider),
   ]);
-  return runPresendChecks({ ...draft, fromEmail, renderedHtml, knownMergeFields: fields, domainChecks: domain });
+  return runPresendChecks({
+    ...draft,
+    fromEmail,
+    renderedHtml,
+    knownMergeFields: fields?.names ?? null,
+    mergeFieldsPartial: fields?.partial,
+    domainChecks: domain,
+  });
 }

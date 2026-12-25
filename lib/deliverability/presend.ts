@@ -17,7 +17,10 @@ export interface PresendInput {
   renderedHtml: string;
   fromEmail: string;
   /** Field names without braces; custom fields as both `name` and `custom.name`. */
-  knownMergeFields: string[];
+  /** Null when the contacts could not be read: merge_unknown is skipped. */
+  knownMergeFields: string[] | null;
+  /** Only some contacts were read, so a field may exist that is not in the list: warn, don't block. */
+  mergeFieldsPartial?: boolean;
   /** Null when the DNS records could not be looked up: those checks are skipped. */
   domainChecks: DomainCheckItem[] | null;
 }
@@ -68,10 +71,17 @@ export function runPresendChecks(input: PresendInput): PresendCheck[] {
   }
   if (!subject) block('subject_missing', 'Add a subject line.');
 
-  const unknown = unknownFields([input.subject, input.previewText || '', input.html], input.knownMergeFields);
+  const unknown = input.knownMergeFields
+    ? unknownFields([input.subject, input.previewText || '', input.html], input.knownMergeFields)
+    : [];
   if (unknown.length > 0) {
     const more = unknown.length > 5 ? ` and ${unknown.length - 5} more` : '';
-    block('merge_unknown', `Fix or remove these merge fields, which no contact has: ${unknown.slice(0, 5).join(', ')}${more}.`);
+    const list = `${unknown.slice(0, 5).join(', ')}${more}`;
+    if (input.mergeFieldsPartial) {
+      warn('merge_unknown', `Check these merge fields. No recently added contact has them: ${list}.`);
+    } else {
+      block('merge_unknown', `Fix or remove these merge fields, which no contact has: ${list}.`);
+    }
   }
 
   if (state('dmarc') === 'fail') {

@@ -37,6 +37,9 @@ export const lookupViaDoh: DnsLookup = async (name, type) => {
   });
   if (!res.ok) throw new Error(`DNS lookup failed (${res.status})`);
   const data: any = await res.json();
+  // SERVFAIL, REFUSED and the like arrive as HTTP 200 with no answer. Only NOERROR (0) and
+  // NXDOMAIN (3) say anything about which records exist.
+  if (data.Status !== 0 && data.Status !== 3) throw new Error(`DNS lookup failed (status ${data.Status})`);
   const wanted = type === 'TXT' ? 16 : 5;
   return (data.Answer || []).filter((a: any) => a.type === wanted).map((a: any) => unquote(String(a.data)));
 };
@@ -64,8 +67,9 @@ export async function checkSenderDomain(domain: string, provider: string, lookup
 
   // DMARC
   // A subdomain without its own record inherits the policy of the domain above it.
+  // Every parent down to two labels is tried, so brand.co.uk is found for news.brand.co.uk.
   const labels = domain.split('.');
-  const dmarcNames = [domain, ...(labels.length > 2 ? [labels.slice(-2).join('.')] : [])];
+  const dmarcNames = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'));
   let dmarcTxt: string[] | null = null;
   let dmarcRecord: string | undefined;
   for (const name of dmarcNames) {
