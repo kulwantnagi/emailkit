@@ -1,0 +1,69 @@
+/**
+ * Sorts the text a mail server gives for a bounce into a kind, and makes a short version that is
+ * safe to show in the app (no addresses, links, keys or IPs).
+ */
+
+export type BounceKind =
+  | 'unsolicited'
+  | 'blocklist'
+  | 'mailbox_full'
+  | 'abandoned'
+  | 'no_such_user'
+  | 'rate_limited'
+  | 'other';
+
+const BLOCKLIST = /spamhaus|barracuda|spamcop|sorbs|uceprotect|surbl|blocklist|blacklist|block list/i;
+const LIST_NAMES = /spamhaus|barracuda|spamcop|sorbs|uceprotect|surbl/i;
+
+// Order matters: the first match wins.
+const PATTERNS: Array<[Exclude<BounceKind, 'blocklist' | 'other'>, RegExp]> = [
+  ['rate_limited', /4\.7\.28|421-4\.7\.0|rate limited|too many|try again later|temporarily deferred/i],
+  ['unsolicited', /5\.7\.1.*(unsolicited|spam)|550-5\.7\.1|policy reasons|bulk mail|message has been blocked|considered spam/i],
+  ['abandoned', /inactive|disabled|abandoned|no longer (active|available)|account (has been )?suspended|mailbox unavailable.*inactive/i],
+  ['mailbox_full', /5\.2\.2|4\.2\.2|mailbox (is )?full|over quota|quota exceeded|insufficient storage/i],
+  ['no_such_user', /5\.1\.1|user unknown|no such user|does not exist|recipient not found|invalid recipient|address rejected/i],
+];
+
+export function classifyBounce(text: string): { kind: BounceKind; list?: string } {
+  const value = text || '';
+  if (BLOCKLIST.test(value)) {
+    const list = value.match(LIST_NAMES)?.[0]?.toLowerCase();
+    return list ? { kind: 'blocklist', list } : { kind: 'blocklist' };
+  }
+  for (const [kind, pattern] of PATTERNS) if (pattern.test(value)) return { kind };
+  return { kind: 'other' };
+}
+
+/** What goes in EmailLog.bounceKind: `blocklist:<list>` for a named list, else the kind. */
+export function bounceKindValue(text: string): string {
+  const { kind, list } = classifyBounce(text);
+  return kind === 'blocklist' && list ? `blocklist:${list}` : kind;
+}
+
+const MAX_REASON = 160;
+
+export function safeReason(text: string): string | null {
+  const cleaned = (text || '')
+    .replace(/[^\s<>"']+@[^\s<>"']+/g, ' ') // email addresses
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, ' ') // links
+    .replace(/(^|\s)\/[\w./%~+-]+/g, ' ') // url paths
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, ' ') // IPv4
+    .replace(/\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/gi, ' ') // IPv6
+    .replace(/[A-Za-z0-9_-]{24,}/g, ' ') // keys and tokens
+    .replace(/<\s*>|\[\s*\]|\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+  return cleaned.length > MAX_REASON ? cleaned.slice(0, MAX_REASON).trimEnd() : cleaned;
+}
+
+/**
+ * The one line shown for a recipient's stored error. Run on the server, so the provider's raw
+ * text never reaches the browser. A bounce reads "Bounced: <reason>", or just "Bounced".
+ */
+export function displayReason(status: string, error: string | null | undefined): string | null {
+  const raw = (error || '').replace(/^(Bounced|Soft bounce|Spam complaint):\s*/i, '');
+  const safe = safeReason(raw);
+  if (status === 'BOUNCED') return safe ? `Bounced: ${safe}` : 'Bounced';
+  return safe;
+}

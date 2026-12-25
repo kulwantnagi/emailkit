@@ -331,7 +331,7 @@ model EmailLog {
   lastDeferralAt DateTime?
   lastDeferral String?
   refusedAt DateTime? // set when sending to this address was refused by a blocklist (filled later)
-  bounceKind String? // why it bounced (filled later)
+  bounceKind String? // why it bounced: unsolicited | blocklist | blocklist:<list> (e.g. blocklist:spamhaus) | mailbox_full | abandoned | no_such_user | rate_limited | other. Null for complaints and mail that did not bounce.
   unsubscribedAt DateTime? // the reader unsubscribed from this email
   createdAt DateTime @default(now())
 

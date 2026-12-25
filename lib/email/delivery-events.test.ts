@@ -88,4 +88,28 @@ describe('recordDeliveryEvent', () => {
     expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
     expect(health).toHaveBeenCalledWith('b1');
   });
+
+  describe('bounceKind', () => {
+    it('hard bounce stores the kind', async () => {
+      await recordDeliveryEvent({ ...base, kind: 'hard_bounce', reason: '550 5.1.1 user unknown' });
+      expect(mocked.emailLog.updateMany.mock.calls.at(-1)[0].data.bounceKind).toBe('no_such_user');
+    });
+    it('a named blocklist is stored as blocklist:<list>', async () => {
+      await recordDeliveryEvent({ ...base, kind: 'hard_bounce', reason: 'blocked using zen.spamhaus.org' });
+      expect(mocked.emailLog.updateMany.mock.calls.at(-1)[0].data.bounceKind).toBe('blocklist:spamhaus');
+    });
+    it('an unnamed blocklist is stored as plain blocklist', async () => {
+      await recordDeliveryEvent({ ...base, kind: 'hard_bounce', reason: 'your IP is on a blacklist' });
+      expect(mocked.emailLog.updateMany.mock.calls.at(-1)[0].data.bounceKind).toBe('blocklist');
+    });
+    it('soft bounce stores the kind', async () => {
+      mocked.emailLog.count.mockResolvedValue(1);
+      await recordDeliveryEvent({ ...base, kind: 'soft_bounce', reason: '452 4.2.2 mailbox full' });
+      expect(mocked.emailLog.update.mock.calls.at(-1)[0].data.bounceKind).toBe('mailbox_full');
+    });
+    it('a complaint gets no bounceKind', async () => {
+      await recordDeliveryEvent({ ...base, kind: 'complaint', reason: 'Marked as spam' });
+      expect(mocked.emailLog.updateMany.mock.calls.at(-1)[0].data.bounceKind).toBeUndefined();
+    });
+  });
 });

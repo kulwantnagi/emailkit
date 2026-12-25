@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, AlertCircle, Clock, Send, Eye, Users, RefreshC
 import { CampaignActions } from '@/components/campaigns/CampaignActions';
 import { PausedBanner } from '@/components/campaigns/PausedBanner';
 import { CampaignStatusBadge } from '@/components/campaigns/StatusBadge';
+import { displayReason } from '@/lib/deliverability/bounce-reasons';
 import { rate, summariseLinkClicks, type LinkStat } from '@/lib/analytics/reports';
 
 export const revalidate = 0;
@@ -287,7 +288,7 @@ export default async function CampaignDetailsPage({ params }: { params: Promise<
                         </span>
                       </td>
                       <td className="py-3.5 px-6 text-xs text-stone-500">{formatDate(r.deliveredAt || r.createdAt)}</td>
-                      <td className="py-3.5 px-6 text-xs text-stone-400 font-mono truncate max-w-xs">{r.error || '-'}</td>
+                      <td className="py-3.5 px-6 text-xs text-stone-400 font-mono truncate max-w-xs">{displayReason(r.status, r.error) || '-'}</td>
                     </tr>
                   ))}
                 </tbody>

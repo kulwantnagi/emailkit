@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { suppress } from '@/lib/contacts/suppression';
 import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
+import { bounceKindValue } from '@/lib/deliverability/bounce-reasons';
 
 /**
  * Bounce and spam-complaint handling: turns what Brevo, Amazon SES (via SNS) and
@@ -238,8 +239,10 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   if (!log || log.bouncedAt) return;
 
   const note = `${kind === 'complaint' ? 'Spam complaint' : kind === 'hard_bounce' ? 'Bounced' : SOFT_BOUNCE_NOTE}: ${reason}`.slice(0, 500);
+  // Complaints get no bounceKind.
+  const bounceKind = kind === 'complaint' ? undefined : bounceKindValue(reason);
   if (kind === 'soft_bounce') {
-    await db.emailLog.update({ where: { id: log.id }, data: { error: note } });
+    await db.emailLog.update({ where: { id: log.id }, data: { error: note, bounceKind } });
     const recent = await db.emailLog.count({
       where: {
         toEmail: email,
@@ -254,7 +257,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
 
   const claimed = await db.emailLog.updateMany({
     where: { id: log.id, bouncedAt: null },
-    data: { bouncedAt: new Date(), status: kind === 'complaint' ? 'COMPLAINED' : 'BOUNCED', error: note },
+    data: { bouncedAt: new Date(), status: kind === 'complaint' ? 'COMPLAINED' : 'BOUNCED', error: note, bounceKind },
   });
   if (claimed.count === 0) return;
 

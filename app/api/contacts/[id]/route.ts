@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { contactIntake } from '@/lib/contacts/intake';
 import { buildSegmentWhereClause } from '@/lib/segments/resolver';
 import { route } from '@/lib/http/route';
+import { displayReason } from '@/lib/deliverability/bounce-reasons';
 import { anonymizeContactLogs, rememberOptOuts } from '@/lib/contacts/deletion';
 
 async function handleGET(
@@ -119,7 +120,8 @@ async function handleGET(
       subject: r.broadcast.subject,
       status: r.status,
       date: r.deliveredAt || r.createdAt,
-      error: r.error,
+      // The provider's text is scrubbed here, so it never reaches the browser.
+      error: displayReason(r.status, r.error),
       broadcastId: r.broadcast.id,
     });
 
