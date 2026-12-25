@@ -65,14 +65,6 @@ describe('blocklistDomainsLastHour', () => {
     ];
     expect(await blocklistDomainsLastHour('spamhaus', NOW)).toBe(1);
   });
-
-  it('counts a soft bounce, which has no bouncedAt, by when the email was sent', async () => {
-    state.logs = [
-      row('a@one.com', 0, { bouncedAt: null, createdAt: ago(10) }),
-      row('b@two.com', 0, { bouncedAt: null, createdAt: ago(90) }),
-    ];
-    expect(await blocklistDomainsLastHour('spamhaus', NOW)).toBe(1);
-  });
 });
 
 describe('checkBlocklist', () => {

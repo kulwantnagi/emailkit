@@ -29,7 +29,7 @@ EmailKit watches its own sending and holds back before your provider or the inbo
 | --- | --- | --- |
 | Hard bounces | 2.5% | 5 |
 | Spam complaints | 0.08% | 2 |
-| Provider refusals (not counted yet) | 2% | 10 |
+| Refused (spam or blocklist) | 2% | 10 |
 | Unsubscribes | 2% | 20 |
 
 A paused campaign shows why on its page. Fix the cause, then press **Resume** (admins and super admins). Only emails sent after the resume count toward the next pause.

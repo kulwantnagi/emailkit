@@ -9,11 +9,7 @@ import { LIMITS } from './limits';
 export async function blocklistDomainsLastHour(list: string, now: Date): Promise<number> {
   const since = new Date(now.getTime() - LIMITS.BLOCKLIST.windowMinutes * 60_000);
   const rows = await db.emailLog.findMany({
-    where: {
-      bounceKind: `blocklist:${list}`,
-      // A soft bounce has no bouncedAt, so it is dated by when the email was sent.
-      OR: [{ bouncedAt: { gte: since } }, { bouncedAt: null, createdAt: { gte: since } }],
-    },
+    where: { bounceKind: `blocklist:${list}`, bouncedAt: { gte: since } },
     select: { toEmail: true },
   });
   return new Set(rows.map((r) => r.toEmail.slice(r.toEmail.lastIndexOf('@') + 1).toLowerCase())).size;

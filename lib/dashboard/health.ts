@@ -6,7 +6,7 @@ export interface HealthSummary {
   sent: number;
   deliveredPct: number;
   bouncePct: number;
-  /** Share of emails the receiving server refused as unsolicited. */
+  /** Share of emails the receiving server refused as unsolicited or blocklisted. */
   refusedPct: number;
   complaintPct: number;
   unsubscribePct: number;

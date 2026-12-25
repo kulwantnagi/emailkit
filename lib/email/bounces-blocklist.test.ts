@@ -13,6 +13,7 @@ vi.mock('@/lib/deliverability/campaign-guard', () => ({ checkCampaignHealthQuiet
 vi.mock('@/lib/deliverability/blocklist', () => ({ checkBlocklist: vi.fn() }));
 
 import { db } from '@/lib/db';
+import { suppress } from '@/lib/contacts/suppression';
 import { checkBlocklist } from '@/lib/deliverability/blocklist';
 import { recordDeliveryEvent } from './bounces';
 
@@ -36,16 +37,31 @@ beforeEach(() => {
 });
 
 describe('bounces that name a blocklist', () => {
-  it('checks the list after a hard bounce is recorded', async () => {
-    await recordDeliveryEvent(event('hard_bounce'));
+  it.each(['hard_bounce', 'soft_bounce'] as const)('records a %s as a refusal, then checks the list', async (kind) => {
+    await recordDeliveryEvent(event(kind));
+    const data = mocked.emailLog.updateMany.mock.calls[0][0].data;
+    expect(data).toMatchObject({ status: 'BOUNCED', bounceKind: 'blocklist:spamhaus' });
+    expect(data.refusedAt).toBeInstanceOf(Date);
+    expect(data.bouncedAt).toBe(data.refusedAt);
     expect(check).toHaveBeenCalledExactlyOnceWith('spamhaus');
     expect(mocked.emailLog.updateMany.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[0]);
   });
 
-  it('checks the list after a soft bounce is noted', async () => {
-    await recordDeliveryEvent(event('soft_bounce'));
+  it.each(['hard_bounce', 'soft_bounce'] as const)('a blocklist bounce does not suppress the contact (%s)', async (kind) => {
+    await recordDeliveryEvent(event(kind));
+    await recordDeliveryEvent(event(kind, '554 your IP is on our blacklist'));
+    expect(suppress).not.toHaveBeenCalled();
+    expect(mocked.contact.updateMany).not.toHaveBeenCalled();
+    expect(mocked.broadcast.update).not.toHaveBeenCalled();
+    expect(mocked.broadcastRecipient.update).not.toHaveBeenCalled();
+  });
+
+  it('a blocklist bounce with a mailbox-gone signal still hard-bounces', async () => {
+    await recordDeliveryEvent(event('hard_bounce', '550 5.1.1 user unknown; also listed at spamhaus'));
+    expect(suppress).toHaveBeenCalledWith('a@x.co', 'BOUNCED');
+    expect(mocked.emailLog.updateMany.mock.calls[0][0].data.refusedAt).toBeUndefined();
+    expect(mocked.broadcast.update).toHaveBeenCalledWith({ where: { id: 'b1' }, data: { bouncedCount: { increment: 1 } } });
     expect(check).toHaveBeenCalledExactlyOnceWith('spamhaus');
-    expect(mocked.emailLog.update.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[0]);
   });
 
   it('does not check for other bounces, unnamed lists, complaints or a bounce already recorded', async () => {
@@ -62,7 +78,6 @@ describe('bounces that name a blocklist', () => {
     await expect(recordDeliveryEvent(event('hard_bounce'))).resolves.toBeUndefined();
     await expect(recordDeliveryEvent(event('soft_bounce'))).resolves.toBeUndefined();
     expect(mocked.emailLog.updateMany).toHaveBeenCalled();
-    expect(mocked.emailLog.update).toHaveBeenCalled();
-    expect(mocked.broadcast.update).toHaveBeenCalledWith({ where: { id: 'b1' }, data: { bouncedCount: { increment: 1 } } });
+    expect(mocked.emailLog.updateMany).toHaveBeenCalledTimes(2);
   });
 });

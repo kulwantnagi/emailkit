@@ -5,7 +5,7 @@ import { describeVerdict, judgeRates, type RateCounts, type RateVerdict } from '
 /**
  * Counts campaign emails the way the deliverability limits are judged.
  * sent = SENT, BOUNCED or COMPLAINED (a bounce or complaint was first a send);
- * bounced = BOUNCED without refusedAt; refused = refusedAt set (refused as unsolicited, so a refusal is not also a bounce);
+ * bounced = BOUNCED without refusedAt; refused = refusedAt set (refused as unsolicited or blocklisted; a refusal is not also a bounce);
  * complained = COMPLAINED; unsubscribed = the reader unsubscribed from that email.
  */
 /** An email that was sent: a bounce or complaint was first a send. Shared by the campaign and instance counts. */

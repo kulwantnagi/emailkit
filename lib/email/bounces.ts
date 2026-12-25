@@ -199,22 +199,23 @@ async function recordProgress(event: DeliveryEvent): Promise<void> {
 }
 
 /**
- * A refusal ("refused as unsolicited") is recorded on the email only: BOUNCED with refusedAt. The contact,
- * the suppression list, the recipient row and the campaign's bounce count are left alone. The campaign's
- * health is still checked, because refusals count toward the pause level.
+ * A refusal (refused as unsolicited, or because a blocklist names our sending server) is recorded on the
+ * email only: BOUNCED with refusedAt. The contact, the suppression list, the recipient row and the
+ * campaign's bounce count are left alone. The campaign's health is still checked, because refusals count
+ * toward the pause level. False when the email already had a bounce recorded.
  */
 async function recordRefusal(
   email: string,
   log: { id: string; origin: string | null; originId: string | null },
   note: string,
   bounceKind: string | undefined
-): Promise<void> {
+): Promise<boolean> {
   const now = new Date();
   const claimed = await db.emailLog.updateMany({
     where: { id: log.id, bouncedAt: null },
     data: { bouncedAt: now, refusedAt: now, status: 'BOUNCED', error: note, bounceKind },
   });
-  if (claimed.count === 0) return;
+  if (claimed.count === 0) return false;
   // An address that keeps refusing is retired like one that keeps soft-bouncing.
   const refusals = await db.emailLog.count({
     where: {
@@ -224,9 +225,10 @@ async function recordRefusal(
     },
   });
   if (softBounceLimitReached(refusals)) await markBounced(email);
-  if (log.origin !== 'CAMPAIGN' || !log.originId) return;
+  if (log.origin !== 'CAMPAIGN' || !log.originId) return true;
   const recipient = await db.broadcastRecipient.findUnique({ where: { id: log.originId }, select: { broadcastId: true } });
   if (recipient) await checkCampaignHealthQuietly(recipient.broadcastId);
+  return true;
 }
 
 /** A bounce naming a blocklist may mean the sending server is listed. Never breaks the webhook. */
@@ -256,9 +258,11 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
     return;
   }
 
-  // Refused as unsolicited: about the sender's reputation, not the mailbox. The address stays deliverable,
+  // Refused as unsolicited or blocklisted: about the sender, not the mailbox. The address stays deliverable,
   // unless the same text says the mailbox is gone (then it is a normal bounce) or it keeps refusing (see recordRefusal).
-  const refusal = (kind === 'hard_bounce' || kind === 'soft_bounce') && bounceKindValue(reason) === 'unsolicited' && !hasMailboxGoneSignal(reason);
+  const bounced = kind === 'hard_bounce' || kind === 'soft_bounce';
+  const why = bounceKindValue(reason);
+  const refusal = bounced && (why === 'unsolicited' || why.startsWith('blocklist')) && !hasMailboxGoneSignal(reason);
 
   if (kind === 'hard_bounce' && !refusal) {
     await markBounced(email);
@@ -289,7 +293,7 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   // Complaints get no bounceKind.
   const bounceKind = kind === 'complaint' ? undefined : bounceKindValue(reason);
   if (refusal) {
-    await recordRefusal(email, log, note, bounceKind);
+    if (await recordRefusal(email, log, note, bounceKind)) await checkNamedBlocklist(bounceKind);
     return;
   }
   if (kind === 'soft_bounce') {

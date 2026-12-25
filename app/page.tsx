@@ -326,7 +326,7 @@ export default async function DashboardPage() {
   if (d.issues.failedCampaigns) issues.push(`${d.issues.failedCampaigns} campaign${d.issues.failedCampaigns === 1 ? '' : 's'} failed to send`);
   if (d.issues.failedSends7) issues.push(`${d.issues.failedSends7} email${d.issues.failedSends7 === 1 ? '' : 's'} failed to send this week`);
   if (d.issues.bounces7) issues.push(`${d.issues.bounces7} bounce${d.issues.bounces7 === 1 ? '' : 's'} this week`);
-  if (d.issues.refused7) issues.push(`${d.issues.refused7} email${d.issues.refused7 === 1 ? '' : 's'} refused as spam this week`);
+  if (d.issues.refused7) issues.push(`${d.issues.refused7} email${d.issues.refused7 === 1 ? '' : 's'} refused (spam or blocklist) this week`);
   if (d.issues.complaints7) issues.push(`${d.issues.complaints7} spam report${d.issues.complaints7 === 1 ? '' : 's'} this week`);
 
   return (
@@ -400,7 +400,7 @@ export default async function DashboardPage() {
             foot={
               <span className="text-[13px] text-[#6E6A64]">
                 {d.health.stopReason ? `Stopped: ${d.health.stopReason}. ` : ''}
-                {d.health.deliveredPct < 95 ? 'Some sends failed. ' : ''}Bounces {formatPct(d.health.bouncePct)}, refused as spam {formatPct(d.health.refusedPct)}, spam reports {formatPct(d.health.complaintPct)}
+                {d.health.deliveredPct < 95 ? 'Some sends failed. ' : ''}Bounces {formatPct(d.health.bouncePct)}, refused (spam or blocklist) {formatPct(d.health.refusedPct)}, spam reports {formatPct(d.health.complaintPct)}
               </span>
             }
           />

@@ -42,7 +42,7 @@ function StatusStrip() {
     ? [
         ['Delivered', pct(health.deliveredPct)],
         ['Bounces', pct(health.bouncePct)],
-        ['Refused as spam', pct(health.refusedPct)],
+        ['Refused (spam or blocklist)', pct(health.refusedPct)],
         ['Complaints', pct(health.complaintPct)],
         ['Unsubscribes', pct(health.unsubscribePct)],
       ]

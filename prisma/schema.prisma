@@ -332,7 +332,7 @@ model EmailLog {
   deferredCount Int @default(0) // times the receiving server delayed this email
   lastDeferralAt DateTime?
   lastDeferral String?
-  refusedAt DateTime? // set when the receiving server refused this email as unsolicited (bounceKind 'unsolicited'); counted as refused, not bounced
+  refusedAt DateTime? // set when the receiving server refused this email as unsolicited or blocklisted (bounceKind 'unsolicited', 'blocklist' or 'blocklist:<list>'); counted as refused, not bounced
   bounceKind String? // why it bounced: unsolicited | blocklist | blocklist:<list> (e.g. blocklist:spamhaus) | mailbox_full | abandoned | no_such_user | rate_limited | other. Null for complaints and mail that did not bounce.
   unsubscribedAt DateTime? // the reader unsubscribed from this email
   inboxProvider String? // gmail | outlook | yahoo | icloud | other, from the recipient's domain
