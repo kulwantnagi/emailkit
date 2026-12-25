@@ -20,7 +20,7 @@ export default function DomainSettingsPage() {
       {system?.webhook && webhookUrl && (
         <Card
           title="Bounces and spam complaints"
-          description="Connect your provider's webhook so bounced and complaining addresses leave your list automatically."
+          description="Connect your provider's webhook so bounced and complaining addresses leave your list automatically. Campaign auto-pause and the 7-day sending stop count these events: without the webhook the rates stay at 0 and neither ever fires."
         >
           <WebhookSetup
             provider={saved.provider}

@@ -128,13 +128,29 @@ function SendingStopBanner() {
   );
 }
 
-type Pace = { applies: boolean; perMinute?: number; maxSendRate?: number; remaining24h?: number | null; error?: string };
+type Pace = {
+  applies: boolean;
+  perMinute?: number;
+  maxSendRate?: number;
+  remaining24h?: number | null;
+  error?: string;
+  /** Why nothing can be sent right now, e.g. the daily quota is used up. */
+  reason?: string;
+};
 
 /** Batch size for SES: Automatic (from the account's limits) or a fixed number. */
 function SesBatchSize() {
   const { form, errors, update } = useSettings();
   const automatic = form.sendBatchSize === 0;
   const [pace, setPace] = useState<Pace | null>(null);
+  // What the fixed-number box shows. Only a whole number from 1 to 500 reaches the form, so
+  // clearing the box never turns into 0 (Automatic) and never saves an empty value.
+  const [text, setText] = useState(String(form.sendBatchSize));
+
+  useEffect(() => {
+    if (!automatic) setText((current) => (Number(current) === form.sendBatchSize ? current : String(form.sendBatchSize)));
+  }, [automatic, form.sendBatchSize]);
+  const textValid = /^\d+$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= 500;
 
   useEffect(() => {
     if (!automatic) return;
@@ -155,6 +171,7 @@ function SesBatchSize() {
     if (pace.error) {
       return `Couldn't read your SES limits: ${pace.error}. Add ses:GetAccount to the IAM policy. Sending uses 40 a minute until then.`;
     }
+    if (pace.reason) return pace.reason;
     const left = pace.remaining24h == null ? 'no daily limit' : `${pace.remaining24h.toLocaleString('en-US')} left today`;
     return `Up to ${pace.perMinute?.toLocaleString('en-US')} emails a minute (SES rate ${pace.maxSendRate}/s, ${left})`;
   })();
@@ -177,13 +194,25 @@ function SesBatchSize() {
             min={1}
             max={500}
             aria-label="Emails per minute"
-            value={form.sendBatchSize}
-            onChange={(e) => update('sendBatchSize', Number(e.target.value))}
-            className={`${INPUT_CLASS} ${errors.sendBatchSize ? 'border-rose-300' : 'border-stone-200'}`}
+            value={text}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setText(raw);
+              const n = Number(raw);
+              if (/^\d+$/.test(raw.trim()) && n >= 1 && n <= 500) update('sendBatchSize', n);
+            }}
+            onBlur={() => {
+              if (!textValid) setText(String(form.sendBatchSize));
+            }}
+            aria-invalid={!textValid || Boolean(errors.sendBatchSize)}
+            className={`${INPUT_CLASS} ${errors.sendBatchSize || !textValid ? 'border-rose-300' : 'border-stone-200'}`}
           />
         )}
+        {!automatic && !textValid && (
+          <p className="text-xs text-rose-600">Enter a number from 1 to 500. Until then {form.sendBatchSize} is kept.</p>
+        )}
         {live && (
-          <p role="status" className={`text-xs ${pace?.error ? 'text-amber-700' : 'text-stone-500'}`}>
+          <p role="status" className={`text-xs ${pace?.error || pace?.reason ? 'text-amber-700' : 'text-stone-500'}`}>
             {live}
           </p>
         )}
@@ -228,8 +257,13 @@ export default function DeliverySettingsPage() {
           {form.provider === 'SES' && (
             <div className="mt-6 pt-6 border-t border-stone-100 space-y-4">
               <p className="text-xs text-stone-500 leading-relaxed">
-                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span>. Your From address or its domain must be
-                verified in the same region.
+                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span> and{' '}
+                <span className="font-mono">ses:GetAccount</span> (read for the Automatic batch size). Your From address or its
+                domain must be verified in the same region.
+              </p>
+              <p className="text-xs text-stone-500 leading-relaxed">
+                Campaign auto-pause and the 7-day sending stop work only when SES bounce and complaint events reach EmailKit
+                through SNS. Set that up under Settings → Domain. Without it the rates stay at 0 and neither ever fires.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="settings-sesAccessKeyId" label="Access key ID" required error={errors.sesAccessKeyId}>
