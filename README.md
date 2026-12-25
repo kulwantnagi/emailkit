@@ -50,9 +50,22 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 4. In Settings → Delivery → Gmail spam rate, an admin presses **Connect** and signs in with the Google account from step 1. EmailKit asks only for read access to traffic stats (`postmaster.traffic.readonly`) and keeps the refresh token encrypted.
 5. After the first read, the card shows the rate and asks you to check it against postmaster.google.com. Google does not document whether the API gives a ratio or a percent, so until an admin presses **Confirm**, EmailKit only shows the rate and never pauses or stops sending. Confirming acts on the figure on screen straight away: if it is over a limit, campaigns pause or sending stops at once. Connecting again (another account or domain) asks for confirmation again.
 
-Each day's figure acts once: if Google still reports the same day the next morning, nothing happens again. If acting fails (say the database is busy), the next tick in that hour tries again. A Postmaster stop that an admin lifts is not made again by the same figure or an older one, but a newer figure over the limit stops sending again. Lifting any other stop (a bounce stop, say) does not exempt a Postmaster figure. A campaign the check paused for a figure and an admin then resumed is not paused again by that figure or an older one; a campaign resumed from another pause (a bounce pause, say) is still paused by a new Postmaster figure. The read runs on the first tick of 06:00 to 06:59 UTC that day; a failed read is retried every 10 minutes within that hour.
+Each day's figure acts once: if Google still reports the same day the next morning, nothing happens again. If acting fails (say the database is busy), or another stop is on when a figure says stop, the stored figure is tried again every 10 minutes, all day, without asking Google again. A Postmaster stop that an admin lifts is not made again by the same figure or an older one, but a newer figure over the limit stops sending again. Lifting any other stop (a bounce stop, say) does not exempt a Postmaster figure. A campaign the check paused for a figure and an admin then resumed is not paused again by that figure or an older one; a campaign resumed from another pause (a bounce pause, say) is still paused by a new Postmaster figure. The read runs on the first tick of 06:00 to 06:59 UTC that day; a failed read is retried every 10 minutes within that hour.
 
-**Admin alerts.** A paused campaign or a sending stop is shown on the dashboard and emailed to every admin and super admin, once per event. The alert clears when the campaign is resumed or the stop is lifted.
+**Refused mail.** When an inbox provider refuses an email as spam, or because a blocklist names your sending server, the email counts as refused, not as a bounce. The address is not suppressed: the problem is the sender, not the mailbox. The one exception: an address that refuses as spam 3 times within 30 days is retired (marked bounced and suppressed), and the refused email says why. Blocklist refusals never retire an address. A bounce that says the mailbox does not exist is always a bounce and suppresses the address, whatever else the text says.
+
+**By inbox provider.** Each campaign's page splits its results by the recipient's provider (Gmail, Outlook, Yahoo, iCloud, Other): sent, delivered, opened, clicked, bounced, refused and complained. Delivered shows "—" when your provider sends no delivery events for that campaign.
+
+**Opens and clicks are people only.** Opens and clicks by security scanners and link-preview fetchers (a known scanner user agent, no user agent, or within 2 minutes of delivery) are recorded but left out of open and click stats. Expect open rates to drop after upgrading: the old figures counted these machines.
+
+**Admin alerts.** Each alert is shown on the dashboard and emailed to every admin and super admin when it is raised. Admins can dismiss a banner.
+
+| Alert | Raised when | Clears when |
+| --- | --- | --- |
+| Campaign paused | A campaign passes an auto-pause level | The campaign is resumed |
+| Sending stopped | The 7-day check stops all marketing sending | The stop is lifted |
+| Gmail spam rate | A confirmed Postmaster figure is over a limit (one alert per day's figure, so each new figure over the limit emails again) | A later figure is under the limit, the stop is lifted, or the last campaign paused for a Gmail figure is resumed. After a lift or a resume it stays while another campaign is still paused for a Gmail figure or sending is still stopped for one |
+| Blocklist | Bounces naming the same blocklist (Spamhaus, Barracuda, SpamCop, SORBS, UCEPROTECT, SURBL) come from 3 or more recipient domains within an hour. At most once a day per list | Dismissed by an admin |
 
 ---
 
@@ -235,6 +248,13 @@ for n in 0017 0018 0019 0020; do
 done
 ```
 `npx prisma db push` adds the columns but not the 0019 backfill, so older emails show as "other" in the provider report until you run 0019's `UPDATE` by hand.
+
+**0019 on a large D1 table.** The two `UPDATE` statements in 0019 go over every row of `EmailLog`, and on a big log D1 can time out. If that happens, the `ALTER TABLE` at the top has already added the column, so do **not** run the file again (it would fail with "duplicate column name"). To be sure, `npx wrangler d1 execute emailkit-d1 --remote --command 'SELECT "inboxProvider" FROM "EmailLog" LIMIT 1'` should answer without a "no such column" error; if it does give that error, the file was rolled back and can be run again as a whole. Instead run only its two `UPDATE` statements, in order: Step 1 (lines 10 to 13 of `prisma/migrations/0019_inbox_provider.sql`), then Step 2 (lines 16 to 26). Copy each into a file (say `0019-step1.sql` and `0019-step2.sql`) and run:
+```bash
+npx wrangler d1 execute emailkit-d1 --remote --file 0019-step1.sql
+npx wrangler d1 execute emailkit-d1 --remote --file 0019-step2.sql
+```
+Each statement either finishes or changes nothing, so a step that timed out can be run again. Run Step 2 only after Step 1 has finished, and only once: run again on finished rows it would turn every provider into "other" (if that happens, run Step 1 and then Step 2 again).
 
 ---
 
