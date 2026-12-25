@@ -41,7 +41,7 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Feedback-ID and List-Id.** Campaign, sequence and workflow emails carry a `List-Id` naming your company and instance, and a `Feedback-ID` naming the campaign, sequence or workflow, so Google Postmaster Tools can break complaints down by it. Amazon SES writes its own `Feedback-ID`, so sends through the SES API carry only `List-Id` ([AWS note](https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ses-custom-values-feedback-header/)).
 
-**Automatic batch size (Amazon SES).** Settings → Delivery → Emails per minute. Automatic reads your SES account (`ses:GetAccount`) on every tick: one tick sends up to 80% of your SES send rate for 40 seconds (e.g. 448 at 14/s), capped by what is left of your 24-hour quota and at 2,000, with the sends spaced at the same 80% of the rate. When the daily quota is used up, campaigns wait and Settings → Delivery says so. If EmailKit can't read the account it sends 40 a minute. Choose "A fixed number" (1 to 500) to set the size yourself; other providers send 40 a minute unless you set a number.
+**Automatic batch size (Amazon SES).** Settings → Delivery → Emails per minute. Automatic reads your SES account (`ses:GetAccount`; the domain check also needs `ses:GetEmailIdentity`) on every tick: one tick sends up to 80% of your SES send rate for 40 seconds (e.g. 448 at 14/s), capped by what is left of your 24-hour quota and at 2,000, with the sends spaced at the same 80% of the rate. When the daily quota is used up, campaigns wait and Settings → Delivery says so. If EmailKit can't read the account it sends 40 a minute. Choose "A fixed number" (1 to 500) to set the size yourself; other providers send 40 a minute unless you set a number.
 
 **Gmail spam rate (Google Postmaster Tools).** Once a day, from 06:00 UTC, EmailKit reads the spam rate Gmail reports for your From domain. Once an admin has confirmed the figure (step 5), at 0.08% or more every sending campaign pauses, and at 0.30% or more all marketing sending stops (as above). If Google can't be read, the error shows in Settings → Delivery and sending is left as it was. To set it up:
 
@@ -224,7 +224,7 @@ If you upgrade with `npx prisma db push` instead, it adds the columns and the ta
 UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "sendBatchSize" = 40;
 ```
 
-**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40). To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
+**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40), and `ses:GetEmailIdentity` so Settings → Delivery can check your domain's DKIM and MAIL FROM in SES. To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
 ### Honest measurement (migrations 0017 to 0020)
 

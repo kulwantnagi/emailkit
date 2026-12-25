@@ -407,8 +407,9 @@ export default function DeliverySettingsPage() {
           {form.provider === 'SES' && (
             <div className="mt-6 pt-6 border-t border-stone-100 space-y-4">
               <p className="text-xs text-stone-500 leading-relaxed">
-                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span> and{' '}
-                <span className="font-mono">ses:GetAccount</span> (read for the Automatic batch size). Your From address or its
+                Use an IAM user allowed <span className="font-mono">ses:SendEmail</span>,{' '}
+                <span className="font-mono">ses:GetAccount</span> (read for the Automatic batch size and the domain check) and{' '}
+                <span className="font-mono">ses:GetEmailIdentity</span> (domain check). Your From address or its
                 domain must be verified in the same region.
               </p>
               <p className="text-xs text-stone-500 leading-relaxed">

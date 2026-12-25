@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSesAccount } from './ses-account';
+import { getSesAccount, getSesIdentity } from './ses-account';
 import { planBatch, sesLimitsFrom } from '@/lib/deliverability/pace';
 
 const creds = { accessKeyId: 'AKIAEXAMPLEKEY000000', secretAccessKey: 'example-secret-key', region: 'ap-south-1' };
@@ -77,5 +77,59 @@ describe('getSesAccount robustness', () => {
     expect('error' in result).toBe(true);
     const plan = planBatch({ configured: 0, provider: 'SES', ses: sesLimitsFrom(result), windowSeconds: 40 });
     expect(plan).toEqual({ size: 40, spacingMs: 0 });
+  });
+});
+
+describe('getSesIdentity', () => {
+  const reply = (body: unknown, init: ResponseInit = { status: 200 }) => async () => new Response(JSON.stringify(body), init);
+
+  it('parses the identity and signs a GET with the name encoded in the path', async () => {
+    let seen: Request | undefined;
+    const result = await getSesIdentity(creds, 'a/b?c.com', async (req) => {
+      seen = req;
+      return new Response(
+        JSON.stringify({
+          VerifiedForSendingStatus: true,
+          DkimAttributes: { Status: 'SUCCESS' },
+          MailFromAttributes: { MailFromDomain: 'mail.example.com', MailFromDomainStatus: 'PENDING' },
+        })
+      );
+    });
+    expect(result).toEqual({ verified: true, dkim: 'SUCCESS', mailFromDomain: 'mail.example.com', mailFromStatus: 'PENDING' });
+    expect(seen!.method).toBe('GET');
+    expect(seen!.url).toBe('https://email.ap-south-1.amazonaws.com/v2/email/identities/a%2Fb%3Fc.com');
+    expect(seen!.headers.get('authorization')).toContain('AWS4-HMAC-SHA256');
+  });
+
+  it('gives null MAIL FROM fields when none is set', async () => {
+    const result = await getSesIdentity(creds, 'example.com', reply({ VerifiedForSendingStatus: false, DkimAttributes: { Status: 'NOT_STARTED' } }));
+    expect(result).toEqual({ verified: false, dkim: 'NOT_STARTED', mailFromDomain: null, mailFromStatus: null });
+  });
+
+  it('returns the SES error with its type, never throwing', async () => {
+    const result = await getSesIdentity(
+      creds,
+      'example.com',
+      reply({ message: 'Email identity does not exist' }, { status: 404, headers: { 'x-amzn-errortype': 'NotFoundException' } })
+    );
+    expect(result).toEqual({ error: 'Amazon SES NotFoundException: Email identity does not exist' });
+    const down = await getSesIdentity(creds, 'example.com', async () => {
+      throw new Error('socket closed');
+    });
+    expect(down).toEqual({ error: expect.stringContaining('socket closed') });
+  });
+
+  it('returns an error when the reply has no DKIM status', async () => {
+    expect(await getSesIdentity(creds, 'example.com', reply({}))).toHaveProperty('error');
+  });
+
+  it('a fetcher that never resolves until aborted gives { error }', async () => {
+    const result = await getSesIdentity(
+      creds,
+      'example.com',
+      (req) => new Promise<Response>((_, reject) => req.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+      20
+    );
+    expect(result).toEqual({ error: expect.stringContaining('abort') });
   });
 });

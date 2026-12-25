@@ -3,11 +3,13 @@
  * SPF, DKIM and DMARC for the domain you send from. Without them, Gmail and Yahoo
  * reject or spam-folder bulk mail.
  */
+import type { SesAccount, SesIdentity } from '@/lib/email/ses-account';
 
-export type CheckState = 'pass' | 'fail' | 'unknown';
+/** 'warn' is a recommendation: emails still pass without it. */
+export type CheckState = 'pass' | 'warn' | 'fail' | 'unknown';
 
 export interface DomainCheckItem {
-  key: 'spf' | 'dkim' | 'dmarc';
+  key: 'spf' | 'dkim' | 'dmarc' | 'mailfrom' | 'account';
   label: string;
   state: CheckState;
   detail: string;
@@ -44,7 +46,90 @@ export const lookupViaDoh: DnsLookup = async (name, type) => {
   return (data.Answer || []).filter((a: any) => a.type === wanted).map((a: any) => unquote(String(a.data)));
 };
 
-export async function checkSenderDomain(domain: string, provider: string, lookup: DnsLookup = lookupViaDoh): Promise<DomainCheckItem[]> {
+/** What Amazon SES answered for the sending domain and the account. */
+export interface SesData {
+  identity: SesIdentity | { error: string };
+  account: SesAccount | { error: string };
+}
+
+/** Turns an SES error into copy safe for the browser; the raw text (ARNs, account ids) is only logged. */
+function sesErrorDetail(error: string, permission: string, what: string): string {
+  console.warn(`[domain-check] ${error}`);
+  if (/^Amazon SES AccessDenied|not authorized to perform/i.test(error)) {
+    return `Amazon SES refused the request: the access key needs ${permission}`;
+  }
+  if (error.startsWith('Amazon SES NotFoundException')) return 'This domain is not set up as an identity in Amazon SES';
+  return `Could not read the ${what} from Amazon SES. Try again in a moment.`;
+}
+
+const SES_DKIM_PROBLEMS: Record<Exclude<SesIdentity['dkim'], 'SUCCESS'>, string> = {
+  PENDING: 'DKIM is still being verified by Amazon SES. Add the 3 CNAME records SES gave you.',
+  NOT_STARTED: 'DKIM is not set up in Amazon SES. Turn on Easy DKIM for this domain and add the 3 CNAME records SES gives you.',
+  TEMPORARY_FAILURE: 'Amazon SES could not check DKIM just now. Make sure the 3 CNAME records are in your DNS, then check again.',
+  FAILED: 'Amazon SES could not verify DKIM. Fix the 3 CNAME records in your DNS, then retry verification in the SES console.',
+};
+
+/** The DKIM, MAIL FROM and account items as Amazon SES reports them. */
+function sesChecks(domain: string, { identity, account }: SesData) {
+  const item = (key: DomainCheckItem['key'], label: string, state: CheckState, detail: string): DomainCheckItem => ({
+    key,
+    label,
+    state,
+    detail,
+  });
+
+  let dkim: DomainCheckItem;
+  let mailfrom: DomainCheckItem;
+  if ('error' in identity) {
+    const detail = sesErrorDetail(identity.error, 'ses:GetEmailIdentity', 'domain');
+    dkim = item('dkim', 'DKIM', 'unknown', detail);
+    mailfrom = item('mailfrom', 'MAIL FROM', 'unknown', detail);
+  } else {
+    const problem = identity.dkim === 'SUCCESS' ? '' : SES_DKIM_PROBLEMS[identity.dkim];
+    dkim = !identity.verified
+      ? item('dkim', 'DKIM', 'fail', `${domain} is not verified in Amazon SES. ${problem || 'Check the identity in the SES console.'}`)
+      : problem
+        ? item('dkim', 'DKIM', 'fail', problem)
+        : item('dkim', 'DKIM', 'pass', `Amazon SES has verified DKIM for ${domain}.`);
+
+    const { mailFromDomain, mailFromStatus } = identity;
+    mailfrom = !mailFromDomain
+      ? item(
+          'mailfrom',
+          'MAIL FROM',
+          'warn',
+          `No custom MAIL FROM domain, so SPF does not count towards DMARC. Recommended: set one, such as mail.${domain}, on the identity in the SES console.`
+        )
+      : mailFromStatus !== 'SUCCESS'
+        ? item('mailfrom', 'MAIL FROM', 'warn', `${mailFromDomain} is not verified yet. Add the MX and TXT records SES gave you.`)
+        : item('mailfrom', 'MAIL FROM', 'pass', `Sending from ${mailFromDomain}.`);
+  }
+
+  let status: DomainCheckItem;
+  if ('error' in account) {
+    status = item('account', 'SES account', 'unknown', sesErrorDetail(account.error, 'ses:GetAccount', 'account'));
+  } else {
+    const problems: string[] = [];
+    if (!account.productionAccess) problems.push('Your SES account is in the sandbox: it can only send to verified addresses');
+    if (account.enforcementStatus !== 'HEALTHY') {
+      problems.push(
+        `Amazon SES marks this account as ${account.enforcementStatus || 'not healthy'}. Check the reputation page in the SES console.`
+      );
+    }
+    status = problems.length
+      ? item('account', 'SES account', 'fail', problems.join('. '))
+      : item('account', 'SES account', 'pass', 'Production access is on and the account is healthy.');
+  }
+
+  return { dkim, mailfrom, account: status };
+}
+
+export async function checkSenderDomain(
+  domain: string,
+  provider: string,
+  lookup: DnsLookup = lookupViaDoh,
+  ses?: SesData
+): Promise<DomainCheckItem[]> {
   const safe = async (name: string, type: 'TXT' | 'CNAME'): Promise<string[] | null> => {
     try {
       return await lookup(name, type);
@@ -84,6 +169,11 @@ export async function checkSenderDomain(domain: string, provider: string, lookup
       : dmarcRecord
         ? { key: 'dmarc', label: 'DMARC', state: 'pass', detail: `Policy: ${policy || 'not stated'}. ${dmarcRecord}` }
         : { key: 'dmarc', label: 'DMARC', state: 'fail', detail: `No DMARC record at _dmarc.${domain}. Gmail and Yahoo require one from bulk senders; "v=DMARC1; p=none" is the minimum.` };
+
+  if (provider === 'SES' && ses) {
+    const fromSes = sesChecks(domain, ses);
+    return [spf, fromSes.dkim, dmarc, fromSes.mailfrom, fromSes.account];
+  }
 
   // DKIM
   const selectors = DKIM_SELECTORS[provider];

@@ -6,11 +6,18 @@ import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, RefreshCw } from 'luc
 interface Check {
   key: string;
   label: string;
-  state: 'pass' | 'fail' | 'unknown';
+  state: 'pass' | 'warn' | 'fail' | 'unknown';
   detail: string;
 }
 
-/** SPF, DKIM and DMARC status for the domain emails are sent from. Runs when asked, not on page load. */
+const STATES = {
+  pass: { text: 'Found', color: 'text-emerald-700' },
+  warn: { text: 'Recommended', color: 'text-amber-700' },
+  fail: { text: 'Needs attention', color: 'text-rose-700' },
+  unknown: { text: 'Could not check', color: 'text-stone-500' },
+};
+
+/** SPF, DKIM and DMARC status (plus MAIL FROM and the account on SES) for the sending domain. Runs when asked, not on page load. */
 export function SenderDomainCard() {
   const [loading, setLoading] = useState(false);
   const [domain, setDomain] = useState<string | null>(null);
@@ -55,18 +62,16 @@ export function SenderDomainCard() {
                 <CheckCircle2 className="w-[18px] h-[18px] text-emerald-600 shrink-0 mt-0.5" />
               ) : check.state === 'fail' ? (
                 <AlertTriangle className="w-[18px] h-[18px] text-rose-600 shrink-0 mt-0.5" />
+              ) : check.state === 'warn' ? (
+                <AlertTriangle className="w-[18px] h-[18px] text-amber-600 shrink-0 mt-0.5" />
               ) : (
                 <HelpCircle className="w-[18px] h-[18px] text-stone-400 shrink-0 mt-0.5" />
               )}
               <div className="min-w-0">
                 <p className="text-sm font-medium text-stone-900">
                   {check.label}{' '}
-                  <span
-                    className={`ml-1 text-xs font-semibold ${
-                      check.state === 'pass' ? 'text-emerald-700' : check.state === 'fail' ? 'text-rose-700' : 'text-stone-500'
-                    }`}
-                  >
-                    {check.state === 'pass' ? 'Found' : check.state === 'fail' ? 'Needs attention' : 'Could not check'}
+                  <span className={`ml-1 text-xs font-semibold ${STATES[check.state].color}`}>
+                    {check.key === 'account' && check.state === 'pass' ? 'Ready' : STATES[check.state].text}
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-stone-500 leading-relaxed break-words">{check.detail}</p>
@@ -75,7 +80,7 @@ export function SenderDomainCard() {
           ))}
         </ul>
       )}
-      {domain && <p className="mt-2 text-[11px] text-stone-400">Checked {domain} through public DNS.</p>}
+      {domain && <p className="mt-2 text-[11px] text-stone-400">Checked {domain} through public DNS{checks?.some((check) => check.key === 'account') ? ' and Amazon SES' : ''}.</p>}
     </div>
   );
 }

@@ -95,3 +95,87 @@ describe('DMARC on a multi-part suffix', () => {
     expect(result[2]).toMatchObject({ key: 'dmarc', state: 'pass' });
   });
 });
+
+describe('Amazon SES data', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const identity = { verified: true, dkim: 'SUCCESS' as const, mailFromDomain: 'mail.example.com', mailFromStatus: 'SUCCESS' };
+  const account = {
+    maxSendRate: 14,
+    max24HourSend: 50000,
+    sentLast24Hours: 0,
+    productionAccess: true,
+    enforcementStatus: 'HEALTHY',
+    sendingEnabled: true,
+  };
+  const check = async (ses: Parameters<typeof checkSenderDomain>[3]) =>
+    Object.fromEntries((await checkSenderDomain('example.com', 'SES', dns({}), ses)).map((c) => [c.key, c]));
+
+  it('SES DKIM SUCCESS passes', async () => {
+    const result = await check({ identity, account });
+    expect(result.dkim.state).toBe('pass');
+    expect(result.mailfrom.state).toBe('pass');
+    expect(result.account.state).toBe('pass');
+    expect(Object.keys(result)).toEqual(['spf', 'dkim', 'dmarc', 'mailfrom', 'account']);
+  });
+
+  it('every other DKIM status fails with something to do', async () => {
+    for (const dkim of ['PENDING', 'NOT_STARTED', 'TEMPORARY_FAILURE', 'FAILED'] as const) {
+      const result = await check({ identity: { ...identity, dkim }, account });
+      expect(result.dkim.state).toBe('fail');
+      expect(result.dkim.detail).toContain('CNAME');
+    }
+    const pending = await check({ identity: { ...identity, dkim: 'PENDING' }, account });
+    expect(pending.dkim.detail).toBe('DKIM is still being verified by Amazon SES. Add the 3 CNAME records SES gave you.');
+  });
+
+  it('an unverified domain says so', async () => {
+    const result = await check({ identity: { ...identity, verified: false }, account });
+    expect(result.dkim.state).toBe('fail');
+    expect(result.dkim.detail).toContain('not verified in Amazon SES');
+  });
+
+  it('no MAIL FROM warns', async () => {
+    const none = await check({ identity: { ...identity, mailFromDomain: null, mailFromStatus: null }, account });
+    expect(none.mailfrom.state).toBe('warn');
+    const pending = await check({ identity: { ...identity, mailFromStatus: 'PENDING' }, account });
+    expect(pending.mailfrom.state).toBe('warn');
+    expect(pending.mailfrom.detail).toContain('mail.example.com');
+  });
+
+  it('sandbox fails', async () => {
+    const result = await check({ identity, account: { ...account, productionAccess: false } });
+    expect(result.account).toMatchObject({
+      state: 'fail',
+      detail: 'Your SES account is in the sandbox: it can only send to verified addresses',
+    });
+  });
+
+  it('an enforcement status other than HEALTHY fails', async () => {
+    const result = await check({ identity, account: { ...account, enforcementStatus: 'PROBATION' } });
+    expect(result.account.state).toBe('fail');
+    expect(result.account.detail).toContain('PROBATION');
+  });
+
+  it('identity error leaves DKIM unknown', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const result = await check({ identity: { error: 'Amazon SES Boom: secret arn:aws:iam::123' }, account });
+    expect(result.dkim).toMatchObject({ state: 'unknown', detail: 'Could not read the domain from Amazon SES. Try again in a moment.' });
+    expect(result.mailfrom.state).toBe('unknown');
+    expect(result.account.state).toBe('pass');
+    expect(warn.mock.calls.flat().join(' ')).toContain('arn:aws:iam::123');
+  });
+
+  it('never puts raw SES error text in a detail', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const denied = 'Amazon SES AccessDeniedException: User arn:aws:iam::123 is not authorized';
+    const result = await check({ identity: { error: denied }, account: { error: denied } });
+    expect(result.dkim.detail).toBe('Amazon SES refused the request: the access key needs ses:GetEmailIdentity');
+    expect(result.account).toMatchObject({
+      state: 'unknown',
+      detail: 'Amazon SES refused the request: the access key needs ses:GetAccount',
+    });
+    const missing = await check({ identity: { error: 'Amazon SES NotFoundException: nope' }, account });
+    expect(missing.dkim.detail).toBe('This domain is not set up as an identity in Amazon SES');
+    expect(JSON.stringify([result, missing])).not.toContain('arn:aws');
+  });
+});
