@@ -259,9 +259,20 @@ export async function GET(
 
   // Cloudflare's script is loaded only when a site key is set, once per page.
   var widgetId = null;
+  var checkBroken = false;
+  // A blocked or failed script leaves no widget, so say what to do.
+  var checkFailed = function() {
+    checkBroken = true;
+    var note = wrapper.querySelector(".lw-feedback");
+    note.className = "lw-feedback lw-error";
+    note.textContent = "The security check could not load. Turn off any blocker for this page, then reload and try again.";
+    note.style.display = "block";
+  };
   if (siteKey) {
     var renderCheck = function() {
-      if (widgetId === null && window.turnstile) {
+      if (!window.turnstile) {
+        checkFailed();
+      } else if (widgetId === null) {
         widgetId = window.turnstile.render(wrapper.querySelector(".lw-turnstile"), { sitekey: siteKey });
       }
     };
@@ -276,7 +287,11 @@ export async function GET(
         api.async = true;
         document.head.appendChild(api);
       }
+      // An earlier form on this page may already have seen the script fail.
+      if (api.lwFailed) checkFailed();
       api.addEventListener("load", renderCheck);
+      api.addEventListener("error", function() { api.lwFailed = true; });
+      api.addEventListener("error", checkFailed);
     }
   }
   // A token works once, so the check starts again after every answer.
@@ -286,6 +301,10 @@ export async function GET(
 
   formElem.addEventListener("submit", function(e) {
     e.preventDefault();
+    if (checkBroken) {
+      checkFailed();
+      return;
+    }
     submitBtn.disabled = true;
     feedback.className = "lw-feedback";
     feedback.style.display = "none";

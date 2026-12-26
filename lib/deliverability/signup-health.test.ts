@@ -171,6 +171,37 @@ describe.skipIf(!sqlite)('a form whose confirmations bounce', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  /** Two held signups, released. */
+  const twoHeld = async () => {
+    const held = await makeForm({ emailsHeldAt: new Date() });
+    await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
+    await startDoubleOptIn({ email: 'b@acme.com' }, held, 'https://m.test');
+    await releaseForm('f1');
+  };
+  const stillHeld = () => prisma.contact.count({ where: { optInHeldAt: { not: null } } });
+  const recipients = () => send.mock.calls.map((c) => c[0].to);
+
+  it('keeps a rejected confirmation, stops the batch and tries the others first', async () => {
+    await twoHeld();
+    send.mockResolvedValueOnce({ ok: false, status: 403, notSent: true });
+    await expect(sendHeldConfirmations()).resolves.toBe(0);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await stillHeld()).toBe(2);
+    await expect(sendHeldConfirmations()).resolves.toBe(2);
+    expect(recipients()).toEqual(['a@acme.com', 'b@acme.com', 'a@acme.com']);
+    expect(await stillHeld()).toBe(0);
+  });
+
+  it('keeps a confirmation when something throws before it is sent', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await twoHeld();
+    send.mockRejectedValueOnce(new Error('database is busy'));
+    await expect(sendHeldConfirmations()).resolves.toBe(0);
+    expect(await stillHeld()).toBe(2);
+    await expect(sendHeldConfirmations()).resolves.toBe(2);
+    expect(await stillHeld()).toBe(0);
+  });
+
   it('counts only bounces since the release', async () => {
     await makeForm();
     await confirmations(40, 10);

@@ -31,6 +31,13 @@ describe('embed form script', () => {
     expect(code).toContain('var siteKey = "";');
   });
 
+  it('tells the visitor when the check script cannot load', async () => {
+    (db.emailSetting.findUnique as any).mockResolvedValue({ turnstileSiteKey: '0x4AAA', turnstileSecret: 'x' });
+    const code = await script();
+    expect(code).toContain('addEventListener("error", checkFailed)');
+    expect(code).toContain('The security check could not load.');
+  });
+
   it('carries the site key, never the secret, when both are saved', async () => {
     (db.emailSetting.findUnique as any).mockResolvedValue({ turnstileSiteKey: '0x4AAA', turnstileSecret: 'enc:v1:hidden' });
     const code = await script();

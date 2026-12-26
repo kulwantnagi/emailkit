@@ -79,6 +79,8 @@ export async function sendHeldConfirmations(): Promise<number> {
 
   const { sendConfirmation } = await import('@/lib/contacts/opt-in');
   let sent = 0;
+  // For an email that definitely did not go out: it is marked again and will be retried.
+  const keep = (id: string, heldAt: Date | null) => db.contact.updateMany({ where: { id }, data: { optInHeldAt: heldAt } });
   for (const contact of waiting) {
     // The mark is cleared before sending, so a second tick or a crash can never send it twice.
     const claimed = await db.contact.updateMany({
@@ -94,11 +96,20 @@ export async function sendHeldConfirmations(): Promise<number> {
       if (result.ok) sent++;
       else if (result.retryable) {
         // The provider turned it away (throttled): it did not go out, so try again next tick.
-        await db.contact.updateMany({ where: { id: contact.id }, data: { optInHeldAt: contact.optInHeldAt } });
+        await keep(contact.id, contact.optInHeldAt);
+        break;
+      } else if (result.notSent) {
+        // Rejected, or the provider is not set up. To the back of the queue, so one bad address
+        // cannot block the rest; stop here so an account-wide fault costs one try a tick.
+        await keep(contact.id, new Date());
         break;
       }
+      // Anything else (timeout, server error) may have gone out, so it counts as sent.
     } catch (error) {
+      // The send itself never throws, so this failed before it.
       console.error('Held confirmation failed:', contact.id, error);
+      await keep(contact.id, new Date());
+      break;
     }
   }
   return sent;

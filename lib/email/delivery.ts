@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { db } from '@/lib/db';
-import { sendViaSes, SEND_TIMEOUT_MS } from './ses';
+import { isValidSesRegion, sendViaSes, SEND_TIMEOUT_MS } from './ses';
 import { isRetryableSendError } from '@/lib/deliverability/transient';
 import { decryptSecret } from '@/lib/crypto/vault';
 import { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME } from '@/lib/config/app';
@@ -29,12 +29,27 @@ export interface SendEmailResult {
   errorType?: string;
   /** True only when the provider throttled us or refused the connection: safe to try again. */
   retryable?: boolean;
+  /** True when the email definitely did not go out: rejected by the provider, or it is not set up. */
+  notSent?: boolean;
 }
 
 /** A failed provider reply, with the retry decision made in one place. */
 function failure(provider: string, status: number, error: string, errorType?: string): SendEmailResult {
-  return { ok: false, provider, error, status, errorType, retryable: isRetryableSendError({ status, type: errorType, message: error }) };
+  return {
+    ok: false,
+    provider,
+    error,
+    status,
+    errorType,
+    retryable: isRetryableSendError({ status, type: errorType, message: error }),
+    notSent: isRejection(status),
+  };
 }
+
+const isRejection = (status: number | undefined) => status !== undefined && status >= 400 && status < 500;
+
+/** Nothing was attempted because the provider is not set up. */
+const unconfigured = (provider: string, error: string): SendEmailResult => ({ ok: false, provider, error, notSent: true });
 
 export async function getEmailSettings() {
   let settings = await db.emailSetting.findUnique({
@@ -117,7 +132,9 @@ export function createTransport(settings: EmailSettings): Transport {
           status: reply ? error.responseCode : undefined,
           message: reply ? error.message : undefined,
         });
-        return { ok: false, provider, error: error.message || 'Failed to send email', retryable };
+        // Any SMTP error reply is a definite rejection; a silent failure is not.
+        const notSent = typeof error.responseCode === 'number' && error.responseCode >= 400;
+        return { ok: false, provider, error: error.message || 'Failed to send email', retryable, notSent };
       }
     },
   });
@@ -126,7 +143,7 @@ export function createTransport(settings: EmailSettings): Transport {
     case 'RESEND':
       return guard(async (envelope) => {
         if (!settings.resendApiKey) {
-          return { ok: false, provider, error: 'Resend API key is not configured in settings.' };
+          return unconfigured(provider, 'Resend API key is not configured in settings.');
         }
         const { formattedFrom, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.resend.com/emails', {
@@ -154,7 +171,7 @@ export function createTransport(settings: EmailSettings): Transport {
     case 'BREVO':
       return guard(async (envelope) => {
         if (!settings.brevoApiKey) {
-          return { ok: false, provider, error: 'Brevo API key is not configured.' };
+          return unconfigured(provider, 'Brevo API key is not configured.');
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -182,7 +199,7 @@ export function createTransport(settings: EmailSettings): Transport {
     case 'SENDGRID':
       return guard(async (envelope) => {
         if (!settings.sendgridApiKey) {
-          return { ok: false, provider, error: 'SendGrid API key is not configured.' };
+          return unconfigured(provider, 'SendGrid API key is not configured.');
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
@@ -214,7 +231,7 @@ export function createTransport(settings: EmailSettings): Transport {
     case 'SES':
       return guard(async (envelope) => {
         if (!settings.sesAccessKeyId || !settings.sesSecretAccessKey || !settings.sesRegion) {
-          return { ok: false, provider, error: 'Amazon SES access key, secret key and region are not all configured.' };
+          return unconfigured(provider, 'Amazon SES access key, secret key and region are not all configured.');
         }
         const { fromName, fromEmail, replyTo } = resolveFrom(envelope);
         const result = await sendViaSes(
@@ -235,7 +252,9 @@ export function createTransport(settings: EmailSettings): Transport {
             headers: envelope.headers,
           }
         );
-        return { ...result, provider };
+        // An invalid region is refused before any request is made.
+        const notSent = !result.ok && (!isValidSesRegion(settings.sesRegion) || isRejection(result.status));
+        return { ...result, provider, notSent };
       });
 
     case 'SMTP':
@@ -262,7 +281,7 @@ export function createTransport(settings: EmailSettings): Transport {
 
       return guard(async (envelope) => {
           if (!transporter) {
-            return { ok: false, provider: 'SMTP', error: 'SMTP host is not configured in settings.' };
+            return unconfigured('SMTP', 'SMTP host is not configured in settings.');
           }
           const { formattedFrom, replyTo } = resolveFrom(envelope);
           const info = await transporter.sendMail({

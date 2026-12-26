@@ -149,3 +149,23 @@ describe('sendEmail log', () => {
     });
   });
 });
+
+describe('notSent: the provider definitely did not take the email', () => {
+  it.each(['RESEND', 'BREVO', 'SENDGRID'])('%s: a 4xx is not sent, a 5xx is unknown', async (provider) => {
+    reply(401, { message: 'Bad key' });
+    expect(await send(provider)).toMatchObject({ ok: false, notSent: true });
+    reply(500, { message: 'oops' });
+    expect((await send(provider)).notSent).toBeFalsy();
+  });
+
+  it.each(['RESEND', 'BREVO', 'SENDGRID', 'SES', 'SMTP'])('%s: missing configuration is not sent', async (provider) => {
+    expect(await createTransport({ provider } as any).send(envelope)).toMatchObject({ ok: false, notSent: true });
+  });
+
+  it('SMTP: a rejection reply is not sent, a timeout is unknown', async () => {
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('535 bad login'), { responseCode: 535 }));
+    expect(await send('SMTP')).toMatchObject({ ok: false, notSent: true });
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
+    expect((await send('SMTP')).notSent).toBeFalsy();
+  });
+});
