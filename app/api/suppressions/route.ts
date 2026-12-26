@@ -59,6 +59,11 @@ async function handlePOST(req: NextRequest) {
 async function handleDELETE(req: NextRequest) {
   const email = normalizeEmail(new URL(req.url).searchParams.get('email'));
   if (!email) throw new HttpError(400, 'Enter a valid email address.');
+  const lifted = await db.suppression.findUnique({ where: { email }, select: { reason: true } });
+  // Marked first, so the full-mailbox sweep cannot retire the address again on the bounces already seen.
+  if (lifted?.reason === 'BOUNCED') {
+    await db.contact.updateMany({ where: { email }, data: { bouncesClearedAt: new Date() } });
+  }
   await db.suppression.deleteMany({ where: { email } });
   return NextResponse.json({ success: true });
 }

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 // The real queries run through Prisma against a real SQLite file built from the migrations.
 const sqlite: any = (process as any).getBuiltinModule?.('node:sqlite');
@@ -8,8 +9,10 @@ const env = vi.hoisted(() => {
   process.env.DATABASE_URL = `file:${process.env.TMPDIR || '/tmp/'}dead-test-${process.pid}-${Date.now()}.db`;
   return { file: process.env.DATABASE_URL.slice('file:'.length) };
 });
+vi.mock('@/lib/auth/server-session', () => ({ getServerSession: async () => ({ user: { id: 'u', role: 'super_admin' } }) }));
 
 import { db } from '@/lib/db';
+import { DELETE } from '@/app/api/suppressions/route';
 import { recordDeliveryEvent } from '@/lib/email/bounces';
 import { recheckDomains, runDailySweep, runWeeklyRecheck, sweepFullMailboxes } from './dead-mailboxes';
 
@@ -123,16 +126,50 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
     expect(await sweepFullMailboxes(NOW)).toBe(0);
   });
 
-  it('a lifted suppression is not undone by the old bounces', async () => {
+  /** The team removes the suppression (at NOW) and subscribes the contact again. */
+  async function lift(email: string) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(NOW);
+      const url = `https://app.test/api/suppressions?email=${encodeURIComponent(email)}`;
+      const res = await DELETE(new NextRequest(url, { method: 'DELETE' }), { params: Promise.resolve({}) });
+      expect(res.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    await db.contact.update({ where: { email }, data: { status: 'SUBSCRIBED' } });
+  }
+
+  it('a lifted suppression is not undone by the earlier bounces', async () => {
     const c = await contact();
-    await full(c.email, 45);
-    await full(c.email, 35);
-    expect(await sweepFullMailboxes(ago(34))).toBe(1);
-    // An admin lifts it and subscribes them again.
-    await db.suppression.delete({ where: { email: c.email } });
-    await db.contact.update({ where: { email: c.email }, data: { status: 'SUBSCRIBED' } });
-    expect(await sweepFullMailboxes(NOW)).toBe(0);
+    await full(c.email, 9);
+    await full(c.email, 2);
+    expect(await sweepFullMailboxes(NOW)).toBe(1);
+    await lift(c.email);
+    expect(await sweepFullMailboxes(later(DAY))).toBe(0);
     expect(await statusOf(c.email)).toBe('SUBSCRIBED');
+    expect(await suppression(c.email)).toBeNull();
+  });
+
+  it('new bounces after a lift retire the address again', async () => {
+    const c = await contact();
+    await full(c.email, 9);
+    await full(c.email, 2);
+    await sweepFullMailboxes(NOW);
+    await lift(c.email);
+    await full(c.email, -2);
+    // One new bounce is not paired with the earlier ones.
+    expect(await sweepFullMailboxes(later(3 * DAY))).toBe(0);
+    await full(c.email, -9);
+    expect(await sweepFullMailboxes(later(10 * DAY))).toBe(1);
+    expect(await statusOf(c.email)).toBe('BOUNCED');
+  });
+
+  it('removing another kind of suppression does not clear bounces', async () => {
+    const c = await contact();
+    await db.suppression.create({ data: { email: c.email, reason: 'MANUAL' } });
+    await lift(c.email);
+    expect((await db.contact.findUniqueOrThrow({ where: { email: c.email } })).bouncesClearedAt).toBeNull();
   });
 
   it('counts from when the bounce was reported, not when the email was sent', async () => {
@@ -262,7 +299,7 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
 
   it('never looks up or retires a domain that is not a plain ASCII domain', async () => {
     await domains(5);
-    const odd = ['a@m\u00fcnchen.de', 'a@bad_host.com', 'a@nodot', 'a@good.com@x', 'a@-x.com'];
+    const odd = ['a@m\u00fcnchen.de', 'a@bad_host.com', 'a@nodot', 'a@good.com@x', 'a@-x.com', 'a@x.123', 'a@x.c', `a@${'l'.repeat(64)}.com`];
     for (const email of odd) await contact(email);
     const down = vi.fn(async (d: string) => !/^d\d\.test$/.test(d) ? false : true);
     expect(await recheckDomains(NOW, down)).toEqual({ checked: 5, dead: 0, aborted: false });

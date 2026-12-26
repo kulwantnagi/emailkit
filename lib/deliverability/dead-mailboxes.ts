@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { markBounced } from '@/lib/email/bounces';
-import { domainOf, lookupMxViaDoh } from '@/lib/email/domain-check';
+import { lookupMxViaDoh } from '@/lib/email/domain-check';
+import { isMailDomain } from './address-check';
 import { ms } from './cleanup';
 import { inboxProviderOf } from './inbox-provider';
 import { LIMITS } from './limits';
@@ -28,13 +29,15 @@ const PROOF = ['deliveredAt', 'openedAt', 'clickedAt'].map((c) => `${ms(`d."${c}
 /**
  * Addresses with two full-mailbox bounces at least FULL_MAILBOX_DAYS apart and no delivery, open or click
  * since the first. Delivery events are optional, so one bounce and silence proves nothing. Bounces older
- * than SOFT_BOUNCE_WINDOW_DAYS are not counted, so an old one cannot undo a lifted suppression.
+ * than SOFT_BOUNCE_WINDOW_DAYS are not counted, nor are those from before the team lifted a bounce
+ * suppression (Contact.bouncesClearedAt).
  * Retired addresses are not found again.
  */
 const FULL_SQL = `
   SELECT l."toEmail" AS "email" FROM "EmailLog" l
   WHERE l."bounceKind" = 'mailbox_full' AND ${FULL_AT} >= ?
     AND NOT EXISTS (SELECT 1 FROM "Suppression" s WHERE s."email" = l."toEmail" AND s."reason" IN ('BOUNCED', 'COMPLAINT'))
+    AND NOT EXISTS (SELECT 1 FROM "Contact" c WHERE c."email" = l."toEmail" AND ${FULL_AT} <= ${ms('c."bouncesClearedAt"')})
     AND NOT EXISTS (SELECT 1 FROM "EmailLog" d WHERE d."toEmail" = l."toEmail" AND (${PROOF}))
   GROUP BY l."toEmail"
   HAVING MAX(${FULL_AT}) - MIN(${FULL_AT}) >= ?
@@ -105,7 +108,7 @@ export async function recheckDomains(now: Date, lookupMx: LookupMx = freshLookup
   // judged. Filtered before the cap, or such domains would stay due and fill every batch.
   const domains = due
     .map((row) => row.domain)
-    .filter((domain) => domainOf(`x@${domain}`) === domain)
+    .filter(isMailDomain)
     .slice(0, domainsPerRun);
 
   const answers = new Map<string, boolean | null>();

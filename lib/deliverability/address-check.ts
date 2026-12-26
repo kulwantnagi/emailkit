@@ -37,6 +37,12 @@ function isDisposable(domain: string): boolean {
   return labels.slice(0, -1).some((_, i) => DISPOSABLE_DOMAINS.has(labels.slice(i).join('.')));
 }
 
+/** Whether the text is a well-formed, lower-case ASCII mail domain. */
+export function isMailDomain(domain: string): boolean {
+  const labels = domain.split('.');
+  return labels.length >= 2 && labels.every((l) => LABEL.test(l)) && TLD.test(labels[labels.length - 1]);
+}
+
 export async function checkAddress(
   email: string,
   deps: { lookupMx: (domain: string) => Promise<boolean | null> }
@@ -44,15 +50,12 @@ export async function checkAddress(
   const address = email.trim().toLowerCase();
   const parts = address.split('@');
   const [local, domain] = parts;
-  const labels = (domain || '').split('.');
   if (
     address.length > 254 ||
     parts.length !== 2 ||
     local.length > 64 ||
     !LOCAL.test(local) ||
-    labels.length < 2 ||
-    !labels.every((l) => LABEL.test(l)) ||
-    !TLD.test(labels[labels.length - 1])
+    !isMailDomain(domain)
   ) {
     return verdict('invalid', 'syntax');
   }

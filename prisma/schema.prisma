@@ -65,6 +65,7 @@ model Contact {
   optInHeldAttempts Int     @default(0) // unexplained rejections of the held confirmation
   optInHeldDeferrals Int    @default(0) // temporary rejections of the held confirmation that concern this recipient
   lastChanceSentAt DateTime? // when the "still want these emails?" email was sent; cleared when they respond
+  bouncesClearedAt DateTime? // the team lifted a bounce suppression; earlier full-mailbox bounces no longer count
   customFields    Json?        @default("{}")
   engagementScore Int          @default(3) // 1 to 5 stars
   lastEngagedAt   DateTime?
