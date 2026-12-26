@@ -15,6 +15,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 - **Team & RBAC**: Super Admin, Admin, Editor, and Viewer roles with email invitations and audit logging.
 - **Sending well**: campaigns pause themselves on high bounce, complaint or unsubscribe rates, all sending stops when the last 7 days look bad, throttled sends are retried, the SES batch size follows your account's limits, and admins get alerts. See [Sending well](#sending-well).
 - **Pre-send review**: every campaign and resend is checked before it goes out. An email Gmail would clip, an empty subject, an unknown merge field or a domain without DMARC is refused; weaker problems are shown as warnings in the composer. For Amazon SES, Settings → Domain reads DKIM, MAIL FROM, sandbox and account status straight from SES. See [Pre-send checks](#sending-well).
+- **List quality**: every new address is checked for typos (`gmial.com` → `gmail.com`), role inboxes, throwaway domains, spam-trap names and a working mail server; forms suggest the fix and imports leave bad rows out. Signup forms have a hidden bot trap and optional Cloudflare Turnstile, and a form whose confirmation emails bounce heavily is held until an admin releases it. See [Sending well](#sending-well).
 - **Honest measurement**: opens and clicks by security scanners are left out, delivered, delayed and refused events are recorded, every bounce gets a plain reason, spam and blocklist refusals are counted apart from bounces (without suppressing the address), and each campaign's results are split by inbox provider (Gmail, Outlook, Yahoo, iCloud). Gmail's own spam rate is read daily from Google Postmaster Tools, and admins are alerted when refusals name a blocklist.
 
 ---
@@ -43,6 +44,25 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 **Preview text.** The preview text you set on a campaign or sequence email is sent as hidden text at the top of the email, so inbox apps show it next to the subject.
 
 **Domain check (Settings → Domain).** SPF, DKIM and DMARC are looked up in DNS; a temporary DNS error shows as "couldn't check", and a subdomain without its own DMARC record is checked against each parent (so `news.brand.co.uk` finds `brand.co.uk`). With Amazon SES the card also reads the identity and the account from SES: DKIM status (and whether signing is on), whether a custom MAIL FROM domain is set up (without one, SPF does not align for DMARC), and whether the account is in the sandbox, under review, or paused. This needs `ses:GetEmailIdentity` and `ses:GetAccount`; if SES refuses, the card names the missing permission.
+
+**Address check.** Every new address, from forms, the API, imports, webhooks and workflows, is checked before it is saved:
+
+| Check | Example | Verdict |
+| --- | --- | --- |
+| Not a valid address | `jane@@acme`, a quoted local part | Invalid |
+| Common typo of a big provider | `jane@gmial.com`, `jane@acme.con` | Invalid, with the fix suggested |
+| Spam-trap name | `spamtrap@`, `honeypot@` | Invalid |
+| No mail server on the domain | the domain has no MX (or a null MX) and no A record | Invalid |
+| Role inbox | `info@`, `sales@`, `support+news@` | Risky |
+| Throwaway domain (or a subdomain of one) | `mailinator.com` and 12,700 others | Risky |
+
+A signup form refuses an invalid address and offers "Did you mean …?" with one click to fill it in; `POST /api/contacts` answers 422 with the suggestion. An import leaves invalid rows out, and role and throwaway rows too unless you tick **Include role and throwaway addresses anyway**; the wizard shows how many were left out and why. Webhooks, workflows, rules and link triggers save the address with its verdict instead of refusing it. Invalid addresses are never emailed. Contacts already on your list are not re-checked. A verdict from a verifier column in your CSV wins when it is stronger.
+
+Mail-server answers are cached per domain for 7 days. A DNS lookup that fails or times out leaves the address unchecked; it never makes it invalid. A large import with many new domains checks as many as it can in 15 seconds per batch (on the Workers free plan, about 50 lookups), and the rest are imported unchecked. The throwaway list is the CC0 list from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains); refresh it with `node scripts/update-disposable-domains.mjs`.
+
+**Signup forms.** Every form has a hidden field that people never see; a bot that fills it gets a normal "check your inbox" answer and nothing is saved. For stronger protection, add Cloudflare Turnstile keys in Settings → Integrations (the secret is stored encrypted and never shown again); the form then shows the check, a failed check is refused, and if Cloudflare can't be reached the signup goes through. With Turnstile on, posts to a form's submit API must carry a Turnstile token.
+
+**Signup hold.** If 10 or more of a form's last 50 confirmation emails bounced, and that is over 20%, the form stops sending confirmations and admins get an alert. People can still sign up; they wait as pending. Find the cause (a bot, a bought list, a broken embed), then press **Release** on the Forms page: the held confirmations go out, 40 a minute, each once. A held confirmation the provider refuses outright (a bad key, say) stays held and is tried again. Bounces from before a release do not hold the form again. Separately, a form whose last 100 confirmation emails (older than 48 hours) were confirmed less than 5% of the time raises an alert, without holding anything.
 
 **Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
 
@@ -73,6 +93,8 @@ Each day's figure acts once: if Google still reports the same day the next morni
 | Campaign paused | A campaign passes an auto-pause level | The campaign is resumed |
 | Sending stopped | The 7-day check stops all marketing sending | The stop is lifted |
 | Gmail spam rate | A confirmed Postmaster figure is over a limit (one alert per day's figure, so each new figure over the limit emails again) | A later figure is under the limit, the stop is lifted, or the last campaign paused for a Gmail figure is resumed. After a lift or a resume it stays while another campaign is still paused for a Gmail figure or sending is still stopped for one |
+| Signup hold | A form's confirmation emails bounce as described above | An admin releases the form, or the form is deleted |
+| Low confirmation rate | Under 5% of a form's last 100 confirmations were confirmed | The rate recovers, double opt-in is turned off, or the form is deleted |
 | Blocklist | Bounces naming the same blocklist (Spamhaus, Barracuda, SpamCop, SORBS, UCEPROTECT, SURBL) come from 3 or more recipient domains within an hour. At most once a day per list | Dismissed by an admin |
 
 ---
@@ -273,6 +295,30 @@ This release changes no tables. Build and deploy as usual.
 **Release note: new SES permission.** Add `ses:GetEmailIdentity` next to `ses:GetAccount` in the IAM user's policy so Settings → Domain can read DKIM, MAIL FROM and account status from SES. A policy with `ses:*` (such as `AmazonSESFullAccess`) already covers both.
 
 **Release note: preview text now reaches the inbox.** Campaigns and sequence emails that already have preview text start sending it with this release. Check old sequence emails whose preview text was written but never seen.
+
+### List quality (migrations 0021 and 0022)
+
+| File | What it does |
+| --- | --- |
+| `0021_domain_checks.sql` | The `DomainCheck` table: cached mail-server answers per domain |
+| `0022_form_protection.sql` | Turnstile keys on `EmailSetting`, the hold columns on `Form`, and `formSignupAt` and `optInHeldAt` on `Contact` |
+
+**Cloudflare Workers + D1:**
+```bash
+for n in 0021_domain_checks 0022_form_protection; do
+  npx wrangler d1 execute emailkit-d1 --remote --file prisma/migrations/${n}.sql
+done
+```
+
+**Node + SQLite:**
+```bash
+for n in 0021 0022; do
+  npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/${n}_*.sql
+done
+```
+Without 0021 the address check still works but caches nothing, so every new domain is looked up again.
+
+**Release note: some signups are now refused.** Forms and `POST /api/contacts` refuse addresses with a typo, a spam-trap name or no mail server, and imports leave such rows out (and role and throwaway rows, unless you include them). Existing contacts are not touched.
 
 ---
 
