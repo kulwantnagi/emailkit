@@ -236,6 +236,14 @@ describe.skipIf(!sqlite)('a form whose confirmations bounce', () => {
     expect(await stillHeld()).toBe(2);
   });
 
+  it('starts the count again when the person signs up again', async () => {
+    const held = await makeForm({ emailsHeldAt: new Date() });
+    await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
+    await prisma.contact.update({ where: { email: 'a@acme.com' }, data: { optInHeldAttempts: 2 } });
+    await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
+    expect((await prisma.contact.findUniqueOrThrow({ where: { email: 'a@acme.com' } })).optInHeldAttempts).toBe(0);
+  });
+
   it('counts only bounces since the release', async () => {
     await makeForm();
     await confirmations(40, 10);

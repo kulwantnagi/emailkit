@@ -107,7 +107,7 @@ export async function sendHeldConfirmations(): Promise<number> {
           console.error('Held confirmation rejected for its recipient, not retrying:', contact.id, result.error);
           continue;
         }
-        // Our account, or a reply that does not say: stop here so it costs one try a tick. To the back
+        // Our account, a passing problem, or a reply that does not say: stop here (one try a tick). To the back
         // of the queue, and only an unexplained rejection counts towards giving up.
         const attempts = contact.optInHeldAttempts + (kind === 'unknown' ? 1 : 0);
         if (attempts >= SIGNUP_LIMITS.maxHeldAttempts) {
