@@ -1,3 +1,5 @@
+import { CLEANUP_DEFAULTS } from '@/lib/deliverability/limits';
+
 /**
  * What the Settings page can change, and the rules a saved configuration must meet.
  * Shared by the page (to show what is missing) and the API (to refuse a broken save).
@@ -35,6 +37,9 @@ export interface EmailSettingsForm {
   optInButtonText: string;
   turnstileSiteKey: string;
   turnstileSecret: string;
+  cleanupEnabled: boolean;
+  cleanupIssues: number;
+  cleanupDays: number;
 }
 
 export type SettingsField = keyof EmailSettingsForm;
@@ -64,6 +69,9 @@ export const EMPTY_SETTINGS: EmailSettingsForm = {
   optInButtonText: '',
   turnstileSiteKey: '',
   turnstileSecret: '',
+  cleanupEnabled: true,
+  cleanupIssues: CLEANUP_DEFAULTS.issues,
+  cleanupDays: CLEANUP_DEFAULTS.days,
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,6 +82,10 @@ export function isProviderId(value: unknown): value is ProviderId {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** A number typed into a form; an empty or unreadable one stays 0 so validation can say so. */
+const wholeNumber = (value: unknown, fallback: number): number =>
+  value === undefined || value === null ? fallback : Math.floor(Number(value)) || 0;
 
 /** Builds a clean form from a database row or a request body; unknown or missing values become defaults. */
 export function toSettingsForm(source: unknown): EmailSettingsForm {
@@ -104,6 +116,9 @@ export function toSettingsForm(source: unknown): EmailSettingsForm {
     optInButtonText: text(data.optInButtonText),
     turnstileSiteKey: text(data.turnstileSiteKey),
     turnstileSecret: text(data.turnstileSecret),
+    cleanupEnabled: data.cleanupEnabled !== false,
+    cleanupIssues: wholeNumber(data.cleanupIssues, EMPTY_SETTINGS.cleanupIssues),
+    cleanupDays: wholeNumber(data.cleanupDays, EMPTY_SETTINGS.cleanupDays),
   };
 }
 
@@ -153,6 +168,9 @@ export function validateSettings(form: EmailSettingsForm, saved: SavedSecrets = 
 
   // 0 is Automatic, sized from the Amazon SES limits. Other providers treat it as 40.
   if (form.sendBatchSize < 0 || form.sendBatchSize > 500) errors.sendBatchSize = 'Choose Automatic or a number from 1 to 500.';
+
+  if (form.cleanupIssues < 1 || form.cleanupIssues > 100) errors.cleanupIssues = 'Enter a number from 1 to 100.';
+  if (form.cleanupDays < 30 || form.cleanupDays > 3650) errors.cleanupDays = 'Enter a number of days from 30 to 3650.';
 
   if (form.companyName.length > 120) errors.companyName = 'Keep this under 120 characters.';
   if (form.companyAddress.length > 300) errors.companyAddress = 'Keep this under 300 characters.';

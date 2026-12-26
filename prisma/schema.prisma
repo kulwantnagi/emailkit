@@ -58,11 +58,12 @@ model Contact {
   firstName       String?
   lastName        String?
   phone           String?
-  status          String       @default("SUBSCRIBED") // SUBSCRIBED, UNSUBSCRIBED, BOUNCED, PENDING (awaiting double opt-in)
+  status          String       @default("SUBSCRIBED") // SUBSCRIBED, UNSUBSCRIBED, BOUNCED, PENDING (awaiting double opt-in), DORMANT (stopped reading; no marketing until they engage or sign up again)
   pendingFormId   String? // form to finish processing once a PENDING contact confirms
   formSignupAt    DateTime? // latest signup through a form
   optInHeldAt     DateTime? // confirmation email not sent because the form was on hold; cleared once handled
   optInHeldAttempts Int     @default(0) // unexplained rejections of the held confirmation
+  lastChanceSentAt DateTime? // when the "still want these emails?" email was sent; cleared when they respond
   customFields    Json?        @default("{}")
   engagementScore Int          @default(3) // 1 to 5 stars
   lastEngagedAt   DateTime?
@@ -88,6 +89,7 @@ model Contact {
   @@index([source])
   @@index([lastEngagedAt])
   @@index([optInHeldAt])
+  @@index([lastChanceSentAt])
 }
 
 // Answers a contact gave on the unsubscribe page. One row per contact; a later answer replaces it.
@@ -196,6 +198,7 @@ model BroadcastRecipient {
   @@index([broadcastId, status])
   @@index([broadcastId, contactId])
   @@index([email])
+  @@index([contactId, createdAt])
 }
 
 model EmailTemplate {
@@ -316,6 +319,10 @@ model EmailSetting {
   optInButtonText String?
   turnstileSiteKey String? // Cloudflare Turnstile on signup forms; public
   turnstileSecret  String? // encrypted
+  cleanupEnabled Boolean @default(true) // automatic list cleanup
+  cleanupIssues  Int     @default(6) // campaigns ignored before a reader is cold
+  cleanupDays    Int     @default(180) // days without engagement before a reader is cold
+  cleanupRanOn   String? // YYYY-MM-DD (UTC) the daily cleanup last finished
   updatedAt      DateTime @updatedAt
 }
 

@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * unsubscribe link came out of an email we sent to that address.
  */
 
-type LinkPurpose = 'click' | 'unsubscribe' | 'webhook' | 'confirm';
+type LinkPurpose = 'click' | 'unsubscribe' | 'webhook' | 'confirm' | 'keep';
 
 function secret(): string {
   const value = process.env.AUTH_SECRET || process.env.NEON_AUTH_COOKIE_SECRET;
@@ -77,7 +77,8 @@ function isOwnTrackedLink(url: URL, baseUrl: string): boolean {
     return false;
   }
   if (url.host !== base.host) return false;
-  return url.pathname.startsWith('/l/') || url.pathname.startsWith('/api/track/');
+  // /api/keep is left direct, so a scanner following tracked links never counts as the reader engaging with it.
+  return url.pathname.startsWith('/l/') || url.pathname.startsWith('/api/track/') || url.pathname === '/api/keep';
 }
 
 function sameHost(url: URL, baseUrl: string): boolean {

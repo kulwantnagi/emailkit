@@ -56,6 +56,7 @@ type ContactFields = Pick<Contact, 'email' | 'firstName' | 'lastName' | 'phone' 
   source?: string | null;
   emailValidation?: string;
   formSignupAt?: Date;
+  lastChanceSentAt?: null;
 };
 
 /** Persistence used by the module. Prisma in production, in-memory in tests. */
@@ -179,7 +180,7 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
         });
         becameSubscribed = contact.status === 'SUBSCRIBED';
       } else {
-        // A form brings back someone who unsubscribed or never confirmed, but not a bounced address.
+        // A form brings back someone who unsubscribed, went dormant or never confirmed, but not a bounced address.
         const resubscribe = RESUBSCRIBES[source.kind] && existing.status !== 'BOUNCED';
         const status = input.status || (resubscribe ? 'SUBSCRIBED' : existing.status);
         const update: Partial<ContactFields> = {
@@ -187,7 +188,7 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
           lastName: blankToNull(input.lastName) ?? existing.lastName,
           phone: blankToNull(input.phone) ?? existing.phone,
           status,
-          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date(), lastChanceSentAt: null } : {}),
         };
         if (input.customFields && Object.keys(input.customFields).length > 0) {
           update.customFields = { ...((existing.customFields as Record<string, any>) || {}), ...input.customFields };

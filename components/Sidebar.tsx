@@ -142,6 +142,7 @@ export function Sidebar() {
     pathname === '/unsubscribe' ||
     pathname === '/preferences' ||
     pathname === '/subscribed' ||
+    pathname === '/kept' ||
     pathname.startsWith('/auth/')
   ) {
     return null;

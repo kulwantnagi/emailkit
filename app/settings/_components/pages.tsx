@@ -44,7 +44,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'Delivery provider',
         description: 'The service that sends your email, and a test send to check it works.',
         icon: Server,
-        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey', 'sendBatchSize'],
+        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey', 'sendBatchSize', 'cleanupEnabled', 'cleanupIssues', 'cleanupDays'],
       },
       {
         slug: 'sender',

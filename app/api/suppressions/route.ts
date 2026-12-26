@@ -52,7 +52,7 @@ async function handlePOST(req: NextRequest) {
 
   await suppress(email, 'MANUAL');
   // Someone on the list today must stop receiving mail straight away.
-  await db.contact.updateMany({ where: { email, status: { in: ['SUBSCRIBED', 'PENDING'] } }, data: { status: 'UNSUBSCRIBED' } });
+  await db.contact.updateMany({ where: { email, status: { in: ['SUBSCRIBED', 'PENDING', 'DORMANT'] } }, data: { status: 'UNSUBSCRIBED' } });
   return NextResponse.json({ success: true });
 }
 

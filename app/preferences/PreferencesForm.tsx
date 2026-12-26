@@ -39,7 +39,7 @@ export function PreferencesForm({
   };
 
   const subscribed = status === 'SUBSCRIBED';
-  const canResubscribe = status === 'UNSUBSCRIBED';
+  const canResubscribe = status === 'UNSUBSCRIBED' || status === 'DORMANT';
 
   return (
     <div className="mt-7">
@@ -51,6 +51,8 @@ export function PreferencesForm({
               ? 'You are unsubscribed'
               : status === 'PENDING'
                 ? 'Waiting for you to confirm'
+                : status === 'DORMANT'
+                ? 'Your emails are paused'
                 : 'We can’t deliver to this address'}
         </p>
         <p className="mt-1 text-sm text-stone-600 leading-relaxed">
@@ -58,6 +60,8 @@ export function PreferencesForm({
             ? 'You receive our newsletters and updates at this address.'
             : status === 'UNSUBSCRIBED'
               ? 'We don’t send you any emails. You can come back whenever you like.'
+              : status === 'DORMANT'
+                ? 'You had not opened our emails for a while, so we stopped sending them. You can start them again.'
               : status === 'PENDING'
                 ? 'Click the link in the confirmation email we sent you to start receiving our emails.'
                 : 'Emails to this address have been bouncing, so we stopped sending to it.'}

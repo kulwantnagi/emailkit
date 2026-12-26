@@ -88,7 +88,8 @@ export async function refreshAllEngagementScores() {
 }
 
 /**
- * Updates a single contact's engagement timestamp when an open or click occurs
+ * Updates a single contact's engagement timestamp when a person opens or clicks
+ * (machine opens and clicks never get here). It also answers a list-cleanup email and wakes a DORMANT contact.
  */
 export async function touchContactEngagement(contactId: string) {
   try {
@@ -106,8 +107,10 @@ export async function touchContactEngagement(contactId: string) {
       data: {
         lastEngagedAt: now,
         engagementScore: score,
+        lastChanceSentAt: null,
       },
     });
+    await db.contact.updateMany({ where: { id: contactId, status: 'DORMANT' }, data: { status: 'SUBSCRIBED' } });
   } catch (err) {
     console.error('Error touching contact engagement:', err);
   }

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Radio, RadioGroup, RadioIndicator } from '@ui-sdk/react/radio';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { PROVIDERS, type EmailSettingsForm } from '@/lib/email/settings';
-import { LIMITS } from '@/lib/deliverability/limits';
+import { CLEANUP_DEFAULTS, LIMITS } from '@/lib/deliverability/limits';
 import { SaveBar, SettingsInput, useSettings } from '../_components/SettingsContext';
 import { PageIntro } from '../_components/PageIntro';
 import { Card, Field, INPUT_CLASS, SECONDARY_BUTTON } from '../_components/ui';
@@ -371,6 +371,44 @@ function GmailSpamRate() {
   );
 }
 
+/** Automatic list cleanup: who counts as no longer reading, and whether they are asked and then set aside. */
+function ListCleanup() {
+  const { form, errors, update } = useSettings();
+  const number = (field: 'cleanupIssues' | 'cleanupDays', label: string) => (
+    <Field id={`settings-${field}`} label={label} error={errors[field]}>
+      <input
+        id={`settings-${field}`}
+        type="number"
+        min={1}
+        value={form[field] || ''}
+        onChange={(e) => update(field, Math.floor(Number(e.target.value)) || 0)}
+        aria-invalid={Boolean(errors[field])}
+        className={`${INPUT_CLASS} ${errors[field] ? 'border-rose-300' : 'border-stone-200'}`}
+      />
+    </Field>
+  );
+
+  return (
+    <Card
+      title="List cleanup"
+      description={`Readers who stop reading get one email asking if they still want your emails. With no click in ${CLEANUP_DEFAULTS.graceDays} days they become dormant, and get no more marketing until they engage or sign up again.`}
+    >
+      <label className="flex items-center gap-2 text-sm text-stone-700">
+        <input type="checkbox" checked={form.cleanupEnabled} onChange={(e) => update('cleanupEnabled', e.target.checked)} />
+        Clean up the list automatically
+      </label>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {number('cleanupIssues', 'Campaigns ignored')}
+        {number('cleanupDays', 'Days without an open or click')}
+      </div>
+      <p className="mt-3 text-xs text-stone-500">
+        Someone who never opened anything is asked after {CLEANUP_DEFAULTS.neverEngaged.issues} campaigns and{' '}
+        {CLEANUP_DEFAULTS.neverEngaged.days} days. The email needs a postal address saved under Footer &amp; address.
+      </p>
+    </Card>
+  );
+}
+
 export default function DeliverySettingsPage() {
   const { form, errors, update, save } = useSettings();
 
@@ -457,6 +495,9 @@ export default function DeliverySettingsPage() {
             </div>
           )}
         </Card>
+        <div className="mt-4">
+          <ListCleanup />
+        </div>
       </form>
       <SaveBar always />
       <TestEmail />

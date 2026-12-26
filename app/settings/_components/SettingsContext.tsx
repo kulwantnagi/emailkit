@@ -197,7 +197,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-type TextField = Exclude<SettingsField, 'provider' | 'trackOpens' | 'trackClicks' | 'sendBatchSize' | 'resendWebhookSecret'>;
+type TextField = Exclude<SettingsField, 'provider' | 'trackOpens' | 'trackClicks' | 'sendBatchSize' | 'resendWebhookSecret' | 'cleanupEnabled' | 'cleanupIssues' | 'cleanupDays'>;
 
 /** A text input bound to one setting. Secrets show only how the saved value ends. */
 export function SettingsInput({

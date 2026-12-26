@@ -210,6 +210,14 @@ async function handlePUT(
     await contactIntake.untag(id, removeTagId);
   }
 
+  // Waking a dormant contact by hand restarts the cleanup clock, or the next run would undo it.
+  if (status === 'SUBSCRIBED') {
+    await db.contact.updateMany({
+      where: { id, status: 'DORMANT' },
+      data: { lastChanceSentAt: null, lastEngagedAt: new Date() },
+    });
+  }
+
   // Update base fields if present
   const updated = await db.contact.update({
     where: { id },

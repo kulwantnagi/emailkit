@@ -109,7 +109,7 @@ export function mergeImportedContact(
 
   let status: string;
   if (existing) {
-    const canDowngrade = existing.status === 'SUBSCRIBED' || existing.status === 'PENDING';
+    const canDowngrade = existing.status === 'SUBSCRIBED' || existing.status === 'PENDING' || existing.status === 'DORMANT';
     status = canDowngrade && record.status !== 'SUBSCRIBED' ? record.status : existing.status;
   } else if (suppression) {
     status = suppression === 'BOUNCED' || suppression === 'COMPLAINT' ? 'BOUNCED' : 'UNSUBSCRIBED';

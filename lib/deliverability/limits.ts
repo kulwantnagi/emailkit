@@ -79,4 +79,16 @@ export const SIGNUP_LIMITS = {
   turnstileTimeoutMs: 5000, // longest wait for Cloudflare's siteverify
 } as const;
 
+// Automatic list cleanup.
+export const CLEANUP_DEFAULTS = {
+  issues: 6, // campaigns ignored by a reader who used to engage
+  days: 180, // and at least this long since they last did
+  neverEngaged: { issues: 3, days: 30 }, // for someone who never engaged
+  graceDays: 14, // days to answer the last-chance email
+  maxPerRun: 500, // most contacts one run handles
+  sendsPerTick: 40, // last-chance emails per scheduler tick (a Worker invocation allows 1000 D1 queries)
+  hourUtc: 3, // the daily run starts at this UTC hour
+  maxFailuresInRow: 3, // failed sends after which the run gives up for the day
+} as const;
+
 export const MAX_EMAIL_BYTES = LIMITS.MAX_EMAIL_BYTES;
