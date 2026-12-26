@@ -8,7 +8,7 @@ import { sendingStopped } from './sending-stop';
 
 /**
  * Automatic list cleanup (R4.3): a reader who stopped reading gets one "still want these emails?" email.
- * Without an answer in graceDays they become DORMANT, and get no marketing until they engage or sign up again.
+ * Without the button, an open or a click in graceDays they become DORMANT, and get no marketing until they engage or sign up again.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +95,7 @@ function lastChanceMessage(contactId: string, companyName: string) {
   return {
     subject: `Do you still want emails from ${companyName}?`,
     html: `<div style="max-width: 560px; margin: 0 auto; padding: 32px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155;">
-  <p style="font-size: 15px; line-height: 1.6; margin: 0 0 24px;">You have not opened our emails for a while. If you still want them, press the button below. If you do nothing, we will stop sending them.</p>
+  <p style="font-size: 15px; line-height: 1.6; margin: 0 0 24px;">You have not opened our emails for a while. If you still want them, press the button below. If we see no open or click from you in the next ${CLEANUP_DEFAULTS.graceDays} days, we will stop sending them.</p>
   <p style="margin: 0;"><a href="${escapeHtml(keepUrl(contactId))}" style="display: inline-block; background: #8BE600; color: #0B0B0B; font-weight: 700; font-size: 15px; text-decoration: none; padding: 12px 28px; border-radius: 10px;">Yes, keep sending them</a></p>
 </div>`,
   };
@@ -117,9 +117,11 @@ export async function runCleanup(
   if ((await sendingStopped()).stopped) return { lastChance: 0, dormant: 0, more: true };
   const settings = await db.emailSetting.findUnique({
     where: { id: 'default' },
-    select: { cleanupEnabled: true, cleanupIssues: true, cleanupDays: true, companyName: true, companyAddress: true, fromName: true },
+    select: { cleanupEnabled: true, cleanupIssues: true, cleanupDays: true, companyName: true, companyAddress: true, fromName: true, trackOpens: true, trackClicks: true },
   });
   if (!settings?.cleanupEnabled) return { lastChance: 0, dormant: 0, more: false };
+  // With tracking off nobody is ever seen to read, so there is no evidence to act on.
+  if (!settings.trackOpens && !settings.trackClicks) return { lastChance: 0, dormant: 0, more: false };
 
   const dormant = await makeDormant(now);
   const moreDormant = dormant >= CLEANUP_DEFAULTS.maxPerRun;
@@ -181,11 +183,13 @@ export async function runCleanup(
         await db.contact.update({ where: { id }, data: { lastChanceSentAt: null } });
         return { lastChance, dormant, more: true };
       }
+      // Definitely not sent: they have not been asked.
+      if (result.notSent) await db.contact.update({ where: { id }, data: { lastChanceSentAt: null } });
       console.error(`Last-chance email to contact ${id} failed:`, result.error);
     } catch (error) {
       console.error(`Last-chance email to contact ${id} failed:`, error);
     }
-    // A broken provider must not use up the whole list's one chance.
+    // Stop here for today if the provider keeps failing.
     if (++failuresInRow >= CLEANUP_DEFAULTS.maxFailuresInRow) return { lastChance, dormant, more: false };
   }
 

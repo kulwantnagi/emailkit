@@ -391,8 +391,13 @@ function ListCleanup() {
   return (
     <Card
       title="List cleanup"
-      description={`Readers who stop reading get one email asking if they still want your emails. With no click in ${CLEANUP_DEFAULTS.graceDays} days they become dormant, and get no more marketing until they engage or sign up again.`}
+      description={`Readers who stop reading get one email asking if they still want your emails. With no open or click in ${CLEANUP_DEFAULTS.graceDays} days they become dormant, and get no more marketing until they engage or sign up again.`}
     >
+      {!form.trackOpens && !form.trackClicks && (
+        <p role="status" className="mb-3 text-xs text-amber-700">
+          Open and click tracking are both off, so cleanup does nothing. Turn one on under Settings → Tracking.
+        </p>
+      )}
       <label className="flex items-center gap-2 text-sm text-stone-700">
         <input type="checkbox" checked={form.cleanupEnabled} onChange={(e) => update('cleanupEnabled', e.target.checked)} />
         Clean up the list automatically

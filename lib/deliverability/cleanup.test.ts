@@ -11,6 +11,7 @@ const env = vi.hoisted(() => {
   process.env.DATABASE_URL = `file:${process.env.TMPDIR || '/tmp/'}cleanup-test-${process.pid}-${Date.now()}.db`;
   return { file: process.env.DATABASE_URL.slice('file:'.length) };
 });
+vi.mock('@/lib/auth/server-session', () => ({ getServerSession: async () => ({ user: { id: 'u', role: 'super_admin' } }) }));
 vi.mock('@/lib/http/rate-limit', () => ({
   LIMITS: { preferences: {} },
   clientAddress: () => 'x',
@@ -22,6 +23,7 @@ import { APP_URL } from '@/lib/config/app';
 import { isCold, runCleanup, runDailyCleanup } from './cleanup';
 import { createOutbox, prismaDeliveryLog, recordClick } from '@/lib/email/outbound';
 import { touchContactEngagement } from '@/lib/engagement';
+import { PUT } from '@/app/api/contacts/[id]/route';
 import { signLink } from '@/lib/email/links';
 import { SENDABLE_CONTACT } from '@/lib/segments/audience';
 import { contactIntake } from '@/lib/contacts/intake';
@@ -33,7 +35,7 @@ const ago = (days: number) => new Date(NOW.getTime() - days * DAY);
 const S = { issues: 6, days: 180 };
 
 const sent: Array<{ to: string; subject: string; html: string }> = [];
-let failWith: { error: string; retryable?: boolean } | null = null;
+let failWith: { error: string; retryable?: boolean; notSent?: boolean } | null = null;
 const outbox = createOutbox({
   transport: {
     provider: 'TEST',
@@ -194,13 +196,51 @@ describe.skipIf(!sqlite)('list cleanup on real SQLite', () => {
     expect((await reload(c.id)).status).toBe('DORMANT');
   });
 
-  it("a person's open or click wakes a dormant contact", async () => {
+  it("a click in the contact's own email wakes them; engagement alone never changes status", async () => {
     const c = await contact({ status: 'DORMANT', lastChanceSentAt: ago(20) });
-    const gone = await contact({ status: 'UNSUBSCRIBED' });
     await touchContactEngagement(c.id);
-    await touchContactEngagement(gone.id);
-    expect(await reload(c.id)).toMatchObject({ status: 'SUBSCRIBED', lastChanceSentAt: null });
-    expect((await reload(gone.id)).status).toBe('UNSUBSCRIBED');
+    expect(await reload(c.id)).toMatchObject({ status: 'DORMANT', lastChanceSentAt: ago(20) });
+    for (const status of ['DORMANT', 'UNSUBSCRIBED']) {
+      const who = await contact({ status, lastChanceSentAt: ago(20) });
+      const log = await db.emailLog.create({ data: { toEmail: who.email, subject: 's', contactId: who.id } });
+      await recordClick(log.id);
+      expect((await reload(who.id)).status).toBe(status === 'DORMANT' ? 'SUBSCRIBED' : status);
+      expect((await reload(who.id)).lastChanceSentAt).toBeNull();
+    }
+  });
+
+  it('any change back to subscribed clears the question', async () => {
+    const byAdmin = await contact({ status: 'UNSUBSCRIBED', lastChanceSentAt: ago(20) });
+    await PUT(new NextRequest('https://app.test/x', { method: 'PUT', body: JSON.stringify({ status: 'SUBSCRIBED' }) }), {
+      params: Promise.resolve({ id: byAdmin.id }),
+    });
+    // double opt-in confirm without a form, and a form signup by someone already subscribed
+    const confirmed = await contact({ status: 'PENDING', lastChanceSentAt: ago(20) });
+    await contactIntake.capture({ email: confirmed.email, status: 'SUBSCRIBED' }, { kind: 'API' }, { ignoreSuppression: true });
+    const again = await contact({ lastChanceSentAt: ago(3) });
+    await contactIntake.capture({ email: again.email }, { kind: 'FORM', formId: 'f1' });
+    const edited = await contact({ lastChanceSentAt: ago(3) });
+    await contactIntake.capture({ email: edited.email, firstName: 'N' }, { kind: 'API' });
+    for (const c of [byAdmin, confirmed, again]) expect((await reload(c.id)).lastChanceSentAt).toBeNull();
+    expect((await reload(edited.id)).lastChanceSentAt).toEqual(ago(3));
+  });
+
+  it('does nothing while open and click tracking are both off', async () => {
+    const asked = await contact({ lastChanceSentAt: ago(15) });
+    await contact({}, 3);
+    await db.emailSetting.update({ where: { id: 'default' }, data: { trackOpens: false, trackClicks: false } });
+    expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 0, dormant: 0 });
+    expect((await reload(asked.id)).status).toBe('SUBSCRIBED');
+    await db.emailSetting.update({ where: { id: 'default' }, data: { trackClicks: true } });
+    expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 1, dormant: 1 });
+  });
+
+  it('a send that definitely did not go out is not counted as asked; three in a row end the run', async () => {
+    for (let i = 0; i < 5; i++) await contact({}, 3);
+    failWith = { error: 'bad key', notSent: true };
+    expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 0, more: false });
+    expect(await db.contact.count({ where: { lastChanceSentAt: { not: null } } })).toBe(0);
+    expect(await db.emailLog.count()).toBe(3);
   });
 
   it('a form signup wakes a dormant contact', async () => {
@@ -253,7 +293,7 @@ describe.skipIf(!sqlite)('list cleanup on real SQLite', () => {
     expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 0, more: true });
     expect(await marked()).toBe(0);
 
-    failWith = { error: 'bad key' };
+    failWith = { error: 'timed out' };
     expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 0, more: false });
     expect(await marked()).toBe(3);
   });

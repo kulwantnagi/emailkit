@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * unsubscribe link came out of an email we sent to that address.
  */
 
-type LinkPurpose = 'click' | 'unsubscribe' | 'webhook' | 'confirm' | 'keep';
+type LinkPurpose = 'click' | 'unsubscribe' | 'webhook' | 'confirm' | 'keep' | 'trigger';
 
 function secret(): string {
   const value = process.env.AUTH_SECRET || process.env.NEON_AUTH_COOKIE_SECRET;
@@ -125,13 +125,13 @@ export function trackLinks(templateHtml: string, opts: { baseUrl: string; tracki
 }
 
 /**
- * Signs the unsubscribe links in a finished email. Only a link on this app's own
- * address that unsubscribes the recipient themselves is signed, so an email can
- * never carry a valid signature for somebody else's address.
+ * Signs the unsubscribe links, and link triggers (/l/…?c=), in a finished email. Only a
+ * link on this app's own address that acts for the recipient themselves is signed, so an
+ * email can never carry a valid signature for somebody else.
  */
 export function signUnsubscribeLinks(
   html: string,
-  opts: { baseUrl: string; recipientEmail: string; trackingId?: string }
+  opts: { baseUrl: string; recipientEmail: string; trackingId?: string; contactId?: string | null }
 ): string {
   const recipient = opts.recipientEmail.trim().toLowerCase();
   if (!recipient) return html;
@@ -146,7 +146,20 @@ export function signUnsubscribeLinks(
       } catch {
         return match;
       }
-      if (!isRecipientLink(url) || !sameHost(url, opts.baseUrl) || url.searchParams.has('s')) return match;
+      if (!sameHost(url, opts.baseUrl) || url.searchParams.has('s')) return match;
+
+      const triggerId = /^\/l\/([^/]+)$/.exec(url.pathname)?.[1];
+      if (triggerId) {
+        // A "+" written straight into the query reads back as a space.
+        const who = (url.searchParams.get('c') || '').trim().replace(/ /g, '+').toLowerCase();
+        if (who !== recipient && who !== opts.contactId) return match;
+        const m = opts.trackingId || '';
+        url.searchParams.set('c', who);
+        if (m) url.searchParams.set('m', m);
+        url.searchParams.set('s', signLink('trigger', triggerId, who, m));
+        return `${prefix}${quote}${encodeAttr(url.toString())}${quote}`;
+      }
+      if (!isRecipientLink(url)) return match;
       if ((url.searchParams.get('email') || '').trim().toLowerCase() !== recipient) return match;
 
       // Preference links only need the signature; unsubscribe links also say which email was used.

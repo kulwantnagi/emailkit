@@ -188,7 +188,11 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
           lastName: blankToNull(input.lastName) ?? existing.lastName,
           phone: blankToNull(input.phone) ?? existing.phone,
           status,
-          ...(source.kind === 'FORM' ? { formSignupAt: new Date(), lastChanceSentAt: null } : {}),
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
+          // A new signup, or any change back to subscribed, ends an unanswered cleanup question.
+          ...(source.kind === 'FORM' || (status === 'SUBSCRIBED' && existing.status !== 'SUBSCRIBED')
+            ? { lastChanceSentAt: null }
+            : {}),
         };
         if (input.customFields && Object.keys(input.customFields).length > 0) {
           update.customFields = { ...((existing.customFields as Record<string, any>) || {}), ...input.customFields };
