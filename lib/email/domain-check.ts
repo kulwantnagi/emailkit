@@ -33,18 +33,40 @@ export function domainOf(email: string): string | null {
 const unquote = (value: string) => value.replace(/^"|"$/g, '').replace(/"\s+"/g, '');
 
 /** DNS over HTTPS through Cloudflare's public resolver. The hostname is fixed; only the name queried varies. */
-export const lookupViaDoh: DnsLookup = async (name, type) => {
+async function queryDoh(name: string, type: 'TXT' | 'CNAME' | 'MX' | 'A' | 'AAAA', signal?: AbortSignal): Promise<any> {
   const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
     headers: { accept: 'application/dns-json' },
+    signal,
   });
   if (!res.ok) throw new Error(`DNS lookup failed (${res.status})`);
   const data: any = await res.json();
   // SERVFAIL, REFUSED and the like arrive as HTTP 200 with no answer. Only NOERROR (0) and
   // NXDOMAIN (3) say anything about which records exist.
   if (data.Status !== 0 && data.Status !== 3) throw new Error(`DNS lookup failed (status ${data.Status})`);
+  return data;
+}
+
+export const lookupViaDoh: DnsLookup = async (name, type) => {
+  const data = await queryDoh(name, type);
   const wanted = type === 'TXT' ? 16 : 5;
   return (data.Answer || []).filter((a: any) => a.type === wanted).map((a: any) => unquote(String(a.data)));
 };
+
+/**
+ * Whether a domain has a mail server. A null MX ("0 .") says it takes no mail. With no MX at all,
+ * an address record still receives mail (RFC 5321). Throws when DNS gives no answer either way.
+ */
+export async function lookupMxViaDoh(domain: string, signal?: AbortSignal): Promise<boolean> {
+  const mx = await queryDoh(domain, 'MX', signal);
+  if (mx.Status === 3) return false;
+  const records = (mx.Answer || []).filter((a: any) => a.type === 15);
+  if (records.length > 0) return records.some((a: any) => !/^\d+\s+\.$/.test(String(a.data).trim()));
+  for (const [type, code] of [['A', 1], ['AAAA', 28]] as const) {
+    const data = await queryDoh(domain, type, signal);
+    if ((data.Answer || []).some((a: any) => a.type === code)) return true;
+  }
+  return false;
+}
 
 /** What Amazon SES answered for the sending domain and the account. */
 export interface SesData {

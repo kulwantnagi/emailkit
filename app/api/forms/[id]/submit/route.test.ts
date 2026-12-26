@@ -35,6 +35,7 @@ vi.mock('@/lib/contacts/opt-in', () => ({
 import { POST } from './route';
 import { db } from '@/lib/db';
 import { contactIntake } from '@/lib/contacts/intake';
+import { AddressRejectedError } from '@/lib/deliverability/address-check';
 
 describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
   beforeEach(() => {
@@ -127,5 +128,24 @@ describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
       }),
       { kind: 'FORM', formId: 'form-1' }
     );
+  });
+
+  it('answers 422 with the suggestion when the address is refused', async () => {
+    (db.form.findUnique as any).mockResolvedValue({ id: 'form-1', title: 'T', status: 'ACTIVE', doubleOptIn: false });
+    (contactIntake.capture as any).mockRejectedValueOnce(new AddressRejectedError('typo', 'jane@gmail.com'));
+    const req = new NextRequest('http://localhost/api/forms/form-1/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'jane@gmial.com' }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: 'form-1' }) });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: 'That email address looks mistyped. Did you mean jane@gmail.com?',
+      suggestion: 'jane@gmail.com',
+    });
+    expect(db.formSubmission.create).not.toHaveBeenCalled();
   });
 });

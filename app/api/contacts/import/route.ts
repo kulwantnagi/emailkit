@@ -50,6 +50,7 @@ async function handlePOST(req: NextRequest, _ctx: any, user: RouteUser) {
   const result = await importContactBatch(records, {
     extraTags,
     updateExisting: body.updateExisting !== false,
+    includeRisky: body.includeRisky === true,
     now,
   });
 
@@ -66,6 +67,7 @@ async function handlePOST(req: NextRequest, _ctx: any, user: RouteUser) {
       bounced: result.bounced,
       invalidAddresses: result.invalidAddresses,
       rejected,
+      leftOut: result.leftOut,
     },
   });
 

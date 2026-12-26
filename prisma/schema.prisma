@@ -547,3 +547,14 @@ model PostmasterConnection {
   lastSpamRate  Float?
   lastError     String?
 }
+
+// What DNS and the registry said about a recipient domain (address check, R4.1).
+// hasMx null = not known yet. An answer is reused for LIMITS.ADDRESS.mxCacheDays; errors are not stored.
+model DomainCheck {
+  domain            String    @id
+  hasMx             Boolean?
+  checkedAt         DateTime
+  failedAt          DateTime?
+  registeredAt      DateTime?
+  registryCheckedAt DateTime?
+}

@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { calculateEngagementScore } from '@/lib/engagement';
-import { tagColorFor, type ImportRecord } from '@/lib/contacts/import-mapping';
+import { tagColorFor, type EmailValidation, type ImportRecord } from '@/lib/contacts/import-mapping';
+import { cachedMxLookupMany, checkAddress, validationFor, type AddressVerdict } from '@/lib/deliverability/address-check';
 
 /**
  * Bulk contact import. Each batch costs a fixed seven SQL statements however many rows
@@ -18,6 +19,8 @@ export interface BulkImportOptions {
   extraTags?: string[];
   /** When false, contacts that already exist are left exactly as they are. */
   updateExisting?: boolean;
+  /** Also import new role (info@) and throwaway addresses, marked risky. */
+  includeRisky?: boolean;
   now?: Date;
 }
 
@@ -30,6 +33,8 @@ export interface BulkImportResult {
   invalidAddresses: number;
   tagsCreated: string[];
   tagLinks: number;
+  /** New subscribers not imported, counted by reason: syntax, typo, trap, no_mx, verifier, role, disposable. */
+  leftOut: Record<string, number>;
 }
 
 /** Contact columns read before merging. */
@@ -166,6 +171,28 @@ export function dedupeRecords(records: ImportRecord[]): ImportRecord[] {
   return [...byEmail.values()];
 }
 
+const STRENGTH: Record<EmailValidation, number> = { UNCHECKED: 0, VALID: 1, RISKY: 2, INVALID: 3 };
+
+/** Our own check of each new address, with one MX lookup per distinct domain in the batch. */
+async function checkNewAddresses(emails: string[]): Promise<Map<string, AddressVerdict>> {
+  const domains = new Set<string>();
+  // A first pass with no DNS collects the domains that still need a lookup.
+  for (const email of emails) {
+    await checkAddress(email, {
+      lookupMx: async (domain) => {
+        domains.add(domain);
+        return null;
+      },
+    });
+  }
+  const mx = await cachedMxLookupMany([...domains]);
+  const verdicts = new Map<string, AddressVerdict>();
+  for (const email of emails) {
+    verdicts.set(email, await checkAddress(email, { lookupMx: async (domain) => mx.get(domain) ?? null }));
+  }
+  return verdicts;
+}
+
 const newId = () => crypto.randomUUID().replace(/-/g, '');
 
 const CONTACT_COLUMNS = [
@@ -182,7 +209,7 @@ export async function importContactBatch(input: ImportRecord[], opts: BulkImport
   const extraTags = opts.extraTags ?? [];
   const records = dedupeRecords(input).slice(0, MAX_IMPORT_BATCH);
   const result: BulkImportResult = {
-    created: 0, updated: 0, unchanged: 0, unsubscribed: 0, bounced: 0, invalidAddresses: 0, tagsCreated: [], tagLinks: 0,
+    created: 0, updated: 0, unchanged: 0, unsubscribed: 0, bounced: 0, invalidAddresses: 0, tagsCreated: [], tagLinks: 0, leftOut: {},
   };
   if (records.length === 0) return result;
 
@@ -201,6 +228,9 @@ export async function importContactBatch(input: ImportRecord[], opts: BulkImport
   const existing = new Map(existingRows.map((r) => [r.email, r]));
   const suppressed = new Map(suppressionRows.map((r) => [r.email, r.reason]));
 
+  // Only new addresses are checked: contacts already in the list are updated as before.
+  const verdicts = await checkNewAddresses(records.filter((r) => !existing.has(r.email)).map((r) => r.email));
+
   const rows: ContactRow[] = [];
   const tagLinks: Array<{ e: string; t: string }> = [];
   const newSuppressions: Array<{ id: string; email: string; reason: string; createdAt: string }> = [];
@@ -211,7 +241,28 @@ export async function importContactBatch(input: ImportRecord[], opts: BulkImport
       result.unchanged++;
       continue;
     }
-    const row = mergeImportedContact(rec, prior, suppressed.get(rec.email) ?? null, now, newId);
+    const verdict = verdicts.get(rec.email);
+    // A stronger verdict from a verifier's column in the CSV wins over ours.
+    const ours = verdict ? validationFor(verdict) : 'UNCHECKED';
+    const emailValidation = STRENGTH[ours] > STRENGTH[rec.emailValidation] ? ours : rec.emailValidation;
+    const row = mergeImportedContact({ ...rec, emailValidation }, prior, suppressed.get(rec.email) ?? null, now, newId);
+
+    // Rows that are opted out are kept whatever the address: they are never emailed, and must stay blocked.
+    if (verdict && row.status === 'SUBSCRIBED') {
+      const risky = verdict.reason === 'role' || verdict.reason === 'disposable';
+      const reason =
+        row.emailValidation === 'INVALID'
+          ? verdict.verdict === 'invalid'
+            ? verdict.reason
+            : 'verifier'
+          : risky && !opts.includeRisky
+            ? verdict.reason
+            : null;
+      if (reason) {
+        result.leftOut[reason] = (result.leftOut[reason] ?? 0) + 1;
+        continue;
+      }
+    }
     rows.push(row);
     if (prior) result.updated++;
     else result.created++;

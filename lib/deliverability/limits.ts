@@ -50,6 +50,13 @@ export const LIMITS = {
   SCANNER_WINDOW_MS: 120_000, // opens within this of send are treated as scanners
   FULL_MAILBOX_DAYS: 7, // days a full mailbox is retried before it is a hard bounce
   MAX_EMAIL_BYTES: 100_000, // largest email we will send
+  // Address check at every entry point.
+  ADDRESS: {
+    mxCacheDays: 7, // how long an MX answer is reused
+    mxTimeoutMs: 3000, // longest wait for one domain's DNS records
+    mxConcurrency: 6, // domains looked up at once (a Worker allows 6 open connections)
+    mxBatchBudgetMs: 15_000, // after this, the rest of an import batch is left unchecked
+  },
   // Pre-send checklist.
   PRESEND: {
     subjectMaxChars: 120, // longer subjects get a warning

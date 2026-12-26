@@ -174,6 +174,16 @@ export async function GET(
       border: 1px solid #BBF7D0;
       font-weight: 600;
     }
+    .lw-suggestion {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-weight: 700;
+      color: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
     .lw-feedback.lw-error {
       display: block;
       background: #FEF2F2;
@@ -267,6 +277,20 @@ export async function GET(
         submitBtn.disabled = false;
         feedback.className = "lw-feedback lw-error";
         feedback.textContent = data.error || "Submission failed. Please check your email.";
+        if (data.suggestion) {
+          feedback.textContent = "Did you mean ";
+          var fix = document.createElement("button");
+          fix.type = "button";
+          fix.className = "lw-suggestion";
+          fix.textContent = data.suggestion;
+          fix.addEventListener("click", function() {
+            formElem.querySelector('input[name="email"]').value = data.suggestion;
+            feedback.className = "lw-feedback";
+            feedback.style.display = "none";
+          });
+          feedback.appendChild(fix);
+          feedback.appendChild(document.createTextNode("?"));
+        }
         feedback.style.display = "block";
       }
     })

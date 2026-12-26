@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { contactIntake, normalizeEmail } from '@/lib/contacts/intake';
 import { route } from '@/lib/http/route';
+import { AddressRejectedError } from '@/lib/deliverability/address-check';
 import { clientAddress, LIMITS, rateLimit } from '@/lib/http/rate-limit';
 import { startDoubleOptIn } from '@/lib/contacts/opt-in';
 import { APP_URL } from '@/lib/config/app';
@@ -155,6 +156,12 @@ async function handlePOST(
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
+    if (error instanceof AddressRejectedError) {
+      return NextResponse.json(
+        { success: false, error: error.message, suggestion: error.suggestion },
+        { status: 422, headers: CORS_HEADERS }
+      );
+    }
     console.error('Form submission error:', error);
     return NextResponse.json(
       { success: false, error: error.message || 'Submission failed' },

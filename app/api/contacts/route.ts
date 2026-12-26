@@ -4,6 +4,7 @@ import { contactIntake, normalizeEmail } from '@/lib/contacts/intake';
 import { buildSegmentWhereClause } from '@/lib/segments/resolver';
 import { Prisma } from '@prisma/client';
 import { route } from '@/lib/http/route';
+import { AddressRejectedError } from '@/lib/deliverability/address-check';
 import { anonymizeContactLogs, rememberOptOuts } from '@/lib/contacts/deletion';
 
 async function handleGET(req: NextRequest) {
@@ -134,20 +135,24 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'A valid email is required' }, { status: 400 });
   }
 
-  const { contact } = await contactIntake.capture(
-    {
-      email,
-      firstName,
-      lastName,
-      phone,
-      status,
-      tagNames: Array.isArray(tags) ? tags : [],
-      tagIds: Array.isArray(tagIds) ? tagIds : [],
-    },
-    { kind: 'API' }
-  );
-
-  return NextResponse.json({ success: true, data: contact });
+  try {
+    const { contact } = await contactIntake.capture(
+      {
+        email,
+        firstName,
+        lastName,
+        phone,
+        status,
+        tagNames: Array.isArray(tags) ? tags : [],
+        tagIds: Array.isArray(tagIds) ? tagIds : [],
+      },
+      { kind: 'API' }
+    );
+    return NextResponse.json({ success: true, data: contact });
+  } catch (error) {
+    if (!(error instanceof AddressRejectedError)) throw error;
+    return NextResponse.json({ success: false, error: error.message, suggestion: error.suggestion }, { status: 422 });
+  }
 }
 
 async function handleDELETE(req: NextRequest) {
