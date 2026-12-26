@@ -14,6 +14,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 - **Multi-Provider Delivery**: Amazon SES, Resend, and Brevo with encrypted credential storage (`VAULT_KEY`), open/click tracking, bounce/complaint webhooks, and one-click unsubscribe (`RFC 8058`).
 - **Team & RBAC**: Super Admin, Admin, Editor, and Viewer roles with email invitations and audit logging.
 - **Sending well**: campaigns pause themselves on high bounce, complaint or unsubscribe rates, all sending stops when the last 7 days look bad, throttled sends are retried, the SES batch size follows your account's limits, and admins get alerts. See [Sending well](#sending-well).
+- **Pre-send review**: every campaign and resend is checked before it goes out. An email Gmail would clip, an empty subject, an unknown merge field or a domain without DMARC is refused; weaker problems are shown as warnings in the composer. For Amazon SES, Settings → Domain reads DKIM, MAIL FROM, sandbox and account status straight from SES. See [Pre-send checks](#sending-well).
 - **Honest measurement**: opens and clicks by security scanners are left out, delivered, delayed and refused events are recorded, every bounce gets a plain reason, spam and blocklist refusals are counted apart from bounces (without suppressing the address), and each campaign's results are split by inbox provider (Gmail, Outlook, Yahoo, iCloud). Gmail's own spam rate is read daily from Google Postmaster Tools, and admins are alerted when refusals name a blocklist.
 
 ---
@@ -37,7 +38,11 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Sending stop (last 7 days).** Every 10 minutes the whole installation is judged over the last 7 days. Above 5% hard bounces (with at least 10) or 0.3% complaints (with at least 3), marketing sending stops: no campaign starts or continues, and sending a new campaign or a resend is refused. Opt-in confirmations, password resets, team invites and alerts still go out. The stop stays on until an admin or super admin presses **Lift the stop** in Settings → Delivery. Emails sent before the lift no longer count toward the next check.
 
-**Pre-send checks.** Before a campaign or resend is sent or scheduled, EmailKit checks it. These block the send: an email over 100 KB (Gmail cuts it off), an empty subject, a merge field no contact has, and a From domain with no DMARC record. The rest only warn: SPF or DKIM not set up, a subject over 120 characters, no preview text, mostly images, shortened or `http://` links, and `{{…}}` text that is not a field name. A failed DNS lookup or contact read never blocks a send.
+**Pre-send checks.** Before a campaign or resend is sent or scheduled, EmailKit checks it. These block the send: an email over 100 KB (Gmail cuts it off), an empty subject, a merge field no contact has, and a From domain with no DMARC record. The rest only warn: SPF or DKIM not set up, a subject over 120 characters, no preview text, mostly images, shortened or `http://` links, and `{{…}}` text that is not a field name. A failed DNS lookup or contact read never blocks a send. The composer shows the list as you write and keeps **Send** disabled while a blocking check fails; the server checks again what it actually sends. A merge field counts as known when it is a built-in field or a custom field found on your newest 5,000 contacts; on a larger list an unknown field only warns.
+
+**Preview text.** The preview text you set on a campaign or sequence email is sent as hidden text at the top of the email, so inbox apps show it next to the subject.
+
+**Domain check (Settings → Domain).** SPF, DKIM and DMARC are looked up in DNS; a temporary DNS error shows as "couldn't check", and a subdomain without its own DMARC record is checked against each parent (so `news.brand.co.uk` finds `brand.co.uk`). With Amazon SES the card also reads the identity and the account from SES: DKIM status (and whether signing is on), whether a custom MAIL FROM domain is set up (without one, SPF does not align for DMARC), and whether the account is in the sandbox, under review, or paused. This needs `ses:GetEmailIdentity` and `ses:GetAccount`; if SES refuses, the card names the missing permission.
 
 **Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
 
@@ -226,9 +231,7 @@ If you upgrade with `npx prisma db push` instead, it adds the columns and the ta
 UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "sendBatchSize" = 40;
 ```
 
-**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40), and `ses:GetEmailIdentity` so Settings → Domain can check your domain's DKIM and MAIL FROM in SES. To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
-
-**Release note: DMARC is now required.** A campaign or resend from a domain with no DMARC record is refused. Before upgrading, add a TXT record at `_dmarc.yourdomain.com`; `v=DMARC1; p=none` is enough. Settings → Domain shows what EmailKit finds.
+**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40). To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
 ### Honest measurement (migrations 0017 to 0020)
 
@@ -260,6 +263,16 @@ npx wrangler d1 execute emailkit-d1 --remote --file 0019-step1.sql
 npx wrangler d1 execute emailkit-d1 --remote --file 0019-step2.sql
 ```
 Each statement either finishes or changes nothing, so a step that timed out can be run again. Run Step 2 only after Step 1 has finished, and only once: run again on finished rows it would turn every provider into "other" (if that happens, run Step 1 and then Step 2 again).
+
+### Pre-send review (no migrations)
+
+This release changes no tables. Build and deploy as usual.
+
+**Release note: DMARC is now required.** A campaign or resend from a domain with no DMARC record is refused. Before upgrading, add a TXT record at `_dmarc.yourdomain.com`; `v=DMARC1; p=none` is enough. Settings → Domain shows what EmailKit finds.
+
+**Release note: new SES permission.** Add `ses:GetEmailIdentity` next to `ses:GetAccount` in the IAM user's policy so Settings → Domain can read DKIM, MAIL FROM and account status from SES. A policy with `ses:*` (such as `AmazonSESFullAccess`) already covers both.
+
+**Release note: preview text now reaches the inbox.** Campaigns and sequence emails that already have preview text start sending it with this release. Check old sequence emails whose preview text was written but never seen.
 
 ---
 
