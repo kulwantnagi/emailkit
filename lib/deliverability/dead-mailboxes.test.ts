@@ -57,59 +57,102 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
 
   it('full for 7 days with nothing delivered retires the contact', async () => {
     const dead = await contact();
-    const recent = await contact();
+    const close = await contact();
     const dormant = await contact(undefined, 'DORMANT');
     const gone = await contact(undefined, 'UNSUBSCRIBED');
-    await full(dead.email, 7);
-    await full(dead.email, 1);
-    await full(recent.email, 6);
-    await full(dormant.email, 8);
-    await full(gone.email, 8);
+    for (const c of [dead, dormant, gone]) {
+      await full(c.email, 9);
+      await full(c.email, 2);
+    }
+    await full(close.email, 7);
+    await full(close.email, 1); // only 6 days apart
 
     expect(await sweepFullMailboxes(NOW)).toBe(3);
     expect(await statusOf(dead.email)).toBe('BOUNCED');
     expect(await statusOf(dormant.email)).toBe('BOUNCED');
-    expect(await statusOf(recent.email)).toBe('SUBSCRIBED');
+    expect(await statusOf(close.email)).toBe('SUBSCRIBED');
     expect(await statusOf(gone.email)).toBe('UNSUBSCRIBED');
     expect(await suppression(dead.email)).toBe('BOUNCED');
     expect(await suppression(gone.email)).toBe('BOUNCED');
-    expect(await suppression(recent.email)).toBeNull();
+    expect(await suppression(close.email)).toBeNull();
     // Already retired: not found again.
     expect(await sweepFullMailboxes(NOW)).toBe(0);
   });
 
-  it('a delivery since saves it', async () => {
-    const saved = await contact();
-    await full(saved.email, 10);
-    await log(saved.email, { deliveredAt: ago(2), createdAt: ago(2) });
-    // Full again after that delivery: the 7 days start over.
-    await full(saved.email, 1);
-    // A delivery before the mailbox filled up says nothing.
+  it('one bounce is not enough where no delivery is ever reported', async () => {
+    const once = await contact();
+    await full(once.email, 20);
+    expect(await db.emailLog.count({ where: { deliveredAt: { not: null } } })).toBe(0);
+    expect(await sweepFullMailboxes(NOW)).toBe(0);
+    await full(once.email, 13);
+    expect(await sweepFullMailboxes(NOW)).toBe(1);
+  });
+
+  it('a delivery, an open or a click since saves it', async () => {
+    const proofs = ['deliveredAt', 'openedAt', 'clickedAt'];
+    for (const proof of proofs) {
+      const c = await contact(`${proof.toLowerCase()}@x.co`);
+      await full(c.email, 20);
+      await log(c.email, { [proof]: ago(15), createdAt: ago(16) });
+      await full(c.email, 9);
+    }
+    // Proof after the second bounce counts too.
+    const late = await contact();
+    await full(late.email, 12);
+    await full(late.email, 3);
+    await log(late.email, { openedAt: ago(1), createdAt: ago(5) });
+    // A scanner's open is no proof, and neither is mail that arrived before the mailbox filled up.
     const dead = await contact();
-    await log(dead.email, { deliveredAt: ago(20), createdAt: ago(20) });
+    await log(dead.email, { deliveredAt: ago(25), createdAt: ago(25) });
+    await full(dead.email, 20);
+    await log(dead.email, { machineOpenAt: ago(15), createdAt: ago(16) });
     await full(dead.email, 9);
 
     expect(await sweepFullMailboxes(NOW)).toBe(1);
-    expect(await statusOf(saved.email)).toBe('SUBSCRIBED');
     expect(await statusOf(dead.email)).toBe('BOUNCED');
+    expect(await statusOf(late.email)).toBe('SUBSCRIBED');
+    for (const proof of proofs) expect(await statusOf(`${proof.toLowerCase()}@x.co`)).toBe('SUBSCRIBED');
+  });
+
+  it('ignores a bounce older than 30 days', async () => {
+    const c = await contact();
+    await full(c.email, 31);
+    await full(c.email, 2);
+    // Also a row from before softBouncedAt, which only has its send time.
+    await log(c.email, { bounceKind: 'mailbox_full', createdAt: ago(200) });
+    expect(await sweepFullMailboxes(NOW)).toBe(0);
+  });
+
+  it('a lifted suppression is not undone by the old bounces', async () => {
+    const c = await contact();
+    await full(c.email, 45);
+    await full(c.email, 35);
+    expect(await sweepFullMailboxes(ago(34))).toBe(1);
+    // An admin lifts it and subscribes them again.
+    await db.suppression.delete({ where: { email: c.email } });
+    await db.contact.update({ where: { email: c.email }, data: { status: 'SUBSCRIBED' } });
+    expect(await sweepFullMailboxes(NOW)).toBe(0);
+    expect(await statusOf(c.email)).toBe('SUBSCRIBED');
   });
 
   it('counts from when the bounce was reported, not when the email was sent', async () => {
     const c = await contact();
-    await log(c.email, { messageId: 'm1', createdAt: ago(9) });
+    await full(c.email, 12);
+    await log(c.email, { messageId: 'm1', createdAt: ago(11) });
+    const report = { email: c.email, kind: 'soft_bounce' as const, reason: '452 4.2.2 mailbox full', messageId: 'm1' };
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(ago(6));
-      await recordDeliveryEvent({ email: c.email, kind: 'soft_bounce', reason: '452 4.2.2 mailbox full', messageId: 'm1' });
+      await recordDeliveryEvent(report);
       // The same report again does not restart the clock.
       vi.setSystemTime(ago(1));
-      await recordDeliveryEvent({ email: c.email, kind: 'soft_bounce', reason: '452 4.2.2 mailbox full', messageId: 'm1' });
+      await recordDeliveryEvent(report);
     } finally {
       vi.useRealTimers();
     }
-    expect((await db.emailLog.findFirstOrThrow()).softBouncedAt).toEqual(ago(6));
+    expect((await db.emailLog.findFirstOrThrow({ where: { messageId: 'm1' } })).softBouncedAt).toEqual(ago(6));
+    // 12 and 6 days ago are only 6 days apart, though the email was sent 11 days ago.
     expect(await sweepFullMailboxes(NOW)).toBe(0);
-    expect(await sweepFullMailboxes(later(DAY))).toBe(1);
   });
 
   it('an abandoned soft bounce retires at once, but leaves an unsubscriber unsubscribed', async () => {
@@ -126,7 +169,8 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
 
   it('the daily sweep runs once a day', async () => {
     const c = await contact();
-    await full(c.email, 8);
+    await full(c.email, 9);
+    await full(c.email, 1);
     expect(await runDailySweep(NOW)).toBe(1);
     expect((await db.emailSetting.findFirstOrThrow()).fullMailboxSweptOn).toBe('2026-12-27');
     expect(await runDailySweep(later(HOUR))).toBeNull();
@@ -214,6 +258,17 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
     expect(await check('d0.test')).toMatchObject({ hasMx: true, failedAt: null });
     expect((await recheckDomains(later(14 * DAY), down)).dead).toBe(0);
     expect(await statusOf('a@d0.test')).toBe('SUBSCRIBED');
+  });
+
+  it('never looks up or retires a domain that is not a plain ASCII domain', async () => {
+    await domains(5);
+    const odd = ['a@m\u00fcnchen.de', 'a@bad_host.com', 'a@nodot', 'a@good.com@x', 'a@-x.com'];
+    for (const email of odd) await contact(email);
+    const down = vi.fn(async (d: string) => !/^d\d\.test$/.test(d) ? false : true);
+    expect(await recheckDomains(NOW, down)).toEqual({ checked: 5, dead: 0, aborted: false });
+    await recheckDomains(later(7 * DAY), down);
+    expect(down.mock.calls.map(([d]) => d).every((d) => /^d\d\.test$/.test(d))).toBe(true);
+    for (const email of odd) expect(await statusOf(email)).toBe('SUBSCRIBED');
   });
 
   it('the weekly recheck runs on Sunday from 04:00, 200 domains a tick, once', async () => {

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { markBounced } from '@/lib/email/bounces';
-import { lookupMxViaDoh } from '@/lib/email/domain-check';
+import { domainOf, lookupMxViaDoh } from '@/lib/email/domain-check';
 import { ms } from './cleanup';
 import { inboxProviderOf } from './inbox-provider';
 import { LIMITS } from './limits';
@@ -22,27 +22,30 @@ const freshLookup: LookupMx = (domain) => lookupMxViaDoh(domain, AbortSignal.tim
 // When a full-mailbox bounce was reported. Rows from before softBouncedAt only have the send time.
 const FULL_AT = `COALESCE(${ms('l."softBouncedAt"')}, ${ms('l."bouncedAt"')}, ${ms('l."createdAt"')})`;
 
+// Anything showing mail reached the mailbox. openedAt and clickedAt are a person's: scanners are kept apart.
+const PROOF = ['deliveredAt', 'openedAt', 'clickedAt'].map((c) => `${ms(`d."${c}"`)} > ${FULL_AT}`).join(' OR ');
+
 /**
- * Addresses whose mailbox has been full for FULL_MAILBOX_DAYS with nothing delivered since. The days
- * count from the first full bounce after the latest delivery. Retired addresses are not found again.
+ * Addresses with two full-mailbox bounces at least FULL_MAILBOX_DAYS apart and no delivery, open or click
+ * since the first. Delivery events are optional, so one bounce and silence proves nothing. Bounces older
+ * than SOFT_BOUNCE_WINDOW_DAYS are not counted, so an old one cannot undo a lifted suppression.
+ * Retired addresses are not found again.
  */
 const FULL_SQL = `
   SELECT l."toEmail" AS "email" FROM "EmailLog" l
-  WHERE l."bounceKind" = 'mailbox_full'
+  WHERE l."bounceKind" = 'mailbox_full' AND ${FULL_AT} >= ?
     AND NOT EXISTS (SELECT 1 FROM "Suppression" s WHERE s."email" = l."toEmail" AND s."reason" IN ('BOUNCED', 'COMPLAINT'))
-    AND NOT EXISTS (
-      SELECT 1 FROM "EmailLog" d
-      WHERE d."toEmail" = l."toEmail" AND d."deliveredAt" IS NOT NULL AND ${ms('d."deliveredAt"')} > ${FULL_AT}
-    )
+    AND NOT EXISTS (SELECT 1 FROM "EmailLog" d WHERE d."toEmail" = l."toEmail" AND (${PROOF}))
   GROUP BY l."toEmail"
-  HAVING MIN(${FULL_AT}) <= ?
+  HAVING MAX(${FULL_AT}) - MIN(${FULL_AT}) >= ?
   LIMIT ?`;
 
 /** At most sweepPerRun addresses. Returns how many were retired. */
 export async function sweepFullMailboxes(now: Date): Promise<number> {
   const rows = await db.$queryRawUnsafe<Array<{ email: string }>>(
     FULL_SQL,
-    now.getTime() - LIMITS.FULL_MAILBOX_DAYS * 24 * HOUR_MS,
+    now.getTime() - LIMITS.SOFT_BOUNCE_WINDOW_DAYS * 24 * HOUR_MS,
+    LIMITS.FULL_MAILBOX_DAYS * 24 * HOUR_MS,
     LIMITS.DEAD.sweepPerRun
   );
   for (const { email } of rows) await markBounced(email, RETIRE);
@@ -56,8 +59,7 @@ const DUE_SQL = `
   ) d
   LEFT JOIN "DomainCheck" k ON k."domain" = d."domain"
   WHERE k."domain" IS NULL OR ${ms('k."checkedAt"')} < ?
-  ORDER BY k."domain" IS NOT NULL, ${ms('k."checkedAt"')}, d."domain"
-  LIMIT ?`;
+  ORDER BY k."domain" IS NOT NULL, ${ms('k."checkedAt"')}, d."domain"`;
 
 // D1 allows 100 bound values per query.
 const chunks = <T>(items: T[], size: number): T[][] =>
@@ -98,8 +100,13 @@ export interface RecheckResult {
  */
 export async function recheckDomains(now: Date, lookupMx: LookupMx = freshLookup, since: Date = now): Promise<RecheckResult> {
   const { domainsPerRun, failureGapHours, abortShare } = LIMITS.DEAD;
-  const due = await db.$queryRawUnsafe<Array<{ domain: string }>>(DUE_SQL, since.getTime(), domainsPerRun);
-  const domains = due.map((row) => row.domain);
+  const due = await db.$queryRawUnsafe<Array<{ domain: string }>>(DUE_SQL, since.getTime());
+  // A malformed or non-ASCII domain can answer "no such domain" though mail to it works, so it is never
+  // judged. Filtered before the cap, or such domains would stay due and fill every batch.
+  const domains = due
+    .map((row) => row.domain)
+    .filter((domain) => domainOf(`x@${domain}`) === domain)
+    .slice(0, domainsPerRun);
 
   const answers = new Map<string, boolean | null>();
   const queue = [...domains];

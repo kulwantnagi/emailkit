@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { LIMITS } from '@/lib/deliverability/limits';
 import { suppress } from '@/lib/contacts/suppression';
 import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
 import { checkBlocklist } from '@/lib/deliverability/blocklist';
@@ -166,7 +167,7 @@ export function isSnsUrl(value: unknown): boolean {
 
 /** Different emails that must soft-bounce, within the window, before the address is given up on. */
 export const SOFT_BOUNCE_LIMIT = 3;
-export const SOFT_BOUNCE_WINDOW_DAYS = 30;
+export const SOFT_BOUNCE_WINDOW_DAYS = LIMITS.SOFT_BOUNCE_WINDOW_DAYS;
 const SOFT_BOUNCE_NOTE = 'Soft bounce';
 
 export function softBounceLimitReached(recentSoftBounces: number): boolean {

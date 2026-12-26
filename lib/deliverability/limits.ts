@@ -49,6 +49,7 @@ export const LIMITS = {
   },
   SCANNER_WINDOW_MS: 120_000, // opens within this of send are treated as scanners
   FULL_MAILBOX_DAYS: 7, // days a full mailbox is retried before it is a hard bounce
+  SOFT_BOUNCE_WINDOW_DAYS: 30, // soft bounces and spam refusals older than this no longer count
   // Retiring dead mailboxes and domains.
   DEAD: {
     sweepPerRun: 200, // full mailboxes retired per scheduler tick

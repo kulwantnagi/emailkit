@@ -18,19 +18,6 @@ export async function runScheduledWork(now: Date = new Date()) {
   } catch (error) {
     console.error('List cleanup failed:', error);
   }
-  // Full mailboxes once a day; domains that lost their mail server on Sundays. Must never break the tick.
-  try {
-    const { runDailySweep } = await import('@/lib/deliverability/dead-mailboxes');
-    await runDailySweep(now);
-  } catch (error) {
-    console.error('Full mailbox sweep failed:', error);
-  }
-  try {
-    const { runWeeklyRecheck } = await import('@/lib/deliverability/dead-mailboxes');
-    await runWeeklyRecheck(now);
-  } catch (error) {
-    console.error('Domain recheck failed:', error);
-  }
   // Confirmations held while a form was paused, a batch per tick. Must never break the tick.
   try {
     const { sendHeldConfirmations } = await import('@/lib/deliverability/signup-health');
@@ -84,6 +71,20 @@ export async function runScheduledWork(now: Date = new Date()) {
     } catch (error) {
       console.error('Confirmation rate check failed:', error);
     }
+  }
+  // Full mailboxes once a day; domains that lost their mail server on Sundays. Last, so their many queries and lookups
+  // cannot use up a Worker's allowance before the steps above. Must never break the tick.
+  try {
+    const { runDailySweep } = await import('@/lib/deliverability/dead-mailboxes');
+    await runDailySweep(now);
+  } catch (error) {
+    console.error('Full mailbox sweep failed:', error);
+  }
+  try {
+    const { runWeeklyRecheck } = await import('@/lib/deliverability/dead-mailboxes');
+    await runWeeklyRecheck(now);
+  } catch (error) {
+    console.error('Domain recheck failed:', error);
   }
   return { at: now.toISOString(), sequences, workflows, campaigns };
 }
