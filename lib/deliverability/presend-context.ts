@@ -82,7 +82,7 @@ async function renderAsSent(draft: PresendDraft, settings: EmailSettings): Promi
     settings.trackClicks === false
       ? draft.html
       : trackLinks(draft.html, { baseUrl: APP_URL, trackingId: SAMPLE_TRACKING_ID });
-  const rendered = renderForRecipient({ subject: draft.subject, html }, SAMPLE_RECIPIENT, {
+  const rendered = renderForRecipient({ subject: draft.subject, html, previewText: draft.previewText }, SAMPLE_RECIPIENT, {
     trackingId: SAMPLE_TRACKING_ID,
     baseUrl: APP_URL,
     trackOpens: settings.trackOpens !== false,

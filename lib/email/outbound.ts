@@ -30,6 +30,8 @@ export interface OutboundRecipient extends MergeContext {
 export interface OutboundMessage {
   subject: string;
   html: string;
+  /** Shown by inboxes beside the subject; hidden in the email. */
+  previewText?: string | null;
   fromName?: string | null;
   fromEmail?: string | null;
 }

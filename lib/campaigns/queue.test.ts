@@ -73,6 +73,21 @@ beforeEach(() => {
   outbox.deliver.mockResolvedValue({ ok: true });
 });
 
+describe('processCampaign message', () => {
+  it('sends the campaign preview text', async () => {
+    mocked.broadcast.findUnique.mockImplementation(async () => ({
+      id: 'b1', subject: 's', previewText: 'Peek', htmlContent: 'h', senderName: null, senderEmail: null,
+      audienceType: 'ALL', targetTags: '[]', segmentId: null, filterConfig: null, isResend: false, resendParentId: null,
+      ...row,
+    }));
+    mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 1));
+
+    await processCampaign('b1', budget(), outbox);
+
+    expect(outbox.deliver.mock.calls[0][1]).toMatchObject({ previewText: 'Peek' });
+  });
+});
+
 describe('processCampaign health check', () => {
   it('checks before each page and stops sending once the campaign is paused', async () => {
     mocked.contact.findMany.mockResolvedValueOnce(contacts(1, 25)).mockResolvedValue(contacts(26, 25));

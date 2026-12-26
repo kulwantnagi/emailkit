@@ -131,3 +131,11 @@ describe('Outbound Email module', () => {
     expect(logs.get(res.trackingId)).toEqual({ origin: sequence, contactId: 'c1', status: 'FAILED', error: 'boom' });
   });
 });
+
+describe('preview text', () => {
+  it('goes out as a hidden preheader', async () => {
+    const { outbox, sent } = memoryOutbox();
+    await outbox.deliver(alex, { subject: 's', html: '<p>x</p>', previewText: 'For {{firstName}}' }, sequence);
+    expect(sent[0].html).toContain('mso-hide:all">For Alex');
+  });
+});

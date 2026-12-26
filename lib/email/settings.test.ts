@@ -1,3 +1,4 @@
+import { htmlToText } from './plain-text';
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_SETTINGS,
@@ -150,5 +151,23 @@ describe('header logo in emails', () => {
       headerLogo: { ...logo, alt: '{{firstName}}' },
     });
     expect(html).toContain('alt="{{firstName}}"');
+  });
+});
+
+describe('preheader', () => {
+  const opts = { trackingId: 't', baseUrl: 'https://mail.test', trackOpens: false, headerLogo: { src: 'https://x.co/l.png', alt: 'L', width: 100 } };
+  const render = (previewText?: string | null) =>
+    renderForRecipient({ subject: 's', html: '<html><body><p>Hi</p></body></html>', previewText }, { email: 'a@b.co', firstName: '<Ana>' }, opts).html;
+
+  it('is hidden first in the body, merged and escaped once', () => {
+    const html = render('News for {{firstName}} & "friends"');
+    expect(html).toContain(
+      '<body><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">News for &lt;Ana&gt; &amp; &quot;friends&quot;&#847;&zwnj;&nbsp;'
+    );
+    expect(htmlToText(html)).not.toContain('News for');
+  });
+
+  it('is left out without preview text', () => {
+    for (const previewText of [undefined, null, '', '  ']) expect(render(previewText)).not.toContain('mso-hide');
   });
 });

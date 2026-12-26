@@ -176,6 +176,7 @@ export async function processCampaign(
   const message = {
     subject: broadcast.subject,
     html: broadcast.htmlContent,
+    previewText: broadcast.previewText,
     fromName: broadcast.senderName,
     fromEmail: broadcast.senderEmail,
   };

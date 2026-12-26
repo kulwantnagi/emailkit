@@ -58,9 +58,17 @@ function insertBeforeBodyClose(html: string, fragment: string): string {
   return idx === -1 ? html + fragment : html.slice(0, idx) + fragment + html.slice(idx);
 }
 
+// Invisible characters that stop an inbox filling the rest of its preview line with body text.
+const PREHEADER_PADDING = '&#847;&zwnj;&nbsp;'.repeat(100);
+
+/** The preview text an inbox shows beside the subject, hidden in the email itself. */
+function preheaderBlock(text: string): string {
+  return `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(text)}${PREHEADER_PADDING}</div>`;
+}
+
 /** Pure rendering step: what a given recipient actually receives. */
 export function renderForRecipient(
-  message: { subject: string; html: string },
+  message: { subject: string; html: string; previewText?: string | null },
   recipient: MergeContext,
   opts: { trackingId: string; baseUrl: string; trackOpens: boolean; senderAddress?: string; headerLogo?: HeaderLogo }
 ): { subject: string; html: string } {
@@ -74,6 +82,11 @@ export function renderForRecipient(
   // Added after merge fields so an address can never be read as one.
   if (opts.headerLogo) {
     html = insertAfterBodyOpen(html, headerLogoBlock(opts.headerLogo));
+  }
+  // Inserted after the logo so that it ends up above it, first in the body.
+  const previewText = applyMergeFields(message.previewText || '', recipient).trim();
+  if (previewText) {
+    html = insertAfterBodyOpen(html, preheaderBlock(previewText));
   }
   if (opts.senderAddress) {
     html = insertBeforeBodyClose(html, senderAddressBlock(opts.senderAddress));

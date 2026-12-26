@@ -67,4 +67,9 @@ describe('checkDraft', () => {
     checkSenderDomain.mockResolvedValue([]);
     expect(await ids({ html: `<p>${'a'.repeat(99_900)}</p>` })).toEqual(['size']);
   });
+
+  it('counts the preheader in the size', async () => {
+    checkSenderDomain.mockResolvedValue([]);
+    expect(await ids({ previewText: 'a'.repeat(100_000) })).toEqual(['size']);
+  });
 });
