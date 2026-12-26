@@ -37,6 +37,8 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Sending stop (last 7 days).** Every 10 minutes the whole installation is judged over the last 7 days. Above 5% hard bounces (with at least 10) or 0.3% complaints (with at least 3), marketing sending stops: no campaign starts or continues, and sending a new campaign or a resend is refused. Opt-in confirmations, password resets, team invites and alerts still go out. The stop stays on until an admin or super admin presses **Lift the stop** in Settings → Delivery. Emails sent before the lift no longer count toward the next check.
 
+**Pre-send checks.** Before a campaign or resend is sent or scheduled, EmailKit checks it. These block the send: an email over 100 KB (Gmail cuts it off), an empty subject, a merge field no contact has, and a From domain with no DMARC record. The rest only warn: SPF or DKIM not set up, a subject over 120 characters, no preview text, mostly images, shortened or `http://` links, and `{{…}}` text that is not a field name. A failed DNS lookup or contact read never blocks a send.
+
 **Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
 
 **Feedback-ID and List-Id.** Campaign, sequence and workflow emails carry a `List-Id` naming your company and instance, and a `Feedback-ID` naming the campaign, sequence or workflow, so Google Postmaster Tools can break complaints down by it. Amazon SES writes its own `Feedback-ID`, so sends through the SES API carry only `List-Id` ([AWS note](https://aws.amazon.com/about-aws/whats-new/2024/06/amazon-ses-custom-values-feedback-header/)).
@@ -225,6 +227,8 @@ UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "send
 ```
 
 **Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40), and `ses:GetEmailIdentity` so Settings → Delivery can check your domain's DKIM and MAIL FROM in SES. To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
+
+**Release note: DMARC is now required.** A campaign or resend from a domain with no DMARC record is refused. Before upgrading, add a TXT record at `_dmarc.yourdomain.com`; `v=DMARC1; p=none` is enough. Settings → Domain shows what EmailKit finds.
 
 ### Honest measurement (migrations 0017 to 0020)
 
