@@ -63,6 +63,7 @@ model Contact {
   formSignupAt    DateTime? // latest signup through a form
   optInHeldAt     DateTime? // confirmation email not sent because the form was on hold; cleared once handled
   optInHeldAttempts Int     @default(0) // unexplained rejections of the held confirmation
+  optInHeldDeferrals Int    @default(0) // temporary rejections of the held confirmation that concern this recipient
   lastChanceSentAt DateTime? // when the "still want these emails?" email was sent; cleared when they respond
   customFields    Json?        @default("{}")
   engagementScore Int          @default(3) // 1 to 5 stars

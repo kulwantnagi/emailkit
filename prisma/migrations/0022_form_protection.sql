@@ -7,4 +7,5 @@ ALTER TABLE "Form" ADD COLUMN "emailsReleasedAt" DATETIME;
 ALTER TABLE "Contact" ADD COLUMN "formSignupAt" DATETIME;
 ALTER TABLE "Contact" ADD COLUMN "optInHeldAt" DATETIME;
 ALTER TABLE "Contact" ADD COLUMN "optInHeldAttempts" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Contact" ADD COLUMN "optInHeldDeferrals" INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX "Contact_optInHeldAt_idx" ON "Contact"("optInHeldAt");

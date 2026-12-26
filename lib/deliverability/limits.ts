@@ -76,6 +76,7 @@ export const SIGNUP_LIMITS = {
   minConfirmRate: 0.05, // alert below this
   releaseBatch: 40, // held confirmations sent per tick after a release
   maxHeldAttempts: 3, // unexplained rejections before a held confirmation is given up
+  heldTemporaryAttempts: 10, // deferrals of one recipient (greylisted, mailbox full) before it is given up
   turnstileTimeoutMs: 5000, // longest wait for Cloudflare's siteverify
 } as const;
 

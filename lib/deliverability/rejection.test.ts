@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyRejection } from './rejection';
+import { classifyRejection, deferralScope } from './rejection';
 
 const kind = (status: number | undefined, error: string, errorType?: string) =>
   classifyRejection({ status, error, errorType }, 'reader@acme.com');
@@ -62,5 +62,52 @@ describe('classifyRejection', () => {
     [undefined, rcpt('550 Requested action not taken'), undefined],
   ])('%s %s is unknown', (status, error, type) => {
     expect(kind(status, error, type)).toBe('unknown');
+  });
+
+  it('reads an enhanced code after a multiline reply code', () => {
+    expect(kind(undefined, rcpt('550-5.1.1 The email account that you tried to reach does not exist'))).toBe('recipient');
+    expect(kind(undefined, rcpt('450-4.2.1 The user you are trying to contact is receiving mail too quickly'))).toBe('temporary');
+  });
+
+  // Codes inside an IP address or a link are not SMTP status codes.
+  it.each([
+    [rcpt('550 Rejected by host 10.5.1.2')],
+    ['Message failed: 550 See https://help.example.com/5.1.1'],
+    ['Message failed: 550 host 5.1.1.4 said no'],
+    [rcpt('550 Rejected by 10.5.7.1')],
+    ['Message failed: 550 See https://kb.example.com/5.7.1'],
+    ['Message failed: 550 host 5.7.1.9 said no'],
+    ['Message failed: 550 host 10.450 4.2.0 said no'],
+    ['Message failed: 550 See https://kb.example.com/451-4.3.0'],
+    ['Message failed: 550 host said 451 4.3.0.7'],
+  ])('%s is not read as a status code', (error) => {
+    expect(kind(undefined, error)).toBe('unknown');
+  });
+});
+
+describe('deferralScope', () => {
+  const scope = (error: string) => deferralScope({ error }, 'reader@acme.com');
+
+  it.each([
+    [rcpt('450 4.2.0 <reader@acme.com>: Recipient address rejected: Greylisted')],
+    [rcpt('452 4.2.2 Mailbox full')],
+    [rcpt('450 4.1.1 <reader@acme.com>: User unknown')],
+    [rcpt('451 4.3.0 <reader@acme.com>: Temporary lookup failure')],
+    [rcpt('450-4.2.1 The user you are trying to contact is receiving mail too quickly')],
+  ])('%s concerns the recipient', (error) => {
+    expect(scope(error)).toBe('recipient');
+  });
+
+  it.each([
+    [rcpt('451 4.7.1 Ratelimit "hostinger_out_ratelimit" exceeded')],
+    [rcpt('451 4.7.1 <reader@acme.com>: Try again later')],
+    [rcpt('450 4.2.0 <reader@acme.com>: Too many connections, throttled')],
+    ['Message failed: 421 Try again later'],
+    [rcpt('421 4.2.1 <reader@acme.com>: Service not available, closing channel')],
+    ['Message failed: 451 4.3.0 Temporary server error'],
+    [rcpt('451 Temporary local problem')],
+    [rcpt('451 Rejected from 10.4.2.1')],
+  ])('%s concerns the connection', (error) => {
+    expect(scope(error)).toBe('connection');
   });
 });

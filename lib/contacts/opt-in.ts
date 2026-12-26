@@ -107,7 +107,7 @@ export async function startDoubleOptIn(
   // Otherwise any earlier held mark is cleared here, so the tick cannot send a second copy.
   await db.contact.update({
     where: { id: contact.id },
-    data: { pendingFormId: form.id, optInHeldAt: form.emailsHeldAt ? new Date() : null, optInHeldAttempts: 0 },
+    data: { pendingFormId: form.id, optInHeldAt: form.emailsHeldAt ? new Date() : null, optInHeldAttempts: 0, optInHeldDeferrals: 0 },
   });
   if (form.emailsHeldAt) return 'held';
 

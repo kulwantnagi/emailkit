@@ -236,12 +236,74 @@ describe.skipIf(!sqlite)('a form whose confirmations bounce', () => {
     expect(await stillHeld()).toBe(2);
   });
 
-  it('starts the count again when the person signs up again', async () => {
+  it('starts both counts again when the person signs up again', async () => {
     const held = await makeForm({ emailsHeldAt: new Date() });
     await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
-    await prisma.contact.update({ where: { email: 'a@acme.com' }, data: { optInHeldAttempts: 2 } });
+    await prisma.contact.update({ where: { email: 'a@acme.com' }, data: { optInHeldAttempts: 2, optInHeldDeferrals: 9 } });
     await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
-    expect((await prisma.contact.findUniqueOrThrow({ where: { email: 'a@acme.com' } })).optInHeldAttempts).toBe(0);
+    const contact = await prisma.contact.findUniqueOrThrow({ where: { email: 'a@acme.com' } });
+    expect(contact.optInHeldAttempts).toBe(0);
+    expect(contact.optInHeldDeferrals).toBe(0);
+  });
+
+  const rcpt = (reply: string) => ({ ok: false, error: `Can't send mail - all recipients were rejected: ${reply}`, notSent: true });
+  const greylisted = rcpt('450 4.2.0 <a@acme.com>: Recipient address rejected: Greylisted');
+  const contactA = () => prisma.contact.findUniqueOrThrow({ where: { email: 'a@acme.com' } });
+
+  it('puts a recipient deferral at the back of the queue and carries on with the batch', async () => {
+    await twoHeld();
+    send.mockResolvedValueOnce(greylisted);
+    await expect(sendHeldConfirmations()).resolves.toBe(1);
+    expect(recipients()).toEqual(['a@acme.com', 'b@acme.com']);
+    const a = await contactA();
+    expect(a.optInHeldAt).toBeInstanceOf(Date);
+    expect(a.optInHeldDeferrals).toBe(1);
+    expect(a.optInHeldAttempts).toBe(0);
+    await expect(sendHeldConfirmations()).resolves.toBe(1);
+    expect(await stillHeld()).toBe(0);
+  });
+
+  it('a deferred signup goes behind the others still waiting', async () => {
+    const held = await makeForm({ emailsHeldAt: new Date() });
+    for (const e of ['a', 'b', 'c']) await startDoubleOptIn({ email: `${e}@acme.com` }, held, 'https://m.test');
+    await releaseForm('f1');
+    // The first tick only reaches a: b and c are kept back by a throttle.
+    send.mockResolvedValueOnce(greylisted).mockResolvedValueOnce({ ok: false, retryable: true });
+    await sendHeldConfirmations();
+    await sendHeldConfirmations();
+    expect(recipients()).toEqual(['a@acme.com', 'b@acme.com', 'b@acme.com', 'c@acme.com', 'a@acme.com']);
+  });
+
+  it.each([
+    ['421', { ok: false, error: 'Message failed: 421 Try again later', notSent: true }],
+    ['4.7.x', rcpt('451 4.7.1 Ratelimit "hostinger_out_ratelimit" exceeded')],
+    ['rate-limit wording', rcpt('450 4.2.0 <a@acme.com>: Too many connections, throttled')],
+  ])('a %s throttle stops the batch without counting against the contact', async (_label, result) => {
+    await twoHeld();
+    send.mockResolvedValue(result);
+    for (let i = 0; i < 12; i++) await sendHeldConfirmations();
+    expect(send).toHaveBeenCalledTimes(12);
+    expect(await stillHeld()).toBe(2);
+    const a = await contactA();
+    expect(a.optInHeldDeferrals).toBe(0);
+    expect(a.optInHeldAttempts).toBe(0);
+  });
+
+  it('gives up on the tenth recipient deferral', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const held = await makeForm({ emailsHeldAt: new Date() });
+    await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
+    await releaseForm('f1');
+    send.mockResolvedValue(greylisted);
+    for (let i = 0; i < 9; i++) await sendHeldConfirmations();
+    expect(await stillHeld()).toBe(1);
+    expect((await contactA()).optInHeldDeferrals).toBe(9);
+    await sendHeldConfirmations();
+    expect(await stillHeld()).toBe(0);
+    expect((await contactA()).optInHeldDeferrals).toBe(10);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('deferred too often'), expect.anything(), expect.anything());
+    await sendHeldConfirmations();
+    expect(send).toHaveBeenCalledTimes(10);
   });
 
   it('counts only bounces since the release', async () => {

@@ -3,7 +3,7 @@ import { APP_URL } from '@/lib/config/app';
 import { getSuppression, isHardSuppression } from '@/lib/contacts/suppression';
 import { raiseAlert, resolveAlert } from './alerts';
 import { SIGNUP_LIMITS } from './limits';
-import { classifyRejection } from './rejection';
+import { classifyRejection, deferralScope } from './rejection';
 
 /**
  * Health of each form's double opt-in confirmations (EmailLog origin 'OPT_IN', originId = form id).
@@ -74,15 +74,16 @@ export async function sendHeldConfirmations(): Promise<number> {
     },
     orderBy: { optInHeldAt: 'asc' },
     take: SIGNUP_LIMITS.releaseBatch,
-    select: { id: true, email: true, firstName: true, status: true, pendingFormId: true, optInHeldAt: true, optInHeldAttempts: true },
+    select: { id: true, email: true, firstName: true, status: true, pendingFormId: true, optInHeldAt: true, optInHeldAttempts: true, optInHeldDeferrals: true },
   });
   if (waiting.length === 0) return 0;
 
   const { sendConfirmation } = await import('@/lib/contacts/opt-in');
   let sent = 0;
   // For an email that definitely did not go out: it is marked again and will be retried.
-  const keep = (id: string, heldAt: Date | null, attempts?: number) =>
-    db.contact.updateMany({ where: { id }, data: { optInHeldAt: heldAt, optInHeldAttempts: attempts } });
+  // A new date puts it at the back of the queue.
+  const keep = (id: string, data: { optInHeldAt: Date | null; optInHeldAttempts?: number; optInHeldDeferrals?: number }) =>
+    db.contact.updateMany({ where: { id }, data });
   for (const contact of waiting) {
     // The mark is cleared before sending, so a second tick or a crash can never send it twice.
     const claimed = await db.contact.updateMany({
@@ -98,7 +99,7 @@ export async function sendHeldConfirmations(): Promise<number> {
       if (result.ok) sent++;
       else if (result.retryable) {
         // The provider turned it away (throttled): it did not go out, so try again next tick.
-        await keep(contact.id, contact.optInHeldAt);
+        await keep(contact.id, { optInHeldAt: contact.optInHeldAt });
         break;
       } else if (result.notSent) {
         const kind = classifyRejection(result, contact.email);
@@ -107,14 +108,25 @@ export async function sendHeldConfirmations(): Promise<number> {
           console.error('Held confirmation rejected for its recipient, not retrying:', contact.id, result.error);
           continue;
         }
-        // Our account, a passing problem, or a reply that does not say: stop here (one try a tick). To the back
-        // of the queue, and only an unexplained rejection counts towards giving up.
+        if (kind === 'temporary' && deferralScope(result, contact.email) === 'recipient') {
+          // Greylisted, mailbox full: this address only. Behind the others, and carry on with the batch.
+          const deferrals = contact.optInHeldDeferrals + 1;
+          if (deferrals >= SIGNUP_LIMITS.heldTemporaryAttempts) {
+            console.error('Held confirmation deferred too often, not retrying:', contact.id, result.error);
+            await keep(contact.id, { optInHeldAt: null, optInHeldDeferrals: deferrals });
+          } else {
+            await keep(contact.id, { optInHeldAt: new Date(), optInHeldDeferrals: deferrals });
+          }
+          continue;
+        }
+        // Our account, a throttled connection, or a reply that does not say: stop here (one try a tick). To the
+        // back of the queue, and only an unexplained rejection counts towards giving up.
         const attempts = contact.optInHeldAttempts + (kind === 'unknown' ? 1 : 0);
         if (attempts >= SIGNUP_LIMITS.maxHeldAttempts) {
           console.error('Held confirmation rejected too often, not retrying:', contact.id, result.error);
-          await keep(contact.id, null, attempts);
+          await keep(contact.id, { optInHeldAt: null, optInHeldAttempts: attempts });
         } else {
-          await keep(contact.id, new Date(), attempts);
+          await keep(contact.id, { optInHeldAt: new Date(), optInHeldAttempts: attempts });
         }
         break;
       }
@@ -122,7 +134,7 @@ export async function sendHeldConfirmations(): Promise<number> {
     } catch (error) {
       // The send itself never throws, so this failed before it.
       console.error('Held confirmation failed:', contact.id, error);
-      await keep(contact.id, new Date());
+      await keep(contact.id, { optInHeldAt: new Date() });
       break;
     }
   }
