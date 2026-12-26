@@ -80,7 +80,7 @@ export function SenderDomainCard() {
           ))}
         </ul>
       )}
-      {domain && <p className="mt-2 text-[11px] text-stone-400">Checked {domain} through public DNS{checks?.some((check) => check.key === 'account') ? ' and Amazon SES' : ''}.</p>}
+      {domain && <p className="mt-2 text-[11px] text-stone-400">Checked {domain} through public DNS{checks?.some((check) => check.key === 'account') ? ' and Amazon SES' : ''}. A campaign From address on another domain is checked when you send it.</p>}
     </div>
   );
 }

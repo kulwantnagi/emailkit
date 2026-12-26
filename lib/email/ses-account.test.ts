@@ -95,7 +95,7 @@ describe('getSesIdentity', () => {
         })
       );
     });
-    expect(result).toEqual({ verified: true, dkim: 'SUCCESS', mailFromDomain: 'mail.example.com', mailFromStatus: 'PENDING' });
+    expect(result).toEqual({ verified: true, dkim: 'SUCCESS', dkimSigning: true, mailFromDomain: 'mail.example.com', mailFromStatus: 'PENDING' });
     expect(seen!.method).toBe('GET');
     expect(seen!.url).toBe('https://email.ap-south-1.amazonaws.com/v2/email/identities/a%2Fb%3Fc.com');
     expect(seen!.headers.get('authorization')).toContain('AWS4-HMAC-SHA256');
@@ -103,7 +103,12 @@ describe('getSesIdentity', () => {
 
   it('gives null MAIL FROM fields when none is set', async () => {
     const result = await getSesIdentity(creds, 'example.com', reply({ VerifiedForSendingStatus: false, DkimAttributes: { Status: 'NOT_STARTED' } }));
-    expect(result).toEqual({ verified: false, dkim: 'NOT_STARTED', mailFromDomain: null, mailFromStatus: null });
+    expect(result).toEqual({ verified: false, dkim: 'NOT_STARTED', dkimSigning: true, mailFromDomain: null, mailFromStatus: null });
+  });
+
+  it('reports DKIM signing that is switched off', async () => {
+    const result = await getSesIdentity(creds, 'example.com', reply({ DkimAttributes: { Status: 'SUCCESS', SigningEnabled: false } }));
+    expect(result).toMatchObject({ dkimSigning: false });
   });
 
   it('returns the SES error with its type, never throwing', async () => {

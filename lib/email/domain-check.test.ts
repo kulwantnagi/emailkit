@@ -98,7 +98,7 @@ describe('DMARC on a multi-part suffix', () => {
 
 describe('Amazon SES data', () => {
   afterEach(() => vi.restoreAllMocks());
-  const identity = { verified: true, dkim: 'SUCCESS' as const, mailFromDomain: 'mail.example.com', mailFromStatus: 'SUCCESS' };
+  const identity = { verified: true, dkim: 'SUCCESS' as const, dkimSigning: true, mailFromDomain: 'mail.example.com', mailFromStatus: 'SUCCESS' };
   const account = {
     maxSendRate: 14,
     max24HourSend: 50000,
@@ -116,6 +116,14 @@ describe('Amazon SES data', () => {
     expect(result.mailfrom.state).toBe('pass');
     expect(result.account.state).toBe('pass');
     expect(Object.keys(result)).toEqual(['spf', 'dkim', 'dmarc', 'mailfrom', 'account']);
+  });
+
+  it('DKIM signing switched off fails, even when verified', async () => {
+    const result = await check({ identity: { ...identity, dkimSigning: false }, account });
+    expect(result.dkim).toMatchObject({
+      state: 'fail',
+      detail: 'DKIM signing is turned off for this identity in Amazon SES. Turn it on in the SES console.',
+    });
   });
 
   it('every other DKIM status fails with something to do', async () => {

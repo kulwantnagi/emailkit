@@ -94,6 +94,8 @@ const DKIM_STATUSES = ['SUCCESS', 'PENDING', 'FAILED', 'TEMPORARY_FAILURE', 'NOT
 export interface SesIdentity {
   verified: boolean;
   dkim: (typeof DKIM_STATUSES)[number];
+  /** False when DKIM signing is switched off for the identity. */
+  dkimSigning: boolean;
   /** Null when no custom MAIL FROM domain is set. */
   mailFromDomain: string | null;
   mailFromStatus: string | null;
@@ -115,6 +117,7 @@ export async function getSesIdentity(
   return {
     verified: data.VerifiedForSendingStatus === true,
     dkim,
+    dkimSigning: data.DkimAttributes.SigningEnabled !== false,
     mailFromDomain: data.MailFromAttributes?.MailFromDomain || null,
     mailFromStatus: data.MailFromAttributes?.MailFromDomainStatus || null,
   };

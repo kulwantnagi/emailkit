@@ -14,7 +14,7 @@ export default function DomainSettingsPage() {
   return (
     <>
       <PageIntro slug="domain" />
-      <Card title="Domain records" description="SPF, DKIM and DMARC for the domain of your saved From email.">
+      <Card title="Domain records" description="SPF, DKIM and DMARC for the domain of your saved From email. On Amazon SES, also MAIL FROM and your SES account.">
         <SenderDomainCard />
       </Card>
       {system?.webhook && webhookUrl && (

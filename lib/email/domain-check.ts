@@ -86,7 +86,9 @@ function sesChecks(domain: string, { identity, account }: SesData) {
     mailfrom = item('mailfrom', 'MAIL FROM', 'unknown', detail);
   } else {
     const problem = identity.dkim === 'SUCCESS' ? '' : SES_DKIM_PROBLEMS[identity.dkim];
-    dkim = !identity.verified
+    dkim = !identity.dkimSigning
+      ? item('dkim', 'DKIM', 'fail', 'DKIM signing is turned off for this identity in Amazon SES. Turn it on in the SES console.')
+      : !identity.verified
       ? item('dkim', 'DKIM', 'fail', `${domain} is not verified in Amazon SES. ${problem || 'Check the identity in the SES console.'}`)
       : problem
         ? item('dkim', 'DKIM', 'fail', problem)
