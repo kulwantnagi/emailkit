@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasBlock, runPresendChecks, type PresendInput } from './presend';
+import { blocksContent, composerChecks, hasBlock, runPresendChecks, type PresendInput } from './presend';
 import type { DomainCheckItem } from '@/lib/email/domain-check';
 
 const domain = (states: Partial<Record<DomainCheckItem['key'], DomainCheckItem['state']>>): DomainCheckItem[] =>
@@ -97,5 +97,33 @@ describe('runPresendChecks', () => {
   it('hasBlock is true only with a blocking check', () => {
     expect(hasBlock(run({ previewText: null }))).toBe(false);
     expect(hasBlock(run({ subject: '' }))).toBe(true);
+  });
+});
+
+describe('check copy and filtering', () => {
+  it('sends people to Settings → Domain for DNS records', () => {
+    const checks = run({ domainChecks: domain({ dmarc: 'fail', spf: 'fail' }) });
+    expect(checks.map((c) => c.message)).toEqual([
+      'Add a DMARC record for example.com. See Settings → Domain.',
+      'SPF or DKIM is not set up for example.com. See Settings → Domain.',
+    ]);
+  });
+
+  it('only warns for braces that are not a field name', () => {
+    expect(summary({ html: '<p>{{#if x}} {{ price | money }} {{/if}}</p>' })).toEqual(['merge_literal:warn']);
+    expect(summary({ html: '<p>{{#if x}} {{nope}} {{città}}</p>' })).toEqual(['merge_literal:warn', 'merge_unknown:block']);
+    expect(run({ html: '<p>{{città}}</p>' })[0].severity).toBe('block');
+  });
+
+  it('keeps empty-field checks out of an untouched composer', () => {
+    const checks = run({ subject: '', previewText: null, renderedHtml: 'a'.repeat(100_001) });
+    expect(composerChecks(checks, false).map((c) => c.id)).toEqual(['size']);
+    expect(composerChecks(checks, true)).toEqual(checks);
+  });
+
+  it('knows when a block is about content a resend cannot edit', () => {
+    expect(blocksContent(run({ renderedHtml: 'a'.repeat(100_001) }))).toBe(true);
+    expect(blocksContent(run({ html: '<p>{{nope}}</p>' }))).toBe(true);
+    expect(blocksContent(run({ subject: '' }))).toBe(false);
   });
 });

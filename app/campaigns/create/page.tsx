@@ -34,7 +34,7 @@ import { previewHtml } from '@/lib/email/render';
 import { useBrandHeaderLogo } from '@/components/editor/useBrandHeaderLogo';
 import { APP_NAME } from '@/lib/config/app';
 import { PresendChecklist } from '@/components/campaigns/PresendChecklist';
-import { hasBlock, type PresendCheck } from '@/lib/deliverability/presend';
+import { composerChecks, hasBlock, type PresendCheck } from '@/lib/deliverability/presend';
 
 const DEFAULT_NORMAL_TEXT = `Hi {{firstName}},
 
@@ -86,6 +86,7 @@ export default function CreateCampaignPage() {
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [checks, setChecks] = useState<PresendCheck[]>([]);
+  const [subjectTouched, setSubjectTouched] = useState(false);
   // Holds the send button while the checks run, so a second click cannot start a second send.
   const [isChecking, setIsChecking] = useState(false);
 
@@ -241,6 +242,8 @@ export default function CreateCampaignPage() {
       controller.abort();
     };
   }, [subject, previewText, draft.html, senderEmail]);
+
+  const shownChecks = composerChecks(checks, subjectTouched || subject.trim() !== '');
 
   const handleSendTest = async () => {
     if (!testEmail || !testEmail.includes('@')) {
@@ -448,7 +451,7 @@ export default function CreateCampaignPage() {
             </label>
             <button
               onClick={handleSendBroadcast}
-              disabled={isSending || isChecking || recipientCount === 0 || hasBlock(checks)}
+              disabled={isSending || isChecking || recipientCount === 0 || hasBlock(shownChecks)}
               className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#1A1A1A] hover:bg-black disabled:opacity-50 disabled:cursor-not-allowed rounded-xl  transition-all "
             >
               {isSending ? (
@@ -473,7 +476,7 @@ export default function CreateCampaignPage() {
           </div>
         )}
 
-        <PresendChecklist checks={checks} />
+        <PresendChecklist checks={shownChecks} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Column: Subject & Editor */}
@@ -500,7 +503,10 @@ export default function CreateCampaignPage() {
                   type="text"
                   placeholder="e.g. Special update for {{firstName}}! 🌟"
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
+                  onChange={(e) => {
+                    setSubjectTouched(true);
+                    setSubject(e.target.value);
+                  }}
                   className="w-full px-3.5 py-2 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
                 />
               </div>

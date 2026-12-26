@@ -19,16 +19,18 @@ async function handlePOST(req: NextRequest) {
   const {
     title,
     subject,
-    previewText,
+    previewText: rawPreviewText,
     designJson,
     htmlContent,
     senderName,
-    senderEmail,
+    senderEmail: rawSenderEmail,
     audienceType = 'ALL',
     targetTags = [],
     segmentId,
     filterConfig,
   } = body;
+  const previewText = rawPreviewText ? String(rawPreviewText) : null;
+  const senderEmail = rawSenderEmail ? String(rawSenderEmail) : null;
 
   if (!subject || !htmlContent) {
     return NextResponse.json({ success: false, error: 'Subject and HTML content are required' }, { status: 400 });
@@ -70,7 +72,7 @@ async function handlePOST(req: NextRequest) {
   }
 
   const checks = await checkDraft(
-    { subject: String(subject), previewText: previewText || null, html: String(htmlContent), fromEmail: senderEmail },
+    { subject: String(subject), previewText, html: String(htmlContent), fromEmail: senderEmail },
     settings
   );
   if (hasBlock(checks)) {
@@ -81,11 +83,11 @@ async function handlePOST(req: NextRequest) {
     data: {
       title: title || subject,
       subject,
-      previewText: previewText || null,
+      previewText,
       designJson: designJson || null,
       htmlContent,
       senderName: senderName || null,
-      senderEmail: senderEmail || null,
+      senderEmail,
       audienceType,
       targetTags: Array.isArray(targetTags) ? JSON.stringify(targetTags) : typeof targetTags === 'string' ? targetTags : '[]',
       segmentId: segmentId || null,

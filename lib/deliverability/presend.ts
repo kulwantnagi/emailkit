@@ -28,6 +28,14 @@ export interface PresendInput {
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly']);
 const LINK_HREF = /<(?:a|area)\b[^>]*?\shref\s*=\s*(["'])([\s\S]*?)\1/gi;
 
+// Letters of any language, digits, spaces and . _ -
+const FIELD_NAME = /^[\p{L}\p{M}\p{N}_.\- ]+$/u;
+
+function listOf(tokens: string[]): string {
+  const more = tokens.length > 5 ? ` and ${tokens.length - 5} more` : '';
+  return `${tokens.slice(0, 5).join(', ')}${more}`;
+}
+
 function unknownFields(texts: string[], known: string[]): string[] {
   const names = new Set(known.map((name) => name.toLowerCase()));
   const unknown = new Set<string>();
@@ -52,6 +60,17 @@ export function hasBlock(checks: PresendCheck[]): boolean {
   return checks.some((check) => check.severity === 'block');
 }
 
+/** What the composer shows: a draft with no subject yet is not told off for leaving the fields empty. */
+export function composerChecks(checks: PresendCheck[], subjectStarted: boolean): PresendCheck[] {
+  if (subjectStarted) return checks;
+  return checks.filter((check) => check.id !== 'subject_missing' && check.id !== 'preview_missing');
+}
+
+/** True when a block may come from the email's content, which a resend cannot edit. */
+export function blocksContent(checks: PresendCheck[]): boolean {
+  return checks.some((check) => check.severity === 'block' && (check.id === 'size' || check.id === 'merge_unknown'));
+}
+
 export function runPresendChecks(input: PresendInput): PresendCheck[] {
   const checks: PresendCheck[] = [];
   const block = (id: string, message: string) => checks.push({ id, severity: 'block', message });
@@ -71,12 +90,17 @@ export function runPresendChecks(input: PresendInput): PresendCheck[] {
   }
   if (!subject) block('subject_missing', 'Add a subject line.');
 
-  const unknown = input.knownMergeFields
+  const braces = input.knownMergeFields
     ? unknownFields([input.subject, input.previewText || '', input.html], input.knownMergeFields)
     : [];
+  // Template code such as {{#if x}} is not a field name: it may be there on purpose, so it only warns.
+  const unknown = braces.filter((token) => FIELD_NAME.test(token.slice(2, -2)));
+  const literal = braces.filter((token) => !FIELD_NAME.test(token.slice(2, -2)));
+  if (literal.length > 0) {
+    warn('merge_literal', `These are not merge fields and will be sent as written: ${listOf(literal)}.`);
+  }
   if (unknown.length > 0) {
-    const more = unknown.length > 5 ? ` and ${unknown.length - 5} more` : '';
-    const list = `${unknown.slice(0, 5).join(', ')}${more}`;
+    const list = listOf(unknown);
     if (input.mergeFieldsPartial) {
       warn('merge_unknown', `Check these merge fields. No recently added contact has them: ${list}.`);
     } else {
@@ -85,10 +109,10 @@ export function runPresendChecks(input: PresendInput): PresendCheck[] {
   }
 
   if (state('dmarc') === 'fail') {
-    block('dmarc_missing', `Add a DMARC record for ${domain}. See Settings → Delivery.`);
+    block('dmarc_missing', `Add a DMARC record for ${domain}. See Settings → Domain.`);
   }
   if (state('spf') === 'fail' || state('dkim') === 'fail') {
-    warn('spf_or_dkim', `SPF or DKIM is not set up for ${domain}. See Settings → Delivery.`);
+    warn('spf_or_dkim', `SPF or DKIM is not set up for ${domain}. See Settings → Domain.`);
   }
 
   if (subject.length > LIMITS.PRESEND.subjectMaxChars) {

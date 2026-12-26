@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Mail, RefreshCw, AlertCircle, CheckCircle2, Send, Users } from 'lucide-react';
 import { Modal, ModalBody, ModalFooter } from '@/components/ui/Modal';
 import { PresendChecklist } from '@/components/campaigns/PresendChecklist';
-import type { PresendCheck } from '@/lib/deliverability/presend';
+import { blocksContent, type PresendCheck } from '@/lib/deliverability/presend';
 
 interface ResendUnopensModalProps {
   broadcastId: string;
@@ -146,6 +146,12 @@ export function ResendUnopensModal({
             ) : (
               <div className="space-y-4">
                 <PresendChecklist checks={checks} />
+                {blocksContent(checks) && (
+                  <p className="text-xs text-rose-700">
+                    A resend uses the original email, which cannot be edited here. If the problem is in the email, copy
+                    it into a new campaign and fix it there.
+                  </p>
+                )}
                 <div>
                   <label htmlFor="resend-subject" className="block text-xs font-medium text-stone-700  mb-1.5">
                     New subject line

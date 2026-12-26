@@ -69,6 +69,21 @@ describe('POST /api/campaigns/send', () => {
     });
   }
 
+  it('turns a non-string preview text or From address into text instead of failing', async () => {
+    sendingStopped.mockResolvedValue({ stopped: false });
+    (db as any).contact.count.mockResolvedValue(1);
+    checkDraft.mockResolvedValue([{ id: 'size', severity: 'block', message: 'm' }]);
+    const res = await POST(
+      new NextRequest('https://kit.x.co/api/campaigns/send', {
+        method: 'POST',
+        body: JSON.stringify({ subject: 's', htmlContent: '<p>x</p>', previewText: 5, senderEmail: 7 }),
+      }),
+      {} as any
+    );
+    expect(res.status).toBe(422);
+    expect(checkDraft.mock.calls[0][0]).toMatchObject({ previewText: '5', fromEmail: '7' });
+  });
+
   it('sends when there are only warnings', async () => {
     sendingStopped.mockResolvedValue({ stopped: false });
     const queue = await import('@/lib/campaigns/queue');
