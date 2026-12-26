@@ -226,7 +226,7 @@ If you upgrade with `npx prisma db push` instead, it adds the columns and the ta
 UPDATE "EmailSetting" SET "sendBatchSize" = 0 WHERE "provider" = 'SES' AND "sendBatchSize" = 40;
 ```
 
-**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40), and `ses:GetEmailIdentity` so Settings → Delivery can check your domain's DKIM and MAIL FROM in SES. To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
+**Release note: throughput can jump.** 0015 switches SES installs that were left at the default 40 emails a minute to Automatic. Automatic follows your SES send rate, so a 14/s account goes from 40 to up to 448 emails a minute. Add `ses:GetAccount` to the IAM user's policy (without it Automatic stays at 40), and `ses:GetEmailIdentity` so Settings → Domain can check your domain's DKIM and MAIL FROM in SES. To keep a fixed rate, open Settings → Delivery → Emails per minute, choose "A fixed number", enter it (e.g. 40) and save.
 
 **Release note: DMARC is now required.** A campaign or resend from a domain with no DMARC record is refused. Before upgrading, add a TXT record at `_dmarc.yourdomain.com`; `v=DMARC1; p=none` is enough. Settings → Domain shows what EmailKit finds.
 
