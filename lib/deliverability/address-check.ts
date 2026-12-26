@@ -22,7 +22,8 @@ const LOCAL = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const TLD = /^([a-z]{2,}|xn--[a-z0-9-]*[a-z0-9])$/;
 const BAD_TLD = /\.(con|cmo|comm|coom|c0m)$/;
-const TRAP = /spam[._-]?trap|honey[._-]?pot/;
+// The whole mailbox name, so that people called Potter are not caught.
+const TRAP = /^(spam[._-]?trap|honey[._-]?pot)s?\d*$/;
 
 const verdict = (v: AddressVerdict['verdict'], reason: AddressReason | null = null, suggestion: string | null = null) => ({
   verdict: v,
@@ -58,7 +59,7 @@ export async function checkAddress(
 
   const fixed = Object.hasOwn(TYPOS, domain) ? TYPOS[domain] : BAD_TLD.test(domain) ? domain.replace(BAD_TLD, '.com') : null;
   if (fixed) return verdict('invalid', 'typo', `${local}@${fixed}`);
-  if (TRAP.test(local)) return verdict('invalid', 'trap');
+  if (TRAP.test(local.split('+')[0])) return verdict('invalid', 'trap');
 
   const hasMx = await deps.lookupMx(domain).catch(() => null);
   if (hasMx === false) return verdict('invalid', 'no_mx');
@@ -95,36 +96,50 @@ export class AddressRejectedError extends Error {
   }
 }
 
-/** Fresh answers from the DomainCheck table. A database problem just means looking them up again. */
-async function cachedAnswers(domains: string[], now: number): Promise<Map<string, boolean>> {
-  const found = new Map<string, boolean>();
+// D1 allows 100 bound values per query.
+const chunks = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+/**
+ * Fresh answers from the DomainCheck table, and which domains have a row at all.
+ * A database problem just means looking them up again.
+ */
+async function cachedAnswers(domains: string[], now: number) {
+  const fresh = new Map<string, boolean>();
+  const stored = new Set<string>();
   const maxAge = LIMITS.ADDRESS.mxCacheDays * 86_400_000;
   try {
-    // D1 allows 100 bound values per query.
-    for (let i = 0; i < domains.length; i += 90) {
-      const rows = await db.domainCheck.findMany({ where: { domain: { in: domains.slice(i, i + 90) } } });
+    for (const part of chunks(domains, 90)) {
+      const rows = await db.domainCheck.findMany({ where: { domain: { in: part } } });
       for (const row of rows) {
-        if (row.hasMx !== null && now - new Date(row.checkedAt).getTime() < maxAge) found.set(row.domain, Boolean(row.hasMx));
+        stored.add(row.domain);
+        if (row.hasMx !== null && now - row.checkedAt.getTime() < maxAge) fresh.set(row.domain, row.hasMx);
       }
     }
   } catch (err) {
     console.warn('[address-check] could not read the MX cache', err);
   }
-  return found;
+  return { fresh, stored };
 }
 
-async function saveAnswers(answers: Array<{ domain: string; hasMx: boolean }>, checkedAt: string): Promise<void> {
-  if (answers.length === 0) return;
+/**
+ * Written through Prisma, never raw SQL: Node and D1 store a DateTime differently, and mixed
+ * formats in one column do not sort. Grouped so a large import stays within D1's query limit.
+ */
+async function saveAnswers(answers: Array<{ domain: string; hasMx: boolean }>, stored: Set<string>, checkedAt: Date): Promise<void> {
   try {
-    // One statement however many domains, and the registry columns are left alone.
-    await db.$executeRawUnsafe(
-      `INSERT INTO "DomainCheck" ("domain", "hasMx", "checkedAt")
-       SELECT json_extract(value, '$.domain'), json_extract(value, '$.hasMx'), json_extract(value, '$.checkedAt')
-       FROM json_each(?) WHERE true
-       ON CONFLICT("domain") DO UPDATE SET "hasMx" = excluded."hasMx", "checkedAt" = excluded."checkedAt"`,
-      JSON.stringify(answers.map((a) => ({ ...a, checkedAt })))
-    );
+    for (const hasMx of [true, false]) {
+      const known = answers.filter((a) => a.hasMx === hasMx && stored.has(a.domain)).map((a) => a.domain);
+      // Only these two columns, so the registry ones are left alone.
+      for (const part of chunks(known, 90)) {
+        await db.domainCheck.updateMany({ where: { domain: { in: part } }, data: { hasMx, checkedAt } });
+      }
+    }
+    for (const part of chunks(answers.filter((a) => !stored.has(a.domain)), 30)) {
+      await db.domainCheck.createMany({ data: part.map((a) => ({ ...a, checkedAt })) });
+    }
   } catch (err) {
+    // Another request may have saved the same domain first; the next lookup fills any gap.
     console.warn('[address-check] could not save the MX cache', err);
   }
 }
@@ -134,9 +149,9 @@ export async function cachedMxLookupMany(domains: string[]): Promise<Map<string,
   const { mxTimeoutMs, mxConcurrency, mxBatchBudgetMs } = LIMITS.ADDRESS;
   const started = Date.now();
   const unique = [...new Set(domains)];
-  const known = await cachedAnswers(unique, started);
-  const result = new Map<string, boolean | null>(known);
-  const queue = unique.filter((d) => !known.has(d));
+  const { fresh, stored } = await cachedAnswers(unique, started);
+  const result = new Map<string, boolean | null>(fresh);
+  const queue = unique.filter((d) => !fresh.has(d));
   const learned: Array<{ domain: string; hasMx: boolean }> = [];
 
   const worker = async () => {
@@ -153,7 +168,7 @@ export async function cachedMxLookupMany(domains: string[]): Promise<Map<string,
   };
   await Promise.all(Array.from({ length: Math.min(mxConcurrency, queue.length) }, worker));
 
-  await saveAnswers(learned, new Date(started).toISOString());
+  await saveAnswers(learned, stored, new Date(started));
   return result;
 }
 

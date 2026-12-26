@@ -33,7 +33,27 @@ describe('checkAddress', () => {
 
   it('spam traps are invalid', async () => {
     expect(await check('spam.trap@acme.com')).toMatchObject({ verdict: 'invalid', reason: 'trap' });
-    expect(await check('honeypot1@acme.com')).toMatchObject({ verdict: 'invalid', reason: 'trap' });
+    for (const trap of ['spamtrap', 'spam-trap2', 'honeypot', 'honeypot1', 'honey.pots', 'spam_trap+a']) {
+      expect(await check(`${trap}@x.com`), trap).toMatchObject({ verdict: 'invalid', reason: 'trap' });
+    }
+  });
+
+  it('names that only contain a trap word are not traps', async () => {
+    for (const name of ['honey.potter', 'honeypotts', 'spamtrapper', 'jane.honeypot']) {
+      expect(await check(`${name}@x.com`), name).toMatchObject({ verdict: 'ok' });
+    }
+  });
+
+  it('a domain that only ends in the same letters is not disposable', async () => {
+    // notmailinator.com is itself on the full list, so use names that are not.
+    for (const domain of ['acmemailinator.com', 'mailinator.com.acme.com']) {
+      expect(await check(`x@${domain}`), domain).toMatchObject({ verdict: 'ok', reason: null });
+    }
+  });
+
+  it('long endings and subdomains pass syntax', async () => {
+    expect(await check('jane@studio.photography')).toMatchObject({ verdict: 'ok' });
+    expect(await check('jane@mail.eu.acme.co.uk')).toMatchObject({ verdict: 'ok' });
   });
 
   it('DNS failure gives unknown, not invalid', async () => {
