@@ -27,7 +27,7 @@ export function isCold(
 }
 
 /** A date column as epoch milliseconds: integer (Prisma on SQLite), ISO text (D1, imports) or a column default. */
-const ms = (column: string) => `(CASE WHEN typeof(${column}) = 'integer' THEN ${column}
+export const ms = (column: string) => `(CASE WHEN typeof(${column}) = 'integer' THEN ${column}
   ELSE CAST(round((julianday(${column}) - 2440587.5) * 86400000) AS INTEGER) END)`;
 
 /**

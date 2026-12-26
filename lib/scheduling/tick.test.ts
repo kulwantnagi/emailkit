@@ -14,6 +14,10 @@ const held = vi.hoisted(() => vi.fn(async () => 0));
 const rates = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/lib/deliverability/signup-health', () => ({ sendHeldConfirmations: held, checkConfirmationRates: rates }));
 
+const sweep = vi.hoisted(() => vi.fn(async () => null));
+const recheck = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('@/lib/deliverability/dead-mailboxes', () => ({ runDailySweep: sweep, runWeeklyRecheck: recheck }));
+
 import { runScheduledWork } from './tick';
 
 beforeEach(() => vi.clearAllMocks());
@@ -71,5 +75,17 @@ describe('runScheduledWork and signup health', () => {
     rates.mockRejectedValueOnce(new Error('boom'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(runScheduledWork(new Date(2026, 11, 25, 14, 0))).resolves.toMatchObject({ campaigns: 0 });
+  });
+});
+
+describe('runScheduledWork and dead mailboxes', () => {
+  it('offers both runs on every tick, and a failure in one stops neither the other nor the tick', async () => {
+    sweep.mockRejectedValueOnce(new Error('boom'));
+    recheck.mockRejectedValueOnce(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const now = new Date('2026-12-27T04:00:00Z');
+    await expect(runScheduledWork(now)).resolves.toMatchObject({ campaigns: 0 });
+    expect(sweep).toHaveBeenCalledWith(now);
+    expect(recheck).toHaveBeenCalledWith(now);
   });
 });

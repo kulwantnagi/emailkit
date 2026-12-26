@@ -49,6 +49,15 @@ export const LIMITS = {
   },
   SCANNER_WINDOW_MS: 120_000, // opens within this of send are treated as scanners
   FULL_MAILBOX_DAYS: 7, // days a full mailbox is retried before it is a hard bounce
+  // Retiring dead mailboxes and domains.
+  DEAD: {
+    sweepPerRun: 200, // full mailboxes retired per scheduler tick
+    domainsPerRun: 200, // domains rechecked per scheduler tick
+    failureGapHours: 24, // two MX failures this far apart retire a domain
+    abortShare: 0.2, // above this share of failures, or of errors, a run changes nothing
+    recheckDay: 0, // day of the weekly recheck, 0 = Sunday (UTC)
+    recheckHourUtc: 4, // it starts at this UTC hour
+  },
   MAX_EMAIL_BYTES: 100_000, // largest email we will send
   // Address check at every entry point.
   ADDRESS: {

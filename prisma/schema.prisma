@@ -324,6 +324,8 @@ model EmailSetting {
   cleanupIssues  Int     @default(6) // campaigns ignored before a reader is cold
   cleanupDays    Int     @default(180) // days without engagement before a reader is cold
   cleanupRanOn   String? // YYYY-MM-DD (UTC) the daily cleanup last finished
+  fullMailboxSweptOn String? // YYYY-MM-DD (UTC) the daily full-mailbox sweep last finished
+  domainsRecheckedOn String? // YYYY-MM-DD (UTC) the weekly MX recheck last finished
   updatedAt      DateTime @updatedAt
 }
 
@@ -342,6 +344,7 @@ model EmailLog {
   machineOpenAt DateTime? // first open by a scanner or preview fetch; not counted as an open
   clickedAt DateTime? // first click on a tracked link
   bouncedAt DateTime?
+  softBouncedAt DateTime? // first report of a full-mailbox soft bounce (soft bounces set no bouncedAt)
   deliveredAt DateTime? // the provider confirmed delivery
   deferredCount Int @default(0) // times the receiving server delayed this email
   lastDeferralAt DateTime?

@@ -130,9 +130,9 @@ async function saveAnswers(answers: Array<{ domain: string; hasMx: boolean }>, s
   try {
     for (const hasMx of [true, false]) {
       const known = answers.filter((a) => a.hasMx === hasMx && stored.has(a.domain)).map((a) => a.domain);
-      // Only these two columns, so the registry ones are left alone.
+      // The registry columns are left alone. A domain that answers again is no longer failing.
       for (const part of chunks(known, 90)) {
-        await db.domainCheck.updateMany({ where: { domain: { in: part } }, data: { hasMx, checkedAt } });
+        await db.domainCheck.updateMany({ where: { domain: { in: part } }, data: { hasMx, checkedAt, ...(hasMx && { failedAt: null }) } });
       }
     }
     for (const part of chunks(answers.filter((a) => !stored.has(a.domain)), 30)) {

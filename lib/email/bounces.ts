@@ -173,9 +173,13 @@ export function softBounceLimitReached(recentSoftBounces: number): boolean {
   return recentSoftBounces >= SOFT_BOUNCE_LIMIT;
 }
 
-/** The contact stops receiving email and the address joins the suppression list. */
-async function markBounced(email: string): Promise<void> {
-  await db.contact.updateMany({ where: { email, status: { not: 'BOUNCED' } }, data: { status: 'BOUNCED' } });
+/**
+ * The contact stops receiving email and the address joins the suppression list.
+ * `from` limits which statuses become BOUNCED; the address is suppressed whatever the status.
+ */
+export async function markBounced(email: string, from?: string[]): Promise<void> {
+  const status = from ? { in: from } : { not: 'BOUNCED' };
+  await db.contact.updateMany({ where: { email, status }, data: { status: 'BOUNCED' } });
   await suppress(email, 'BOUNCED');
 }
 
@@ -287,7 +291,8 @@ async function checkNamedBlocklist(bounceKind: string | undefined): Promise<void
  * Applies one reported event.
  * - Hard bounce: the contact is marked BOUNCED and the address suppressed.
  * - Complaint: the contact is unsubscribed and the address suppressed for good.
- * - Soft bounce: noted on the email; the mailbox may work next time. After SOFT_BOUNCE_LIMIT
+ * - Soft bounce naming an abandoned mailbox: retired at once.
+ * - Other soft bounce: noted on the email; the mailbox may work next time. After SOFT_BOUNCE_LIMIT
  *   different emails soft-bounce within SOFT_BOUNCE_WINDOW_DAYS, it is treated as a hard bounce,
  *   because mailing a dead or permanently full mailbox hurts the sender's reputation.
  */
@@ -309,8 +314,12 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   const why = addressGone && (classified === 'unsolicited' || classified.startsWith('blocklist')) ? 'no_such_user' : classified;
   const refusal = bounced && !addressGone && (why === 'unsolicited' || why.startsWith('blocklist')) && !hasMailboxGoneSignal(reason);
 
+  // An abandoned mailbox will not come back, so there is nothing to retry. Someone who unsubscribed stays so.
+  const abandoned = kind === 'soft_bounce' && why === 'abandoned';
   if (kind === 'hard_bounce' && !refusal) {
     await markBounced(email);
+  } else if (abandoned) {
+    await markBounced(email, ['SUBSCRIBED', 'DORMANT']);
   } else if (kind === 'complaint') {
     await db.contact.updateMany({
       where: { email, status: { notIn: ['UNSUBSCRIBED', 'BOUNCED'] } },
@@ -343,7 +352,12 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
   }
   if (kind === 'soft_bounce') {
     await db.emailLog.update({ where: { id: log.id }, data: { error: note, bounceKind } });
+    // The first report only: the full-mailbox sweep counts its days from here.
+    if (bounceKind === 'mailbox_full') {
+      await db.emailLog.updateMany({ where: { id: log.id, softBouncedAt: null }, data: { softBouncedAt: new Date() } });
+    }
     await checkNamedBlocklist(bounceKind);
+    if (abandoned) return;
     const recent = await db.emailLog.count({
       where: {
         toEmail: email,

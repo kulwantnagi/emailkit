@@ -123,9 +123,10 @@ describe.skipIf(!sqlite)('MX cache and import on real SQLite', () => {
 
   it('refreshing an answer keeps the other columns', async () => {
     const failedAt = new Date('2026-11-01T00:00:00.000Z');
-    await prisma.domainCheck.create({ data: { domain: 'acme.com', checkedAt: failedAt, failedAt } });
+    await prisma.domainCheck.create({ data: { domain: 'acme.com', checkedAt: failedAt, failedAt, registeredAt: failedAt } });
     expect(await cachedMxLookup('acme.com')).toBe(true);
-    expect(await row('acme.com')).toMatchObject({ hasMx: true, failedAt });
+    // A mail server again, so the earlier failure no longer counts.
+    expect(await row('acme.com')).toMatchObject({ hasMx: true, failedAt: null, registeredAt: failedAt });
   });
 
   const records = (rows: Array<Record<string, unknown>>) => rows.map((r) => sanitizeRecord(r)!);
