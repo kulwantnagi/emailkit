@@ -80,8 +80,45 @@ describe('classifyRejection', () => {
     ['Message failed: 550 host 10.450 4.2.0 said no'],
     ['Message failed: 550 See https://kb.example.com/451-4.3.0'],
     ['Message failed: 550 host said 451 4.3.0.7'],
+    ['Message failed: 550 host [10.5.1.2] said no'],
+    ['Message failed: 550 host (5.1.1.4) said no'],
+    ['Message failed: 550 See https://help.example.com/5.1.1/'],
+    ['Message failed: 550 host [10.5.7.1] said no'],
+    ['Message failed: 550 See https://kb.example.com/5.7.1/'],
+    ['Message failed: 550 host [10.4.3.0] said no'],
+    ['Message failed: 550 See https://kb.example.com/4.3.0/'],
   ])('%s is not read as a status code', (error) => {
     expect(kind(undefined, error)).toBe('unknown');
+  });
+
+  // qmail and others write the code in brackets.
+  it.each([
+    ['(5.1.1)', 'recipient'],
+    ['(#5.1.1)', 'recipient'],
+    ['[5.1.1]', 'recipient'],
+    ['#5.1.1', 'recipient'],
+    ['(5.7.1)', 'account'],
+    ['(#5.7.1)', 'account'],
+    ['[5.7.1]', 'account'],
+    ['#5.7.1', 'account'],
+    ['(4.3.0)', 'temporary'],
+    ['(#4.3.0)', 'temporary'],
+    ['[4.3.0]', 'temporary'],
+    ['#4.3.0', 'temporary'],
+  ])('a code written as %s is read', (code, expected) => {
+    expect(kind(undefined, `Remote host said: message refused ${code}`)).toBe(expected);
+  });
+
+  // x.1.7 and x.1.8 are about our sender address or domain, not the recipient.
+  it.each([
+    [rcpt('450 4.1.8 <news@ourdomain.test>: Sender address rejected: Domain not found')],
+    ['Message failed: 450 4.1.8 Domain not found'],
+    [rcpt('450 4.1.7 Mailbox syntax incorrect')],
+    [rcpt('553 5.1.8 Domain of address does not exist')],
+    ['Remote host said: message refused (#5.1.8)'],
+    ['Remote host said: message refused [4.1.7]'],
+  ])('%s is about our account', (error) => {
+    expect(kind(undefined, error)).toBe('account');
   });
 });
 
@@ -94,6 +131,8 @@ describe('deferralScope', () => {
     [rcpt('450 4.1.1 <reader@acme.com>: User unknown')],
     [rcpt('451 4.3.0 <reader@acme.com>: Temporary lookup failure')],
     [rcpt('450-4.2.1 The user you are trying to contact is receiving mail too quickly')],
+    ['Remote host said: mailbox busy [4.2.1]'],
+    ['Remote host said: mailbox full (#4.2.2)'],
   ])('%s concerns the recipient', (error) => {
     expect(scope(error)).toBe('recipient');
   });
@@ -107,6 +146,9 @@ describe('deferralScope', () => {
     ['Message failed: 451 4.3.0 Temporary server error'],
     [rcpt('451 Temporary local problem')],
     [rcpt('451 Rejected from 10.4.2.1')],
+    ['Remote host said: try again later (#4.7.1)'],
+    [rcpt('450 4.1.8 <news@ourdomain.test>: Sender address rejected: Domain not found')],
+    [rcpt('450 4.1.7 <reader@acme.com>: Mailbox syntax incorrect')],
   ])('%s concerns the connection', (error) => {
     expect(scope(error)).toBe('connection');
   });
