@@ -3,6 +3,7 @@ import { APP_URL } from '@/lib/config/app';
 import { getSuppression, isHardSuppression } from '@/lib/contacts/suppression';
 import { raiseAlert, resolveAlert } from './alerts';
 import { SIGNUP_LIMITS } from './limits';
+import { classifyRejection } from './rejection';
 
 /**
  * Health of each form's double opt-in confirmations (EmailLog origin 'OPT_IN', originId = form id).
@@ -73,14 +74,15 @@ export async function sendHeldConfirmations(): Promise<number> {
     },
     orderBy: { optInHeldAt: 'asc' },
     take: SIGNUP_LIMITS.releaseBatch,
-    select: { id: true, email: true, firstName: true, status: true, pendingFormId: true, optInHeldAt: true },
+    select: { id: true, email: true, firstName: true, status: true, pendingFormId: true, optInHeldAt: true, optInHeldAttempts: true },
   });
   if (waiting.length === 0) return 0;
 
   const { sendConfirmation } = await import('@/lib/contacts/opt-in');
   let sent = 0;
   // For an email that definitely did not go out: it is marked again and will be retried.
-  const keep = (id: string, heldAt: Date | null) => db.contact.updateMany({ where: { id }, data: { optInHeldAt: heldAt } });
+  const keep = (id: string, heldAt: Date | null, attempts?: number) =>
+    db.contact.updateMany({ where: { id }, data: { optInHeldAt: heldAt, optInHeldAttempts: attempts } });
   for (const contact of waiting) {
     // The mark is cleared before sending, so a second tick or a crash can never send it twice.
     const claimed = await db.contact.updateMany({
@@ -99,9 +101,21 @@ export async function sendHeldConfirmations(): Promise<number> {
         await keep(contact.id, contact.optInHeldAt);
         break;
       } else if (result.notSent) {
-        // Rejected, or the provider is not set up. To the back of the queue, so one bad address
-        // cannot block the rest; stop here so an account-wide fault costs one try a tick.
-        await keep(contact.id, new Date());
+        const kind = classifyRejection(result, contact.email);
+        if (kind === 'recipient') {
+          // This address will never take it: leave the mark cleared and carry on.
+          console.error('Held confirmation rejected for its recipient, not retrying:', contact.id, result.error);
+          continue;
+        }
+        // Our account, or a reply that does not say: stop here so it costs one try a tick. To the back
+        // of the queue, and only an unexplained rejection counts towards giving up.
+        const attempts = contact.optInHeldAttempts + (kind === 'unknown' ? 1 : 0);
+        if (attempts >= SIGNUP_LIMITS.maxHeldAttempts) {
+          console.error('Held confirmation rejected too often, not retrying:', contact.id, result.error);
+          await keep(contact.id, null, attempts);
+        } else {
+          await keep(contact.id, new Date(), attempts);
+        }
         break;
       }
       // Anything else (timeout, server error) may have gone out, so it counts as sent.

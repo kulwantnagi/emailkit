@@ -202,6 +202,40 @@ describe.skipIf(!sqlite)('a form whose confirmations bounce', () => {
     expect(await stillHeld()).toBe(0);
   });
 
+  const badRecipient = { ok: false, status: 422, error: 'Invalid `to` field.', notSent: true };
+
+  it('clears a rejected recipient and carries on with the batch', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await twoHeld();
+    send.mockResolvedValueOnce(badRecipient);
+    await expect(sendHeldConfirmations()).resolves.toBe(1);
+    expect(recipients()).toEqual(['a@acme.com', 'b@acme.com']);
+    expect(await stillHeld()).toBe(0);
+  });
+
+  it('gives up after the third rejection it cannot explain', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const held = await makeForm({ emailsHeldAt: new Date() });
+    await startDoubleOptIn({ email: 'a@acme.com' }, held, 'https://m.test');
+    await releaseForm('f1');
+    send.mockResolvedValue({ ok: false, status: 400, error: 'Bad request', notSent: true });
+    await sendHeldConfirmations();
+    await sendHeldConfirmations();
+    expect(await stillHeld()).toBe(1);
+    await sendHeldConfirmations();
+    expect(await stillHeld()).toBe(0);
+    await sendHeldConfirmations();
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it('never gives up because of a fault in the account', async () => {
+    await twoHeld();
+    send.mockResolvedValue({ ok: false, status: 401, error: 'Bad key', notSent: true });
+    for (let i = 0; i < 8; i++) await sendHeldConfirmations();
+    expect(send).toHaveBeenCalledTimes(8);
+    expect(await stillHeld()).toBe(2);
+  });
+
   it('counts only bounces since the release', async () => {
     await makeForm();
     await confirmations(40, 10);

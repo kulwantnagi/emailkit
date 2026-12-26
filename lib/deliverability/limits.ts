@@ -75,6 +75,7 @@ export const SIGNUP_LIMITS = {
   confirmMinAgeHours: 48, // younger ones have not had time to be confirmed
   minConfirmRate: 0.05, // alert below this
   releaseBatch: 40, // held confirmations sent per tick after a release
+  maxHeldAttempts: 3, // unexplained rejections before a held confirmation is given up
   turnstileTimeoutMs: 5000, // longest wait for Cloudflare's siteverify
 } as const;
 

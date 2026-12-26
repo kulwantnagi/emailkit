@@ -62,6 +62,7 @@ model Contact {
   pendingFormId   String? // form to finish processing once a PENDING contact confirms
   formSignupAt    DateTime? // latest signup through a form
   optInHeldAt     DateTime? // confirmation email not sent because the form was on hold; cleared once handled
+  optInHeldAttempts Int     @default(0) // unexplained rejections of the held confirmation
   customFields    Json?        @default("{}")
   engagementScore Int          @default(3) // 1 to 5 stars
   lastEngagedAt   DateTime?
