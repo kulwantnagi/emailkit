@@ -55,6 +55,7 @@ type ContactFields = Pick<Contact, 'email' | 'firstName' | 'lastName' | 'phone' 
   customFields: Record<string, any>;
   source?: string | null;
   emailValidation?: string;
+  formSignupAt?: Date;
 };
 
 /** Persistence used by the module. Prisma in production, in-memory in tests. */
@@ -173,6 +174,7 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
           status: forcedStatus || input.status || 'SUBSCRIBED',
           customFields: input.customFields || {},
           source: SOURCE_LABEL[source.kind],
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
           ...(verdict ? { emailValidation: validationFor(verdict) } : {}),
         });
         becameSubscribed = contact.status === 'SUBSCRIBED';
@@ -185,6 +187,7 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
           lastName: blankToNull(input.lastName) ?? existing.lastName,
           phone: blankToNull(input.phone) ?? existing.phone,
           status,
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
         };
         if (input.customFields && Object.keys(input.customFields).length > 0) {
           update.customFields = { ...((existing.customFields as Record<string, any>) || {}), ...input.customFields };

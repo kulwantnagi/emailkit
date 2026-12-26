@@ -61,10 +61,10 @@ function savedSecrets(settings: StoredSettings): SavedSecrets {
 
 /** What the browser gets: everything except credentials, which are reduced to "saved, ends in …". */
 function present(settings: StoredSettings) {
-  const { smtpPass, sendgridApiKey, resendApiKey, resendWebhookSecret, brevoApiKey, sesSecretAccessKey, ...rest } = settings;
+  const { smtpPass, sendgridApiKey, resendApiKey, resendWebhookSecret, brevoApiKey, sesSecretAccessKey, turnstileSecret, ...rest } = settings;
   return {
     success: true,
-    data: { ...rest, resendApiKey: '', resendWebhookSecret: '', brevoApiKey: '', sesSecretAccessKey: '' },
+    data: { ...rest, resendApiKey: '', resendWebhookSecret: '', brevoApiKey: '', sesSecretAccessKey: '', turnstileSecret: '' },
     savedSecrets: savedSecrets(settings),
     // The saved provider may be one the app no longer offers (SMTP, SendGrid).
     providerSupported: isProviderId(settings.provider),
@@ -112,6 +112,8 @@ async function handlePOST(req: NextRequest) {
     optInHeading: form.optInHeading || null,
     optInMessage: form.optInMessage || null,
     optInButtonText: form.optInButtonText || null,
+    turnstileSiteKey: form.turnstileSiteKey || null,
+    turnstileSecret: form.turnstileSecret ? encryptSecret(form.turnstileSecret) : undefined,
   };
 
   const updated = await db.emailSetting.update({ where: { id: 'default' }, data });

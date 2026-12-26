@@ -11,6 +11,13 @@ export async function runScheduledWork(now: Date = new Date()) {
   const sequences = await processDueSequences(now);
   const workflows = await resumeDueWorkflowRuns(now);
   const campaigns = await processDueCampaigns(now);
+  // Confirmations held while a form was paused, a batch per tick. Must never break the tick.
+  try {
+    const { sendHeldConfirmations } = await import('@/lib/deliverability/signup-health');
+    await sendHeldConfirmations();
+  } catch (error) {
+    console.error('Held confirmations failed:', error);
+  }
   // The instance-wide rate check runs every ten minutes. It must never break the tick.
   const tenMinute = now.getMinutes() % 10 === 0;
   if (tenMinute) {
@@ -50,6 +57,12 @@ export async function runScheduledWork(now: Date = new Date()) {
       await pruneOldSendLogs(now);
     } catch (error) {
       console.error('Could not prune old send logs:', error);
+    }
+    try {
+      const { checkConfirmationRates } = await import('@/lib/deliverability/signup-health');
+      await checkConfirmationRates(now);
+    } catch (error) {
+      console.error('Confirmation rate check failed:', error);
     }
   }
   return { at: now.toISOString(), sequences, workflows, campaigns };

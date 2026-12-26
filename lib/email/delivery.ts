@@ -13,6 +13,9 @@ export interface SendEmailOptions {
   fromName?: string;
   fromEmail?: string;
   replyTo?: string;
+  /** Recorded on the email log, so bounces and replies can be traced back. */
+  origin?: string;
+  originId?: string;
 }
 
 export interface SendEmailResult {
@@ -62,6 +65,7 @@ export async function getEmailSettings() {
     sesSecretAccessKey: settings.sesSecretAccessKey ? decryptSecret(settings.sesSecretAccessKey) : settings.sesSecretAccessKey,
     smtpPass: settings.smtpPass ? decryptSecret(settings.smtpPass) : settings.smtpPass,
     sendgridApiKey: settings.sendgridApiKey ? decryptSecret(settings.sendgridApiKey) : settings.sendgridApiKey,
+    turnstileSecret: settings.turnstileSecret ? decryptSecret(settings.turnstileSecret) : settings.turnstileSecret,
   };
 }
 
@@ -287,18 +291,21 @@ export async function loadTransport(): Promise<Transport> {
 export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   const transport = await loadTransport();
   const result = await transport.send(options);
-  await recordEmailLog(options.to, options.subject, result.ok ? 'SENT' : 'FAILED', result.error);
+  await recordEmailLog(options, result);
   return result;
 }
 
-async function recordEmailLog(toEmail: string, subject: string, status: string, error?: string) {
+async function recordEmailLog(options: SendEmailOptions, result: SendEmailResult) {
   try {
     await db.emailLog.create({
       data: {
-        toEmail,
-        subject,
-        status,
-        error: error || null,
+        toEmail: options.to,
+        subject: options.subject,
+        status: result.ok ? 'SENT' : 'FAILED',
+        error: result.error || null,
+        messageId: result.messageId || null,
+        origin: options.origin || null,
+        originId: options.originId || null,
       },
     });
   } catch (e) {

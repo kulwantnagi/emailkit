@@ -10,6 +10,10 @@ const check = vi.hoisted(() => vi.fn(async () => {}));
 const enforce = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/lib/deliverability/postmaster', () => ({ runPostmasterCheck: check, enforcePostmaster: enforce }));
 
+const held = vi.hoisted(() => vi.fn(async () => 0));
+const rates = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/lib/deliverability/signup-health', () => ({ sendHeldConfirmations: held, checkConfirmationRates: rates }));
+
 import { runScheduledWork } from './tick';
 
 beforeEach(() => vi.clearAllMocks());
@@ -50,5 +54,22 @@ describe('runScheduledWork enforces a stored Postmaster figure every 10 minutes'
     enforce.mockRejectedValueOnce(new Error('boom'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(runScheduledWork(new Date('2026-12-25T14:10:00Z'))).resolves.toMatchObject({ campaigns: 0 });
+  });
+});
+
+describe('runScheduledWork and signup health', () => {
+  // Local times: the hourly gate reads the local minute.
+  it('sends held confirmations every tick and checks confirm rates hourly', async () => {
+    await runScheduledWork(new Date(2026, 11, 25, 14, 0));
+    await runScheduledWork(new Date(2026, 11, 25, 14, 1));
+    expect(held).toHaveBeenCalledTimes(2);
+    expect(rates).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failure in either never breaks the tick', async () => {
+    held.mockRejectedValueOnce(new Error('boom'));
+    rates.mockRejectedValueOnce(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(runScheduledWork(new Date(2026, 11, 25, 14, 0))).resolves.toMatchObject({ campaigns: 0 });
   });
 });

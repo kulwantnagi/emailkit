@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { withBrandHeader } from '@/lib/brand/email';
 import { contactIntake } from '@/lib/contacts/intake';
 import { getSuppression, isHardSuppression, liftForOptIn } from '@/lib/contacts/suppression';
-import { sendEmail } from '@/lib/email/delivery';
+import { sendEmail, type SendEmailResult } from '@/lib/email/delivery';
 import { signLink } from '@/lib/email/links';
 import { APP_NAME } from '@/lib/config/app';
 
@@ -67,7 +67,17 @@ export function confirmationEmailHtml(opts: {
 </div>`;
 }
 
-export type PendingOutcome = 'pending' | 'already_subscribed' | 'blocked';
+export type PendingOutcome = 'pending' | 'held' | 'already_subscribed' | 'blocked';
+
+export interface OptInForm {
+  id: string;
+  optInTemplateId?: string | null;
+  optInSubject?: string | null;
+  optInHeading?: string | null;
+  optInMessage?: string | null;
+  optInButtonText?: string | null;
+  emailsHeldAt?: Date | null;
+}
 
 /**
  * Holds a form signup until it is confirmed. Someone already subscribed is not
@@ -75,14 +85,7 @@ export type PendingOutcome = 'pending' | 'already_subscribed' | 'blocked';
  */
 export async function startDoubleOptIn(
   input: { email: string; firstName?: string | null; lastName?: string | null; customFields?: Record<string, any> | null },
-  form: {
-    id: string;
-    optInTemplateId?: string | null;
-    optInSubject?: string | null;
-    optInHeading?: string | null;
-    optInMessage?: string | null;
-    optInButtonText?: string | null;
-  },
+  form: OptInForm,
   baseUrl: string
 ): Promise<PendingOutcome> {
   const existing = await db.contact.findUnique({ where: { email: input.email }, select: { status: true } });
@@ -100,7 +103,25 @@ export async function startDoubleOptIn(
     { kind: 'API' },
     { ignoreSuppression: true }
   );
-  await db.contact.update({ where: { id: contact.id }, data: { pendingFormId: form.id } });
+  // While the form is on hold the signup is kept and the tick sends the email after a release.
+  // Otherwise any earlier held mark is cleared here, so the tick cannot send a second copy.
+  await db.contact.update({
+    where: { id: contact.id },
+    data: { pendingFormId: form.id, optInHeldAt: form.emailsHeldAt ? new Date() : null },
+  });
+  if (form.emailsHeldAt) return 'held';
+
+  const result = await sendConfirmation(contact, form, baseUrl);
+  if (!result.ok) throw new Error('We could not send the confirmation email. Please try again in a moment.');
+  return 'pending';
+}
+
+/** Builds and sends the confirmation email for a PENDING contact. */
+export async function sendConfirmation(
+  contact: { id: string; email: string; firstName?: string | null },
+  form: OptInForm,
+  baseUrl: string
+): Promise<SendEmailResult> {
 
   const settings = await db.emailSetting.findUnique({
     where: { id: 'default' },
@@ -163,14 +184,14 @@ export async function startDoubleOptIn(
       : `Please confirm your subscription to ${senderName}: ${confirmUrl}\n\nIf you did not ask for this, ignore this email.`;
   }
 
-  const result = await sendEmail({
+  return sendEmail({
     to: contact.email,
     subject,
     html: await withBrandHeader(html, senderName),
     text: textBody,
+    origin: 'OPT_IN',
+    originId: form.id,
   });
-  if (!result.ok) throw new Error('We could not send the confirmation email. Please try again in a moment.');
-  return 'pending';
 }
 
 /** The confirmation link was clicked: subscribe for real and run everything the form does. */

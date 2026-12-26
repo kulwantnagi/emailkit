@@ -5,5 +5,6 @@ export function alertPath(kind: string, key: string): string {
     const id = key.split(':')[1];
     if (id) return `/campaigns/${encodeURIComponent(id)}`;
   }
+  if (kind === 'signup_hold' || kind === 'confirmation_rate') return '/forms';
   return '/';
 }

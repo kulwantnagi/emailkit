@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { suppress } from '@/lib/contacts/suppression';
 import { checkCampaignHealthQuietly } from '@/lib/deliverability/campaign-guard';
 import { checkBlocklist } from '@/lib/deliverability/blocklist';
+import { checkSignupBounces } from '@/lib/deliverability/signup-health';
 import { bounceKindValue, hasMailboxGoneSignal } from '@/lib/deliverability/bounce-reasons';
 
 /**
@@ -262,6 +263,15 @@ async function recordRefusal(
   return true;
 }
 
+/** Many bounced confirmations mean bots are using a form. Never breaks the webhook. */
+async function checkSignupBouncesQuietly(formId: string): Promise<void> {
+  try {
+    await checkSignupBounces(formId);
+  } catch (err) {
+    console.error('Signup bounce check failed:', formId, err);
+  }
+}
+
 /** A bounce naming a blocklist may mean the sending server is listed. Never breaks the webhook. */
 async function checkNamedBlocklist(bounceKind: string | undefined): Promise<void> {
   const list = bounceKind?.startsWith('blocklist:') ? bounceKind.slice('blocklist:'.length) : null;
@@ -353,6 +363,8 @@ export async function recordDeliveryEvent(problem: DeliveryEvent): Promise<void>
     data: { bouncedAt: new Date(), status: kind === 'complaint' ? 'COMPLAINED' : 'BOUNCED', error: note, bounceKind },
   });
   if (claimed.count === 0) return;
+
+  if (log.origin === 'OPT_IN' && log.originId && kind === 'hard_bounce') await checkSignupBouncesQuietly(log.originId);
 
   if (log.origin === 'CAMPAIGN' && log.originId) {
     const recipient = await db.broadcastRecipient.findUnique({

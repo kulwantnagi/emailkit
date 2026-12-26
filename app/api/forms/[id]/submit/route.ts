@@ -6,6 +6,8 @@ import { AddressRejectedError } from '@/lib/deliverability/address-check';
 import { clientAddress, LIMITS, rateLimit } from '@/lib/http/rate-limit';
 import { startDoubleOptIn } from '@/lib/contacts/opt-in';
 import { APP_URL } from '@/lib/config/app';
+import { decryptSecret } from '@/lib/crypto/vault';
+import { verifyTurnstile } from '@/lib/deliverability/turnstile';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,7 +53,7 @@ async function handlePOST(
     // Answer as if it worked, and do nothing.
     if (typeof body.website === 'string' && body.website.trim() !== '') {
       return NextResponse.json(
-        { success: true, message: 'Thank you for subscribing!', redirectUrl: null },
+        { success: true, message: 'Thank you for subscribing!', redirectUrl: null, awaitingConfirmation: false },
         { status: 200, headers: CORS_HEADERS }
       );
     }
@@ -84,6 +86,23 @@ async function handlePOST(
       );
     }
 
+    // Turnstile runs only when both keys are saved. If Cloudflare cannot be reached the signup
+    // goes through, still rate limited.
+    const keys = await db.emailSetting.findUnique({
+      where: { id: 'default' },
+      select: { turnstileSiteKey: true, turnstileSecret: true },
+    });
+    const turnstileSecret = keys?.turnstileSiteKey ? decryptSecret(keys.turnstileSecret) : '';
+    if (turnstileSecret) {
+      const token = typeof body.turnstileToken === 'string' ? body.turnstileToken : null;
+      if ((await verifyTurnstile(token, ip === 'unknown' ? null : ip, turnstileSecret)) === 'fail') {
+        return NextResponse.json(
+          { success: false, error: 'Please complete the check that you are not a robot, then try again.' },
+          { status: 403, headers: CORS_HEADERS }
+        );
+      }
+    }
+
     const cleanEmail = normalizeEmail(email)!;
     const cleanFirstName = typeof firstName === 'string' ? firstName.slice(0, 100).trim() : null;
     const cleanLastName = typeof lastName === 'string' ? lastName.slice(0, 100).trim() : null;
@@ -110,7 +129,8 @@ async function handlePOST(
         form,
         baseUrl
       );
-      awaitingConfirmation = outcome === 'pending';
+      // A held confirmation is sent later, so the person is told the same thing.
+      awaitingConfirmation = outcome === 'pending' || outcome === 'held';
       if (outcome === 'already_subscribed') {
         // Already confirmed once: treat it as a normal submission (tag, events).
         await contactIntake.capture(

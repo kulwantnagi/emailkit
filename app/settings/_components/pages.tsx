@@ -113,9 +113,9 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         slug: 'integrations',
         label: 'Integrations',
-        description: 'Add subscribers from Zapier, Pabbly, Make and other tools.',
+        description: 'Add subscribers from Zapier, Pabbly, Make and other tools, and protect signup forms.',
         icon: Webhook,
-        fields: [],
+        fields: ['turnstileSiteKey', 'turnstileSecret'],
       },
       {
         slug: 'system',

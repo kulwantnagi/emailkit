@@ -66,4 +66,16 @@ export const LIMITS = {
   },
 } as const;
 
+// Signup forms: bot check, held confirmations and the confirm rate.
+export const SIGNUP_LIMITS = {
+  lookback: 50, // latest confirmation emails judged for bounces
+  minBounced: 10, // hold the form at this many bounced...
+  bounceShare: 0.2, // ...when they are also more than this share
+  confirmLookback: 100, // latest confirmation emails judged for the confirm rate
+  confirmMinAgeHours: 48, // younger ones have not had time to be confirmed
+  minConfirmRate: 0.05, // alert below this
+  releaseBatch: 40, // held confirmations sent per tick after a release
+  turnstileTimeoutMs: 5000, // longest wait for Cloudflare's siteverify
+} as const;
+
 export const MAX_EMAIL_BYTES = LIMITS.MAX_EMAIL_BYTES;

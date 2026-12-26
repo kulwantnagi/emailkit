@@ -33,6 +33,8 @@ export interface EmailSettingsForm {
   optInHeading: string;
   optInMessage: string;
   optInButtonText: string;
+  turnstileSiteKey: string;
+  turnstileSecret: string;
 }
 
 export type SettingsField = keyof EmailSettingsForm;
@@ -60,6 +62,8 @@ export const EMPTY_SETTINGS: EmailSettingsForm = {
   optInHeading: '',
   optInMessage: '',
   optInButtonText: '',
+  turnstileSiteKey: '',
+  turnstileSecret: '',
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -98,11 +102,13 @@ export function toSettingsForm(source: unknown): EmailSettingsForm {
     optInHeading: text(data.optInHeading),
     optInMessage: text(data.optInMessage),
     optInButtonText: text(data.optInButtonText),
+    turnstileSiteKey: text(data.turnstileSiteKey),
+    turnstileSecret: text(data.turnstileSecret),
   };
 }
 
 /** Credentials that are never sent back to the browser once saved. */
-export const SECRET_FIELDS = ['resendApiKey', 'resendWebhookSecret', 'brevoApiKey', 'sesSecretAccessKey'] as const;
+export const SECRET_FIELDS = ['resendApiKey', 'resendWebhookSecret', 'brevoApiKey', 'sesSecretAccessKey', 'turnstileSecret'] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
 /** Which secrets already have a saved value, and the last characters of each to recognise it by. */
 export type SavedSecrets = Partial<Record<SecretField, string>>;
@@ -136,6 +142,13 @@ export function validateSettings(form: EmailSettingsForm, saved: SavedSecrets = 
 
   if (form.resendWebhookSecret && !/^whsec_[A-Za-z0-9+/=]+$/.test(form.resendWebhookSecret)) {
     errors.resendWebhookSecret = 'A Resend signing secret starts with whsec_.';
+  }
+
+  // The bot check needs both keys. Clearing the site key turns it off.
+  if (form.turnstileSiteKey && !has('turnstileSecret')) errors.turnstileSecret = 'Enter the secret key too.';
+  if (form.turnstileSecret && !form.turnstileSiteKey) errors.turnstileSiteKey = 'Enter the site key too.';
+  if (form.turnstileSiteKey && !/^[A-Za-z0-9_.-]{1,100}$/.test(form.turnstileSiteKey)) {
+    errors.turnstileSiteKey = 'This is not a Turnstile site key.';
   }
 
   // 0 is Automatic, sized from the Amazon SES limits. Other providers treat it as 40.

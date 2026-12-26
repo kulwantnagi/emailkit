@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db', () => ({ db: {} }));
+const store = vi.hoisted(() => ({ emailSetting: { findUnique: vi.fn() }, emailLog: { create: vi.fn() } }));
+vi.mock('@/lib/db', () => ({ db: store }));
 vi.mock('@/lib/crypto/vault', () => ({ decryptSecret: (v: string) => v }));
 const sendMail = vi.fn();
 const smtpOptions = vi.fn();
@@ -13,7 +14,7 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
-import { createTransport } from './delivery';
+import { createTransport, sendEmail } from './delivery';
 
 const envelope = { to: 'reader@example.com', subject: 's', html: '<p>h</p>' };
 const settings = (provider: string): any => ({
@@ -135,5 +136,16 @@ describe('retryable on SMTP', () => {
     expect(await send('SMTP')).toMatchObject({ retryable: false });
     sendMail.mockRejectedValue(new Error('Connection timeout'));
     expect(await send('SMTP')).toMatchObject({ retryable: false });
+  });
+});
+
+describe('sendEmail log', () => {
+  it('records the origin and the provider message id', async () => {
+    store.emailSetting.findUnique.mockResolvedValue(settings('RESEND'));
+    reply(200, { id: 'm-1' });
+    await sendEmail({ ...envelope, origin: 'OPT_IN', originId: 'f1' });
+    expect(store.emailLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ toEmail: 'reader@example.com', status: 'SENT', messageId: 'm-1', origin: 'OPT_IN', originId: 'f1' }),
+    });
   });
 });
