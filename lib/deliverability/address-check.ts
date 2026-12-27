@@ -52,7 +52,7 @@ export async function checkAddress(
   const parts = address.split('@');
   const [local, domain] = parts;
   // A mistyped gmail.com is caught first, even when the typo breaks the domain ("gmail,com").
-  const gmail = parts.length === 2 && local.length <= 64 && LOCAL.test(local) ? suggestGmail(domain) : null;
+  const gmail = address.length <= 254 && parts.length === 2 && local.length <= 64 && LOCAL.test(local) ? suggestGmail(domain) : null;
   if (gmail) return verdict('invalid', 'typo', `${local}@${gmail}`);
   if (
     address.length > 254 ||

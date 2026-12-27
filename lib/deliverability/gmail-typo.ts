@@ -26,6 +26,8 @@ const isGmailName = (name: string) => name === 'gmail' || (distance(name, 'gmail
 
 /** "gmail.com" when the domain is a misspelling of it, otherwise null. */
 export function suggestGmail(domain: string): string | null {
+  // A gmail.com typo is short; anything longer is not one, and is not worth comparing.
+  if (domain.length > 16) return null;
   const d = domain.toLowerCase().trim().replace(/,/g, '.').replace(/\.{2,}/g, '.').replace(/\.+$/, '');
   if (domain === 'gmail.com') return null;
   const labels = d.split('.');

@@ -40,6 +40,11 @@ describe('suggestGmail', () => {
     }
   });
 
+  it('gives up at once on a long domain', () => {
+    expect(suggestGmail('g'.repeat(60000) + '.com')).toBeNull();
+    expect(suggestGmail('gmail.com.' + 'x'.repeat(10))).toBeNull();
+  });
+
   it('fixes a misspelt name and ending together', () => {
     for (const d of ['gmial.con', 'gmal.cm', 'gamil.co', 'gnail.vom', 'gmaill.comm']) expect(suggestGmail(d), d).toBe('gmail.com');
   });
