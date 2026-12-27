@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { formFieldError, webUrlOrNull } from '@/lib/forms/web-url';
 import { route, type RouteUser } from '@/lib/http/route';
 import { can } from '@/lib/auth/roles';
 
@@ -52,6 +53,9 @@ async function handlePOST(req: NextRequest) {
     optInButtonText,
   } = body;
 
+  const fieldError = formFieldError(body);
+  if (fieldError) return NextResponse.json({ success: false, error: fieldError }, { status: 400 });
+
   if (!name) {
     return NextResponse.json({ success: false, error: 'Form name is required' }, { status: 400 });
   }
@@ -64,7 +68,7 @@ async function handlePOST(req: NextRequest) {
       description: description || null,
       buttonText,
       successMessage,
-      redirectUrl: redirectUrl || null,
+      redirectUrl: webUrlOrNull(redirectUrl),
       tagId: tagId || null,
       doubleOptIn: Boolean(doubleOptIn),
       optInTemplateId: typeof optInTemplateId === 'string' ? optInTemplateId.trim() || null : null,

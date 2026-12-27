@@ -214,4 +214,17 @@ describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
     expect(json.awaitingConfirmation).toBe(true);
     expect(json.message).toMatch(/Check your inbox/);
   });
+
+  it('only ever sends back an http or https redirect', async () => {
+    for (const [url, sent] of [
+      ['javascript:alert(1)', null],
+      ['data:text/html,x', null],
+      ['https://acme.com/thanks', 'https://acme.com/thanks'],
+    ]) {
+      (db.form.findUnique as any).mockResolvedValue({ id: 'form-1', title: 'T', status: 'ACTIVE', doubleOptIn: false, redirectUrl: url });
+      const json = await (await submit({ email: 'a@acme.com' })).json();
+      expect(json.redirectUrl, String(url)).toBe(sent);
+    }
+  });
 });
+

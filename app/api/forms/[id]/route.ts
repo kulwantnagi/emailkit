@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { formFieldError, webUrlOrNull } from '@/lib/forms/web-url';
 import { route } from '@/lib/http/route';
 import { resolveAlert } from '@/lib/deliverability/alerts';
 
@@ -54,6 +55,9 @@ async function handlePUT(
     optInButtonText,
   } = body;
 
+  const fieldError = formFieldError(body);
+  if (fieldError) return NextResponse.json({ success: false, error: fieldError }, { status: 400 });
+
   const updated = await db.form.update({
     where: { id },
     data: {
@@ -63,7 +67,7 @@ async function handlePUT(
       ...(description !== undefined ? { description } : {}),
       ...(buttonText ? { buttonText } : {}),
       ...(successMessage ? { successMessage } : {}),
-      ...(redirectUrl !== undefined ? { redirectUrl } : {}),
+      ...(redirectUrl !== undefined ? { redirectUrl: webUrlOrNull(redirectUrl) } : {}),
       ...(tagId !== undefined ? { tagId } : {}),
       ...(doubleOptIn !== undefined ? { doubleOptIn: Boolean(doubleOptIn) } : {}),
       ...(optInTemplateId !== undefined ? { optInTemplateId: typeof optInTemplateId === 'string' ? optInTemplateId.trim() || null : null } : {}),

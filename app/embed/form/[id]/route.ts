@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { APP_URL } from '@/lib/config/app';
+import { FORM_TYPES, webUrlOrNull } from '@/lib/forms/web-url';
+
+/**
+ * JSON that is safe inside a script: no `<` or `>` to close the tag or start markup, and no
+ * U+2028/U+2029, which end a line in older JavaScript.
+ */
+const scriptJson = (value: unknown) =>
+  JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 
 export async function GET(
   req: NextRequest,
@@ -34,19 +47,25 @@ export async function GET(
     const siteKey = keys?.turnstileSecret ? keys.turnstileSiteKey || '' : '';
 
     const baseUrl = APP_URL;
-    const formType = form.type || 'INLINE';
-    const title = form.title.replace(/"/g, '\\"');
-    const description = (form.description || '').replace(/"/g, '\\"');
-    const buttonText = (form.buttonText || 'Subscribe').replace(/"/g, '\\"');
-    const successMessage = (form.successMessage || 'Thank you for subscribing!').replace(/"/g, '\\"');
-    const redirectUrl = form.redirectUrl || '';
+    // Everything an editor wrote reaches the visitor's page as JSON data, set as text, never as
+    // code or HTML: the script runs on other people's sites.
+    const cfg = {
+      formId: form.id,
+      submitUrl: `${baseUrl}/api/forms/${encodeURIComponent(form.id)}/submit`,
+      type: form.type && FORM_TYPES.has(form.type) ? form.type : 'INLINE',
+      title: form.title || '',
+      description: form.description || '',
+      buttonText: form.buttonText || 'Subscribe',
+      successMessage: form.successMessage || 'Thank you for subscribing!',
+      redirectUrl: webUrlOrNull(form.redirectUrl) ?? '',
+    };
 
     // Generate responsive, self-contained JavaScript embed code
     const jsCode = `(function() {
-  var formId = "${form.id}";
-  var submitUrl = "${baseUrl}/api/forms/${form.id}/submit";
-  var type = "${formType}";
-  var redirectUrl = "${redirectUrl}";
+  var cfg = ${scriptJson(cfg)};
+  var formId = cfg.formId;
+  var submitUrl = cfg.submitUrl;
+  var type = cfg.type;
   var siteKey = ${JSON.stringify(siteKey).replace(/</g, '\\u003c')};
 
   var containerId = "lw-form-" + formId;
@@ -204,8 +223,7 @@ export async function GET(
   var cardHtml = \`
     <div class="lw-card">
       \${type !== 'INLINE' ? '<button type="button" class="lw-close-btn" aria-label="Close">&times;</button>' : ''}
-      <h3 class="lw-title">${title}</h3>
-      \${"${description}" ? '<p class="lw-desc">${description}</p>' : ''}
+      <h3 class="lw-title"></h3>
       <form class="lw-form-element">
         <div class="lw-input-group">
           <input type="text" name="firstName" placeholder="First Name (optional)" class="lw-input" />
@@ -218,7 +236,7 @@ export async function GET(
         </div>
         <div class="lw-turnstile"></div>
         <button type="submit" class="lw-submit-btn">
-          <span>${buttonText}</span>
+          <span class="lw-submit-text"></span>
         </button>
         <div class="lw-feedback"></div>
       </form>
@@ -243,6 +261,17 @@ export async function GET(
       document.body.appendChild(wrapper);
     }
   }
+
+  // The form's own words, as text.
+  var titleEl = wrapper.querySelector(".lw-title");
+  titleEl.textContent = cfg.title;
+  if (cfg.description) {
+    var desc = document.createElement("p");
+    desc.className = "lw-desc";
+    desc.textContent = cfg.description;
+    titleEl.parentNode.insertBefore(desc, titleEl.nextSibling);
+  }
+  wrapper.querySelector(".lw-submit-text").textContent = cfg.buttonText;
 
   // Handle Close button for modal / slide
   var closeBtn = wrapper.querySelector(".lw-close-btn");
@@ -321,13 +350,13 @@ export async function GET(
     .then(function(data) {
       resetCheck();
       if (data.success) {
-        if (data.redirectUrl) {
+        if (data.redirectUrl && /^https?:\\/\\//i.test(data.redirectUrl)) {
           window.location.href = data.redirectUrl;
           return;
         }
         formElem.reset();
         feedback.className = "lw-feedback lw-success";
-        feedback.textContent = data.message || "${successMessage}";
+        feedback.textContent = data.message || cfg.successMessage;
         feedback.style.display = "block";
       } else {
         submitBtn.disabled = false;

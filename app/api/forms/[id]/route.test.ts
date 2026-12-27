@@ -32,3 +32,31 @@ describe('form alerts', () => {
     expect(resolveAlert).not.toHaveBeenCalled();
   });
 });
+
+describe('saving a form', () => {
+  beforeEach(async () => {
+    const { db } = await import('@/lib/db');
+    (db.form.update as any).mockClear();
+  });
+
+  it('refuses a redirect that is not an http or https address', async () => {
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', '";alert(1);//', 'vbscript:x']) {
+      const res = await put({ redirectUrl: url });
+      expect(res.status, url).toBe(400);
+    }
+    const { db } = await import('@/lib/db');
+    expect(db.form.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a web address, or none', async () => {
+    expect((await put({ redirectUrl: 'https://acme.com/thanks' })).status).toBe(200);
+    expect((await put({ redirectUrl: '' })).status).toBe(200);
+    expect((await put({ redirectUrl: null })).status).toBe(200);
+  });
+
+  it('refuses an unknown form type', async () => {
+    expect((await put({ type: 'INLINE";alert(1);//' })).status).toBe(400);
+    expect((await put({ type: 'MODAL' })).status).toBe(200);
+  });
+});
+

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { webUrlOrNull } from '@/lib/forms/web-url';
 import { contactIntake, normalizeEmail } from '@/lib/contacts/intake';
 import { route } from '@/lib/http/route';
 import { AddressRejectedError } from '@/lib/deliverability/address-check';
@@ -170,7 +171,7 @@ async function handlePOST(
           ? 'Almost done! Check your inbox and click the link to confirm your subscription.'
           : form.successMessage || 'Thank you for subscribing!',
         // The redirect waits for the confirmation click when one is needed.
-        redirectUrl: awaitingConfirmation ? null : form.redirectUrl || null,
+        redirectUrl: awaitingConfirmation ? null : webUrlOrNull(form.redirectUrl),
         awaitingConfirmation,
       },
       { status: 200, headers: CORS_HEADERS }
