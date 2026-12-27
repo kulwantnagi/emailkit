@@ -325,6 +325,7 @@ model EmailSetting {
   cleanupIssues  Int     @default(6) // campaigns ignored before a reader is cold
   cleanupDays    Int     @default(180) // days without engagement before a reader is cold
   cleanupRanOn   String? // YYYY-MM-DD (UTC) the daily cleanup last finished
+  cleanupSentToday String? // "YYYY-MM-DD:n": last-chance emails sent that UTC day
   fullMailboxSweptOn String? // YYYY-MM-DD (UTC) the daily full-mailbox sweep last finished
   domainsRecheckedOn String? // YYYY-MM-DD (UTC) the weekly MX recheck last finished
   updatedAt      DateTime @updatedAt

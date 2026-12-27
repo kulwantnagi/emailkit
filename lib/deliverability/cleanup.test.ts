@@ -20,7 +20,7 @@ vi.mock('@/lib/http/rate-limit', () => ({
 
 import { db } from '@/lib/db';
 import { APP_URL } from '@/lib/config/app';
-import { isCold, runCleanup, runDailyCleanup } from './cleanup';
+import { cleanupPreview, dailyCap, isCold, runCleanup, runDailyCleanup } from './cleanup';
 import { createOutbox, prismaDeliveryLog, recordClick } from '@/lib/email/outbound';
 import { touchContactEngagement } from '@/lib/engagement';
 import { PUT } from '@/app/api/contacts/[id]/route';
@@ -28,6 +28,7 @@ import { signLink } from '@/lib/email/links';
 import { SENDABLE_CONTACT } from '@/lib/segments/audience';
 import { contactIntake } from '@/lib/contacts/intake';
 import { GET, POST } from '@/app/api/keep/route';
+import { GET as PREVIEW } from '@/app/api/settings/cleanup/route';
 
 const DAY = 86_400_000;
 const NOW = new Date('2026-12-26T03:00:00.000Z');
@@ -87,6 +88,12 @@ describe('isCold', () => {
     // signing up again restarts the clock, for both rules
     expect(isCold({ lastEngagedAt: null, createdAt: ago(400), formSignupAt: ago(1), campaignsSinceEngaged: 20 }, S, NOW)).toBe(false);
     expect(isCold({ lastEngagedAt: ago(300), createdAt: ago(400), formSignupAt: ago(1), campaignsSinceEngaged: 20 }, S, NOW)).toBe(false);
+  });
+});
+
+describe('dailyCap', () => {
+  it('is 2% of subscribers, from 20 to 500', () => {
+    expect([0, 999, 1000, 5000, 25_000, 1_000_000].map(dailyCap)).toEqual([20, 20, 20, 100, 500, 500]);
   });
 });
 
@@ -298,7 +305,66 @@ describe.skipIf(!sqlite)('list cleanup on real SQLite', () => {
     expect(await marked()).toBe(3);
   });
 
+  it('asks no more than the daily cap across ticks, and counts afresh the next day', async () => {
+    for (let i = 0; i < 45; i++) await contact({}, 3); // cap: 20
+    const run = (at: Date) => runCleanup(at, outbox, 8);
+    expect(await run(NOW)).toMatchObject({ lastChance: 8, more: true });
+    expect(await run(NOW)).toMatchObject({ lastChance: 8, more: true });
+    expect(await run(NOW)).toMatchObject({ lastChance: 4, more: false });
+    expect(await run(NOW)).toMatchObject({ lastChance: 0, more: false });
+    expect(sent).toHaveLength(20);
+    expect(await run(new Date(NOW.getTime() + DAY))).toMatchObject({ lastChance: 8 });
+    expect(sent).toHaveLength(28);
+  });
+
+  it('a send that did not go out does not use up the day', async () => {
+    for (let i = 0; i < 25; i++) await contact({}, 3);
+    failWith = { error: 'slow down', retryable: true };
+    await runCleanup(NOW, outbox);
+    failWith = { error: 'bad key', notSent: true };
+    await runCleanup(NOW, outbox);
+    failWith = null;
+    expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 20, more: false });
+  });
+
+  it('an error before the send releases the claim', async () => {
+    const c = await contact({}, 3);
+    const broken = createOutbox({
+      transport: { provider: 'TEST', send: async () => ({ ok: true, provider: 'TEST' }) } as any,
+      log: { open: async () => { throw new Error('database busy'); }, close: async () => {} },
+      baseUrl: APP_URL,
+      trackOpens: true,
+      trackClicks: true,
+    });
+    expect(await runCleanup(NOW, broken)).toMatchObject({ lastChance: 0 });
+    expect((await reload(c.id)).lastChanceSentAt).toBeNull();
+    expect(await runCleanup(NOW, outbox)).toMatchObject({ lastChance: 1 });
+  });
+
+  it('a dormant contact subscribed again through the API starts the clock afresh', async () => {
+    const c = await contact({ status: 'DORMANT', lastEngagedAt: ago(300), lastChanceSentAt: ago(20) }, 6);
+    await contactIntake.capture({ email: c.email, status: 'SUBSCRIBED' }, { kind: 'API' });
+    const after = await reload(c.id);
+    expect(after.status).toBe('SUBSCRIBED');
+    expect(after.lastEngagedAt!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    // Any other update leaves the date alone.
+    const other = await contact({ lastEngagedAt: ago(300) });
+    await contactIntake.capture({ email: other.email, status: 'SUBSCRIBED' }, { kind: 'API' });
+    expect((await reload(other.id)).lastEngagedAt).toEqual(ago(300));
+  });
+
+  it('tells the settings page how many would be asked now and the daily cap', async () => {
+    for (let i = 0; i < 25; i++) await contact({}, 3);
+    await contact();
+    expect(await cleanupPreview(NOW)).toEqual({ due: 25, perDay: 20 });
+    const res = await PREVIEW(new NextRequest('https://app.test/api/settings/cleanup'), { params: Promise.resolve({}) });
+    expect(await res.json()).toMatchObject({ success: true, data: { perDay: 20 } });
+    expect(sent).toHaveLength(0);
+  });
+
   it('runs once a day from 03:00 UTC, a batch per tick until done', async () => {
+    // Enough readers for a daily cap above 45.
+    await db.contact.createMany({ data: Array.from({ length: 2500 }, (_, i) => ({ email: `new${i}@x.co`, createdAt: NOW })) });
     for (let i = 0; i < 45; i++) await contact({}, 3);
     const tick = (iso: string) => runDailyCleanup(new Date(iso), async () => outbox);
     expect(await tick('2026-12-26T02:59:00Z')).toBeNull();

@@ -82,6 +82,19 @@ async function saveChecks(
   }
 }
 
+/** Marks domains as looked at, leaving what is known about them, so the next run moves on to others. */
+async function bumpCheckedAt(domains: string[], checkedAt: Date): Promise<void> {
+  const stored = new Set<string>();
+  for (const part of chunks(domains, 90)) {
+    const found = await db.domainCheck.findMany({ where: { domain: { in: part } }, select: { domain: true } });
+    for (const row of found) stored.add(row.domain);
+    await db.domainCheck.updateMany({ where: { domain: { in: part } }, data: { checkedAt } });
+  }
+  for (const part of chunks(domains.filter((d) => !stored.has(d)), 30)) {
+    await db.domainCheck.createMany({ data: part.map((domain) => ({ domain, checkedAt })) });
+  }
+}
+
 async function retireDomain(domain: string): Promise<void> {
   const rows = await db.$queryRawUnsafe<Array<{ email: string }>>(
     `SELECT "email" FROM "Contact" WHERE ${DOMAIN} = ? AND "status" <> 'BOUNCED'`,
@@ -99,7 +112,7 @@ export interface RecheckResult {
 /**
  * Looks up the mail server of up to domainsPerRun domains not checked since `since`. A domain is retired
  * on its second failure at least failureGapHours after the first. A lookup error says nothing about the
- * domain. When too many lookups fail or error, the trouble is taken to be ours and nothing changes.
+ * domain. When too many lookups fail or error, the trouble is taken to be ours: nothing is judged or retired.
  */
 export async function recheckDomains(now: Date, lookupMx: LookupMx = freshLookup, since: Date = now): Promise<RecheckResult> {
   const { domainsPerRun, failureGapHours, abortShare } = LIMITS.DEAD;
@@ -129,6 +142,7 @@ export async function recheckDomains(now: Date, lookupMx: LookupMx = freshLookup
     console.warn(
       `[dead-mailboxes] domain recheck aborted: ${down.length} without mail and ${errors.length} errors of ${domains.length}`
     );
+    await bumpCheckedAt(domains, now);
     return { checked: domains.length, dead: 0, aborted: true };
   }
 

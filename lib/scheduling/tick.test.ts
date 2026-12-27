@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/sequences-processor', () => ({ processDueSequences: vi.fn(async () => 0) }));
 vi.mock('@/lib/workflows/executor', () => ({ resumeDueWorkflowRuns: vi.fn(async () => 0) }));
 vi.mock('@/lib/campaigns/queue', () => ({ processDueCampaigns: vi.fn(async () => 0) }));
-vi.mock('@/lib/deliverability/sending-stop', () => ({ evaluateSendingStop: vi.fn(async () => null) }));
+const stop = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('@/lib/deliverability/sending-stop', () => ({ evaluateSendingStop: stop }));
+const cleanup = vi.hoisted(() => vi.fn(async () => null));
+vi.mock('@/lib/deliverability/cleanup', () => ({ runDailyCleanup: cleanup }));
 vi.mock('@/lib/http/rate-limit', () => ({ pruneRateLimits: vi.fn(async () => {}) }));
 vi.mock('@/lib/email/retention', () => ({ pruneOldSendLogs: vi.fn(async () => {}) }));
 const check = vi.hoisted(() => vi.fn(async () => {}));
@@ -87,5 +90,14 @@ describe('runScheduledWork and dead mailboxes', () => {
     await expect(runScheduledWork(now)).resolves.toMatchObject({ campaigns: 0 });
     expect(sweep).toHaveBeenCalledWith(now);
     expect(recheck).toHaveBeenCalledWith(now);
+  });
+});
+
+describe('runScheduledWork order', () => {
+  it('applies both stops before the list-quality sends, with dead mailboxes last', async () => {
+    await runScheduledWork(new Date(2026, 11, 26, 14, 10));
+    // 14:10 local is outside UTC hour 06 in the zones this runs in, so the stored figure is enforced.
+    const order = [stop, enforce, cleanup, held, sweep, recheck].map((f) => f.mock.invocationCallOrder[0]);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });

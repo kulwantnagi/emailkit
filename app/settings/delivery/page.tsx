@@ -373,7 +373,24 @@ function GmailSpamRate() {
 
 /** Automatic list cleanup: who counts as no longer reading, and whether they are asked and then set aside. */
 function ListCleanup() {
-  const { form, errors, update } = useSettings();
+  const { form, errors, update, isDirty } = useSettings();
+  const [preview, setPreview] = useState<{ due: number; perDay: number } | null>(null);
+
+  // Read again after a save: the count follows the saved numbers.
+  useEffect(() => {
+    if (isDirty) return;
+    let live = true;
+    fetch('/api/settings/cleanup')
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json.success) setPreview(json.data);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [isDirty]);
+
   const number = (field: 'cleanupIssues' | 'cleanupDays', label: string) => (
     <Field id={`settings-${field}`} label={label} error={errors[field]}>
       <input
@@ -410,6 +427,12 @@ function ListCleanup() {
         Someone who never opened anything is asked after {CLEANUP_DEFAULTS.neverEngaged.issues} campaigns and{' '}
         {CLEANUP_DEFAULTS.neverEngaged.days} days. The email needs a postal address saved under Footer &amp; address.
       </p>
+      {preview && (
+        <p role="status" className="mt-2 text-xs text-stone-700">
+          Contacts due to be asked now: {preview.due.toLocaleString('en-US')}. At most{' '}
+          {preview.perDay.toLocaleString('en-US')} are asked a day, and the rest wait for later days.
+        </p>
+      )}
     </Card>
   );
 }

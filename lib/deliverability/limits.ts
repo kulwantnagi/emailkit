@@ -97,6 +97,7 @@ export const CLEANUP_DEFAULTS = {
   neverEngaged: { issues: 3, days: 30 }, // for someone who never engaged
   graceDays: 14, // days to answer the last-chance email
   maxPerRun: 500, // most contacts one run handles
+  maxPerDay: { share: 0.02, min: 20, max: 500 }, // last-chance emails a day: a share of subscribers
   sendsPerTick: 40, // last-chance emails per scheduler tick (a Worker invocation allows 1000 D1 queries)
   hourUtc: 3, // the daily run starts at this UTC hour
   maxFailuresInRow: 3, // failed sends after which the run gives up for the day

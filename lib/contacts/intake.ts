@@ -57,6 +57,7 @@ type ContactFields = Pick<Contact, 'email' | 'firstName' | 'lastName' | 'phone' 
   emailValidation?: string;
   formSignupAt?: Date;
   lastChanceSentAt?: null;
+  lastEngagedAt?: Date;
 };
 
 /** Persistence used by the module. Prisma in production, in-memory in tests. */
@@ -193,6 +194,8 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, 
           ...(source.kind === 'FORM' || (status === 'SUBSCRIBED' && existing.status !== 'SUBSCRIBED')
             ? { lastChanceSentAt: null }
             : {}),
+          // Waking a dormant contact restarts the cleanup clock, or the next run would undo it.
+          ...(existing.status === 'DORMANT' && status === 'SUBSCRIBED' ? { lastEngagedAt: new Date() } : {}),
         };
         if (input.customFields && Object.keys(input.customFields).length > 0) {
           update.customFields = { ...((existing.customFields as Record<string, any>) || {}), ...input.customFields };

@@ -11,20 +11,6 @@ export async function runScheduledWork(now: Date = new Date()) {
   const sequences = await processDueSequences(now);
   const workflows = await resumeDueWorkflowRuns(now);
   const campaigns = await processDueCampaigns(now);
-  // List cleanup: once a day from 03:00 UTC, a batch per tick. Must never break the tick.
-  try {
-    const { runDailyCleanup } = await import('@/lib/deliverability/cleanup');
-    await runDailyCleanup(now);
-  } catch (error) {
-    console.error('List cleanup failed:', error);
-  }
-  // Confirmations held while a form was paused, a batch per tick. Must never break the tick.
-  try {
-    const { sendHeldConfirmations } = await import('@/lib/deliverability/signup-health');
-    await sendHeldConfirmations();
-  } catch (error) {
-    console.error('Held confirmations failed:', error);
-  }
   // The instance-wide rate check runs every ten minutes. It must never break the tick.
   const tenMinute = now.getMinutes() % 10 === 0;
   if (tenMinute) {
@@ -54,6 +40,20 @@ export async function runScheduledWork(now: Date = new Date()) {
     } catch (error) {
       console.error('Postmaster enforcement failed:', error instanceof Error ? error.message : 'unknown error');
     }
+  }
+  // List cleanup: once a day from 03:00 UTC, a batch per tick. Must never break the tick.
+  try {
+    const { runDailyCleanup } = await import('@/lib/deliverability/cleanup');
+    await runDailyCleanup(now);
+  } catch (error) {
+    console.error('List cleanup failed:', error);
+  }
+  // Confirmations held while a form was paused, a batch per tick. Must never break the tick.
+  try {
+    const { sendHeldConfirmations } = await import('@/lib/deliverability/signup-health');
+    await sendHeldConfirmations();
+  } catch (error) {
+    console.error('Held confirmations failed:', error);
   }
   // Once an hour is plenty for housekeeping.
   if (now.getMinutes() === 0) {

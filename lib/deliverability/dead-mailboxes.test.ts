@@ -248,8 +248,8 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
     await db.domainCheck.create({ data: { domain: 'd0.test', hasMx: false, checkedAt: ago(7), failedAt: ago(7) } });
     expect(await recheckDomains(NOW, lookup({ 'd0.test': false }))).toEqual({ checked: 4, dead: 0, aborted: true });
     expect(await statusOf('a@d0.test')).toBe('SUBSCRIBED');
-    expect(await db.domainCheck.count()).toBe(1);
-    expect(await check('d0.test')).toMatchObject({ checkedAt: ago(7), failedAt: ago(7) });
+    expect(await check('d0.test')).toMatchObject({ checkedAt: NOW, hasMx: false, failedAt: ago(7) });
+    expect(await check('d1.test')).toMatchObject({ checkedAt: NOW, hasMx: null, failedAt: null });
   });
 
   it('a lookup error is not a failure and does not count towards the 20%', async () => {
@@ -272,7 +272,20 @@ describe.skipIf(!sqlite)('dead mailboxes and domains on real SQLite', () => {
   it('more than 20% errors aborts and changes nothing', async () => {
     await domains(4);
     expect(await recheckDomains(NOW, lookup({ 'd0.test': null }))).toEqual({ checked: 4, dead: 0, aborted: true });
-    expect(await db.domainCheck.count()).toBe(0);
+    expect(await check('d0.test')).toMatchObject({ checkedAt: NOW, hasMx: null, failedAt: null });
+  });
+
+  it('after an aborted batch the next week moves on to other domains', async () => {
+    await db.contact.createMany({ data: Array.from({ length: 250 }, (_, i) => ({ email: `a@w${i}.test` })) });
+    const down = vi.fn(async (_domain: string) => false);
+    expect(await runWeeklyRecheck(NOW, down)).toMatchObject({ checked: 200, aborted: true });
+    const first = new Set(down.mock.calls.map(([d]) => d));
+    down.mockClear();
+    await runWeeklyRecheck(later(7 * DAY), down);
+    const second = down.mock.calls.map(([d]) => d);
+    expect(second.filter((d) => !first.has(d))).toHaveLength(50);
+    expect(await db.domainCheck.count({ where: { failedAt: { not: null } } })).toBe(0);
+    expect(await db.contact.count({ where: { status: 'SUBSCRIBED' } })).toBe(250);
   });
 
   it("never retires a big provider's domain", async () => {

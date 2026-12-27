@@ -109,6 +109,13 @@ async function executeRuleAction(
       });
       if (!sequence) return;
 
+      // Someone already in the sequence, or done with it, is not started over: they would get the same emails twice.
+      const current = await db.sequenceSubscriber.findUnique({
+        where: { sequenceId_contactId: { sequenceId: targetSequenceId, contactId } },
+        select: { status: true },
+      });
+      if (current?.status === 'ACTIVE' || current?.status === 'COMPLETED') return;
+
       const firstEmail = sequence.emails[0];
       const nextSendAt = sequenceStepDueAt(firstEmail, new Date());
 

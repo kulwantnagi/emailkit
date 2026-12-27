@@ -24,7 +24,7 @@ export default function IntegrationsSettingsPage() {
       </Card>
       <Card
         title="Signup form bot check"
-        description="Cloudflare Turnstile stops bots from using your signup forms. Create a widget in the Cloudflare dashboard, add the sites where your forms appear, and paste both keys here. Clear the site key to turn it off."
+        description="Cloudflare Turnstile stops bots from using your signup forms. Create a widget in the Cloudflare dashboard, add the sites where your forms appear, and paste both keys here. Only forms added with the one-line script show the check. Other forms that send to a form's submit address will be refused. Clear the site key to turn it off."
       >
         <div className="space-y-4">
           <Field id="settings-turnstileSiteKey" label="Site key" error={errors.turnstileSiteKey}>
