@@ -15,7 +15,7 @@ Self-hosted email marketing, broadcast campaigns, visual automations, drip seque
 - **Team & RBAC**: Super Admin, Admin, Editor, and Viewer roles with email invitations and audit logging.
 - **Sending well**: campaigns pause themselves on high bounce, complaint or unsubscribe rates, all sending stops when the last 7 days look bad, throttled sends are retried, the SES batch size follows your account's limits, and admins get alerts. See [Sending well](#sending-well).
 - **Pre-send review**: every campaign and resend is checked before it goes out. An email Gmail would clip, an empty subject, an unknown merge field or a domain without DMARC is refused; weaker problems are shown as warnings in the composer. For Amazon SES, Settings → Domain reads DKIM, MAIL FROM, sandbox and account status straight from SES. See [Pre-send checks](#sending-well).
-- **List quality**: every new address is checked for typos (`gmial.com` → `gmail.com`), role inboxes, throwaway domains, spam-trap names and a working mail server; forms suggest the fix and imports leave bad rows out. Signup forms have a hidden bot trap and optional Cloudflare Turnstile, and a form whose confirmation emails bounce heavily is held until an admin releases it. See [Sending well](#sending-well).
+- **List quality**: bad addresses are stopped before they reach your list. EmailKit catches typos (`gmial.com` → `gmail.com`), shared inboxes like `info@`, throwaway addresses, spam traps and domains that can't receive mail. Signup forms block bots, a form that suddenly gets many bouncing signups is paused until an admin checks it, people who stopped reading get one "do you still want these?" email before they are set aside, and dead mailboxes are removed. See [Sending well](#sending-well).
 - **Honest measurement**: opens and clicks by security scanners are left out, delivered, delayed and refused events are recorded, every bounce gets a plain reason, spam and blocklist refusals are counted apart from bounces (without suppressing the address), and each campaign's results are split by inbox provider (Gmail, Outlook, Yahoo, iCloud). Gmail's own spam rate is read daily from Google Postmaster Tools, and admins are alerted when refusals name a blocklist.
 
 ---
@@ -45,28 +45,67 @@ A paused campaign shows why on its page. Fix the cause, then press **Resume** (a
 
 **Domain check (Settings → Domain).** SPF, DKIM and DMARC are looked up in DNS; a temporary DNS error shows as "couldn't check", and a subdomain without its own DMARC record is checked against each parent (so `news.brand.co.uk` finds `brand.co.uk`). With Amazon SES the card also reads the identity and the account from SES: DKIM status (and whether signing is on), whether a custom MAIL FROM domain is set up (without one, SPF does not align for DMARC), and whether the account is in the sandbox, under review, or paused. This needs `ses:GetEmailIdentity` and `ses:GetAccount`; if SES refuses, the card names the missing permission.
 
-**Address check.** Every new address, from forms, the API, imports, webhooks and workflows, is checked before it is saved:
+**Address check.** Every new address is checked before it is saved, wherever it comes from: a signup form, the API, an import, a webhook or a workflow.
 
-| Check | Example | Verdict |
+| What we check | Example | Result |
 | --- | --- | --- |
-| Not a valid address | `jane@@acme`, a quoted local part | Invalid |
-| Common typo of a big provider | `jane@gmial.com`, `jane@acme.con` | Invalid, with the fix suggested |
-| Spam-trap name | `spamtrap@`, `honeypot@` | Invalid |
-| No mail server on the domain | the domain has no MX (or a null MX) and no A record | Invalid |
-| Role inbox | `info@`, `sales@`, `support+news@` | Risky |
-| Throwaway domain (or a subdomain of one) | `mailinator.com` and 12,700 others | Risky |
+| The address is written correctly | `jane@@acme` | Refused |
+| A typo in a big provider's name | `jane@gmial.com`, `jane@acme.con` | Refused, and the right spelling is suggested |
+| A spam-trap name | `spamtrap@`, `honeypot@` | Refused |
+| The domain can't receive email | the domain has no mail server | Refused |
+| A shared inbox | `info@`, `sales@`, `support@` | Allowed, but marked risky |
+| A throwaway address | `mailinator.com` and about 12,700 others | Allowed, but marked risky |
 
-A signup form refuses an invalid address and offers "Did you mean …?" with one click to fill it in; `POST /api/contacts` answers 422 with the suggestion. An import leaves invalid rows out, and role and throwaway rows too unless you tick **Include role and throwaway addresses anyway**; the wizard shows how many were left out and why. Webhooks, workflows, rules and link triggers save the address with its verdict instead of refusing it. Invalid addresses are never emailed. Contacts already on your list are not re-checked. A verdict from a verifier column in your CSV wins when it is stronger.
+What happens next depends on where the address came from:
 
-Mail-server answers are cached per domain for 7 days. A DNS lookup that fails or times out leaves the address unchecked; it never makes it invalid. A large import with many new domains checks as many as it can in 15 seconds per batch (on the Workers free plan, about 50 lookups), and the rest are imported unchecked. The throwaway list is the CC0 list from [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains); refresh it with `node scripts/update-disposable-domains.mjs`.
+- **Signup forms** say "Did you mean …?" and fill in the fix with one click. `POST /api/contacts` answers 422 with the same suggestion.
+- **Imports** leave out refused rows. Risky rows (shared inboxes and throwaway addresses) are left out too, unless you tick **Include role and throwaway addresses anyway**. The import shows how many rows were left out and why.
+- **Webhooks, workflows, rules and link triggers** save the address with its result rather than refusing it. Refused addresses are never emailed.
 
-**Signup forms.** Every form has a hidden field that people never see; a bot that fills it gets a normal "check your inbox" answer and nothing is saved. For stronger protection, add Cloudflare Turnstile keys in Settings → Integrations (the secret is stored encrypted and never shown again); the form then shows the check, a failed check is refused, and if Cloudflare can't be reached the signup goes through. With Turnstile on, posts to a form's submit API must carry a Turnstile token.
+Contacts already on your list are not checked again. If your CSV has a column from an email verifier, its result is used when it is stricter.
 
-**Signup hold.** If 10 or more of a form's last 50 confirmation emails bounced, and that is over 20%, the form stops sending confirmations and admins get an alert. People can still sign up; they wait as pending. Find the cause (a bot, a bought list, a broken embed), then press **Release** on the Forms page: the held confirmations go out, 40 a minute, each once. A held confirmation the provider refuses outright (a bad key, say) stays held and is tried again. Bounces from before a release do not hold the form again. Separately, a form whose last 100 confirmation emails (older than 48 hours) were confirmed less than 5% of the time raises an alert, without holding anything.
+Good to know:
 
-**List cleanup.** Once a day, from 03:00 UTC, EmailKit looks for people who have stopped reading: 6 campaigns delivered and no open or click for 180 days (both numbers can be changed in Settings → Delivery), or, for someone who never opened or clicked anything, 3 campaigns and 30 days. Each gets one last-chance email with a **Yes, keep sending them** button. Without the button, an open or a click within 14 days they become **dormant** and get no more marketing until they engage or sign up again. At most 2% of your subscribers are asked a day (never fewer than 20 or more than 500), so a large backlog is spread over days or weeks; the card shows how many are due now. Cleanup is on by default. It needs open or click tracking and a postal address, and it waits while sending is stopped. Readers using Apple Mail Privacy Protection who never click look as if they never read, so they must click or press the button to stay.
+- The answer about each domain's mail server is remembered for 7 days.
+- If the lookup itself fails (a DNS error or a timeout), the address is saved as "not checked". A failed lookup never marks an address as bad.
+- A large import checks as many new domains as it can in 15 seconds per batch, which is about 50 on the Workers free plan. The rest are imported as "not checked".
+- The throwaway list is the free [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) list. Update it with `node scripts/update-disposable-domains.mjs`.
 
-**Dead mailboxes and domains.** A mailbox reported as inactive or disabled is retired (marked bounced and suppressed) at once. A full mailbox is retired after two such bounces at least 7 days apart within 30 days, with no delivery, open or click in between. On Sundays, from 04:00 UTC, the mail server of every subscriber domain is looked up, and a domain that has none on two checks at least 24 hours apart is retired. Big inbox providers are never retired, and a batch where more than 20% of the lookups error, or find no mail server, retires nothing and leaves the other domains to later weeks. That also means a list with fewer than 5 subscriber domains can't retire a dead domain.
+**Bots on signup forms.** Every form has a hidden field that people never see. When a bot fills it in, the bot is told "check your inbox" as usual, but nothing is saved. For stronger protection, add Cloudflare Turnstile keys in Settings → Integrations. The secret key is stored encrypted and never shown again. With Turnstile on:
+
+- Forms added with the one-line script show Cloudflare's check, and a failed check is refused.
+- If Cloudflare can't be reached, the signup still goes through, so real people are never locked out.
+- Custom forms or apps that post straight to a form's submit address must send a Turnstile token. Without one they get a 403.
+
+**When a form's signups start bouncing.** A sudden wave of bouncing confirmation emails usually means a bot, a bought list or a broken embed. If 10 or more of a form's last 50 confirmation emails bounced, and that is over 20% of them, EmailKit holds the form:
+
+- The form stops sending confirmation emails, and admins get an alert.
+- People can still sign up. They are told to check their inbox and wait as pending.
+- When you have found the cause, press **Release** on the Forms page. The waiting confirmation emails then go out, 40 a minute, and nobody gets one twice.
+- Bounces from before the release don't hold the form again.
+- If a waiting email can't be sent because of a problem on your side, such as a wrong API key, it keeps waiting and is tried again later. If the receiving server says the mailbox doesn't exist, that person is dropped. If a server keeps saying "try later", the person gets 10 tries.
+
+Separately, admins get an alert when fewer than 5% of a form's last 100 confirmation emails (older than 48 hours) were confirmed. Nothing is held in that case.
+
+**List cleanup.** Sending to people who stopped reading long ago hurts how inbox providers treat all your email. So once a day, from 03:00 UTC, EmailKit looks for subscribers who have gone quiet:
+
+- someone who got 6 campaigns and hasn't opened or clicked anything in 180 days (you can change both numbers in Settings → Delivery), or
+- someone who has never opened or clicked anything, after 3 campaigns and at least 30 days.
+
+Each of them gets one email asking whether they still want your emails, with a **Yes, keep sending them** button. Pressing it, or opening or clicking any email within 14 days, keeps them subscribed. Otherwise they become **dormant**: they stay on your list but get no more marketing email until they open, click or sign up again.
+
+- **How many a day:** at most 2% of your subscribers are asked each day, never fewer than 20 or more than 500, so a big backlog is spread over days or weeks. The settings card shows how many are due now.
+- **When it runs:** cleanup is on by default. It only runs when open or click tracking is on and your postal address is set, and it waits while sending is stopped.
+- **Email scanners:** the button opens a page where the person has to press it. Email security scanners open every link, so a plain link would have kept everyone.
+- **Apple Mail:** Apple Mail Privacy Protection opens every email automatically, so those opens don't count as reading. Apple Mail readers who never click look like they never read. They have to click or press the button to stay.
+
+**Dead mailboxes and domains.** Addresses that can no longer receive email are retired: the contact is marked bounced and the address is blocked from future sends.
+
+- **Closed mailboxes:** a mailbox the receiving server calls inactive, disabled or abandoned is retired at once.
+- **Full mailboxes:** a mailbox is retired after two "mailbox full" bounces at least 7 days apart within the last 30 days, with no delivery, open or click in between. A single full bounce never retires anyone.
+- **Dead domains:** every Sunday, from 04:00 UTC, EmailKit checks that your subscribers' domains still have a mail server. A domain is retired only if two checks at least 24 hours apart both find none. Gmail, Outlook, Yahoo and iCloud are never retired.
+- **Safety stop:** if more than 20% of the domains in one check fail or have no mail server, that points to a DNS problem on our side, so nothing is retired that time. One side effect: a list with fewer than 5 subscriber domains can never retire a dead domain.
+- **Lifting a block:** if an admin removes the block on an address, earlier bounces no longer count against it.
 
 **Throttle retries.** When the provider says "slow down" (HTTP 429, an SES `Throttling` error, a 4xx throttling reply, or a refused connection), the email was not accepted, so it is tried again: after 1 minute, then after 5 minutes. A third throttle marks it failed. Every other failure, including every 5xx and every timeout (each provider call gives up after 30 seconds), is final, because an email that might have been accepted is never sent twice.
 
@@ -302,12 +341,12 @@ This release changes no tables. Build and deploy as usual.
 
 ### List quality (migrations 0021 to 0024)
 
-| File | What it does |
+| File | What it adds |
 | --- | --- |
-| `0021_domain_checks.sql` | The `DomainCheck` table: cached mail-server answers per domain |
-| `0022_form_protection.sql` | Turnstile keys on `EmailSetting`, the hold columns on `Form`, and `formSignupAt` and `optInHeldAt` on `Contact` |
-| `0023_list_cleanup.sql` | List cleanup: `lastChanceSentAt` on `Contact`, the cleanup settings on `EmailSetting`, and indexes on `Contact` and `BroadcastRecipient` |
-| `0024_dead_mailboxes.sql` | Dead mailboxes and domains: `softBouncedAt` on `EmailLog`, `bouncesClearedAt` on `Contact`, and the dates of the last sweep and recheck on `EmailSetting` |
+| `0021_domain_checks.sql` | The `DomainCheck` table, which remembers whether each domain has a mail server |
+| `0022_form_protection.sql` | The Turnstile keys on `EmailSetting`, the hold dates on `Form`, and on `Contact` the form signup date and the fields that track a waiting confirmation email (`optInHeldAt`, `optInHeldAttempts`, `optInHeldDeferrals`) |
+| `0023_list_cleanup.sql` | List cleanup: `lastChanceSentAt` on `Contact`, the cleanup settings and daily counter on `EmailSetting`, and two indexes |
+| `0024_dead_mailboxes.sql` | Dead mailboxes and domains: `softBouncedAt` on `EmailLog`, `bouncesClearedAt` on `Contact`, and the dates of the last sweep and domain check on `EmailSetting` |
 
 **Cloudflare Workers + D1:**
 ```bash
@@ -322,23 +361,22 @@ for n in 0021 0022 0023 0024; do
   npx prisma db execute --schema prisma/schema.prisma --file prisma/migrations/${n}_*.sql
 done
 ```
-Apply all four before starting the new version: without their columns, contacts, campaigns, settings and the scheduled tick fail with "no such column".
+Apply all four before you start the new version. Without them, pages and the scheduled work fail with "no such column".
 
-**0023 on a large D1 table.** Creating the index on `BroadcastRecipient(contactId, createdAt)` can take a long time, and D1 can time out. As with 0019 (see **0019 on a large D1 table** above), first find out what was applied: `npx wrangler d1 execute emailkit-d1 --remote --command 'SELECT "cleanupEnabled" FROM "EmailSetting" LIMIT 1'`. If that gives "no such column", the file was rolled back and can be run again as a whole. If it answers, do **not** run the file again; run only the `CREATE INDEX` statements at its end that are missing, each with `--command`.
+**0023 on a large D1 table.** One index in 0023, on `BroadcastRecipient(contactId, createdAt)`, can take a long time to build on a big table, and D1 may time out. If that happens, first check what was applied: `npx wrangler d1 execute emailkit-d1 --remote --command 'SELECT "cleanupEnabled" FROM "EmailSetting" LIMIT 1'`.
 
-**Release note: some signups are now refused.** Forms and `POST /api/contacts` refuse addresses with a typo, a spam-trap name or no mail server, and imports leave such rows out (and role and throwaway rows, unless you include them). Existing contacts are not touched.
+- If you get "no such column", nothing was applied, so run the whole file again.
+- If you get an answer, do **not** run the file again. Run only the missing `CREATE INDEX` lines at the end of the file, one at a time with `--command`. This works the same way as **0019 on a large D1 table** above.
 
-**Release note: list cleanup is on by default.** From the first scheduled run at or after 03:00 UTC (which can be the day you upgrade), people who stopped reading long ago are sent the last-chance email, and those who don't respond become dormant 14 days later. It asks at most the daily cap per day (2% of your subscribers, from 20 to 500), and it doesn't run unless open or click tracking is on. To review the numbers first, or to switch it off, open Settings → Delivery → List cleanup. Apple Mail Privacy Protection readers who never click are treated as cold and must click or press the button to stay.
+#### What changes after you upgrade
 
-**Release note: abandoned mailboxes are retired at once.** A bounce saying the mailbox is inactive, disabled or abandoned now marks the contact bounced and suppresses the address immediately, without retries.
-
-**Release note: full mailboxes are swept on the first run.** The first tick after the upgrade looks at `mailbox_full` bounces already stored from the last 30 days, and retires addresses that have two at least 7 days apart with no delivery, open or click since.
-
-**Release note: dead domains are retired from the second Sunday.** The first Sunday check only records the domains without a mail server; the next one retires those that still have none. A list with fewer than 5 subscriber domains can't retire a dead domain.
-
-**Release note: Turnstile covers only the one-line script.** Once Turnstile keys are saved, only forms added with the one-line script show the check. Custom forms and apps that call a form's submit API without a Turnstile token get a 403.
-
-**Release note: old link-trigger clicks no longer count as engagement.** Clicks on `/l/` links in emails sent before this release don't count as engagement and don't wake a dormant contact. Their tags and automations still run.
+- **Some signups are now refused.** Forms and `POST /api/contacts` refuse addresses with a typo, a spam-trap name or no mail server. Imports leave those rows out, and shared-inbox and throwaway rows too unless you include them. Contacts already on your list are not touched.
+- **List cleanup starts straight away.** It is on by default and can start on the day you upgrade, from the first run at or after 03:00 UTC. People who went quiet get the "do you still want these?" email, at most your daily limit each day. Those who don't respond become dormant 14 days later. To look at the numbers first, or to turn it off, open Settings → Delivery → List cleanup before 03:00 UTC.
+- **Closed mailboxes are removed at once.** A bounce saying the mailbox is inactive, disabled or abandoned now retires the address straight away, with no retries.
+- **Full mailboxes are checked on the first run.** The first run looks at the "mailbox full" bounces you already have from the last 30 days, using the two-bounce rule above.
+- **Dead domains are removed from the second Sunday.** The first Sunday check only notes the domains with no mail server. The next one retires those that still have none.
+- **Turnstile only covers the one-line script.** Once you save Turnstile keys, custom forms and apps that post to a form's submit address without a Turnstile token get a 403.
+- **Clicks on old link-trigger links no longer count as reading.** Clicks on `/l/` links in emails sent before this release don't keep anyone subscribed or wake a dormant contact. Their tags and automations still run.
 
 ---
 
