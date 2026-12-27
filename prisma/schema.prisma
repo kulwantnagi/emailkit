@@ -58,8 +58,14 @@ model Contact {
   firstName       String?
   lastName        String?
   phone           String?
-  status          String       @default("SUBSCRIBED") // SUBSCRIBED, UNSUBSCRIBED, BOUNCED, PENDING (awaiting double opt-in)
+  status          String       @default("SUBSCRIBED") // SUBSCRIBED, UNSUBSCRIBED, BOUNCED, PENDING (awaiting double opt-in), DORMANT (stopped reading; no marketing until they engage or sign up again)
   pendingFormId   String? // form to finish processing once a PENDING contact confirms
+  formSignupAt    DateTime? // latest signup through a form
+  optInHeldAt     DateTime? // confirmation email not sent because the form was on hold; cleared once handled
+  optInHeldAttempts Int     @default(0) // unexplained rejections of the held confirmation
+  optInHeldDeferrals Int    @default(0) // temporary rejections of the held confirmation that concern this recipient
+  lastChanceSentAt DateTime? // when the "still want these emails?" email was sent; cleared when they respond
+  bouncesClearedAt DateTime? // the team lifted a bounce suppression; earlier full-mailbox bounces no longer count
   customFields    Json?        @default("{}")
   engagementScore Int          @default(3) // 1 to 5 stars
   lastEngagedAt   DateTime?
@@ -84,6 +90,8 @@ model Contact {
   @@index([country])
   @@index([source])
   @@index([lastEngagedAt])
+  @@index([optInHeldAt])
+  @@index([lastChanceSentAt])
 }
 
 // Answers a contact gave on the unsubscribe page. One row per contact; a later answer replaces it.
@@ -192,6 +200,7 @@ model BroadcastRecipient {
   @@index([broadcastId, status])
   @@index([broadcastId, contactId])
   @@index([email])
+  @@index([contactId, createdAt])
 }
 
 model EmailTemplate {
@@ -310,6 +319,15 @@ model EmailSetting {
   optInHeading   String?
   optInMessage   String?
   optInButtonText String?
+  turnstileSiteKey String? // Cloudflare Turnstile on signup forms; public
+  turnstileSecret  String? // encrypted
+  cleanupEnabled Boolean @default(true) // automatic list cleanup
+  cleanupIssues  Int     @default(6) // campaigns ignored before a reader is cold
+  cleanupDays    Int     @default(180) // days without engagement before a reader is cold
+  cleanupRanOn   String? // YYYY-MM-DD (UTC) the daily cleanup last finished
+  cleanupSentToday String? // "YYYY-MM-DD:n": last-chance emails sent that UTC day
+  fullMailboxSweptOn String? // YYYY-MM-DD (UTC) the daily full-mailbox sweep last finished
+  domainsRecheckedOn String? // YYYY-MM-DD (UTC) the weekly MX recheck last finished
   updatedAt      DateTime @updatedAt
 }
 
@@ -321,13 +339,14 @@ model EmailLog {
   status    String   @default("SENT") // PENDING (logged before the send; set to SENT or FAILED after), SENT, FAILED, BOUNCED (hard bounce or refusal; refusedAt set for a refusal), COMPLAINED
   error     String?
   contactId String?
-  origin    String?  // CAMPAIGN, SEQUENCE, WORKFLOW
-  originId  String?  // BroadcastRecipient.id, SequenceEmail.id or WorkflowRun.id
+  origin    String?  // CAMPAIGN, SEQUENCE, WORKFLOW, OPT_IN (double opt-in confirmation)
+  originId  String?  // BroadcastRecipient.id, SequenceEmail.id, WorkflowRun.id or Form.id
   messageId String?
   openedAt  DateTime?
   machineOpenAt DateTime? // first open by a scanner or preview fetch; not counted as an open
   clickedAt DateTime? // first click on a tracked link
   bouncedAt DateTime?
+  softBouncedAt DateTime? // first report of a full-mailbox soft bounce (soft bounces set no bouncedAt)
   deliveredAt DateTime? // the provider confirmed delivery
   deferredCount Int @default(0) // times the receiving server delayed this email
   lastDeferralAt DateTime?
@@ -410,6 +429,9 @@ model Form {
   viewsCount       Int              @default(0)
   submissionsCount Int              @default(0)
   status           String           @default("ACTIVE")
+  emailsHeldAt     DateTime? // confirmation emails on hold because too many bounced
+  emailsHeldReason String?
+  emailsReleasedAt DateTime? // last release; earlier bounces no longer count
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -546,4 +568,15 @@ model PostmasterConnection {
   lastActedDate String? // YYYY-MM-DD of the last figure enforced; set only after enforcement succeeded
   lastSpamRate  Float?
   lastError     String?
+}
+
+// What DNS and the registry said about a recipient domain (address check, R4.1).
+// hasMx null = not known yet. An answer is reused for LIMITS.ADDRESS.mxCacheDays; errors are not stored.
+model DomainCheck {
+  domain            String    @id
+  hasMx             Boolean?
+  checkedAt         DateTime
+  failedAt          DateTime?
+  registeredAt      DateTime?
+  registryCheckedAt DateTime?
 }

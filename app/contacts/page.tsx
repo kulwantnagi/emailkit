@@ -679,6 +679,7 @@ export default function ContactsPage() {
                     <option value="UNSUBSCRIBED">Unsubscribed</option>
                     <option value="BOUNCED">Bounced</option>
                     <option value="PENDING">Awaiting confirmation</option>
+                    <option value="DORMANT">Dormant (stopped reading)</option>
                   </FilterSelect>
 
                   <FilterSelect label="Filter by engagement rating" value={scoreFilter} onChange={setScoreFilter}>

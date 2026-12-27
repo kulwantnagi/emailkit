@@ -112,3 +112,16 @@ export async function touchContactEngagement(contactId: string) {
     console.error('Error touching contact engagement:', err);
   }
 }
+
+/**
+ * Answers a list-cleanup email and wakes a DORMANT contact. Only for an open or click proven to come from
+ * the contact's own email (a tracking id or a signed link), never a machine's.
+ */
+export async function wakeContact(contactId: string) {
+  try {
+    await db.contact.updateMany({ where: { id: contactId }, data: { lastChanceSentAt: null } });
+    await db.contact.updateMany({ where: { id: contactId, status: 'DORMANT' }, data: { status: 'SUBSCRIBED' } });
+  } catch (err) {
+    console.error('Error waking contact:', err);
+  }
+}

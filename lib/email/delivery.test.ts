@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/db', () => ({ db: {} }));
+const store = vi.hoisted(() => ({ emailSetting: { findUnique: vi.fn() }, emailLog: { create: vi.fn() } }));
+vi.mock('@/lib/db', () => ({ db: store }));
 vi.mock('@/lib/crypto/vault', () => ({ decryptSecret: (v: string) => v }));
 const sendMail = vi.fn();
 const smtpOptions = vi.fn();
@@ -13,7 +14,7 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
-import { createTransport } from './delivery';
+import { createTransport, sendEmail } from './delivery';
 
 const envelope = { to: 'reader@example.com', subject: 's', html: '<p>h</p>' };
 const settings = (provider: string): any => ({
@@ -135,5 +136,36 @@ describe('retryable on SMTP', () => {
     expect(await send('SMTP')).toMatchObject({ retryable: false });
     sendMail.mockRejectedValue(new Error('Connection timeout'));
     expect(await send('SMTP')).toMatchObject({ retryable: false });
+  });
+});
+
+describe('sendEmail log', () => {
+  it('records the origin and the provider message id', async () => {
+    store.emailSetting.findUnique.mockResolvedValue(settings('RESEND'));
+    reply(200, { id: 'm-1' });
+    await sendEmail({ ...envelope, origin: 'OPT_IN', originId: 'f1' });
+    expect(store.emailLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ toEmail: 'reader@example.com', status: 'SENT', messageId: 'm-1', origin: 'OPT_IN', originId: 'f1' }),
+    });
+  });
+});
+
+describe('notSent: the provider definitely did not take the email', () => {
+  it.each(['RESEND', 'BREVO', 'SENDGRID'])('%s: a 4xx is not sent, a 5xx is unknown', async (provider) => {
+    reply(401, { message: 'Bad key' });
+    expect(await send(provider)).toMatchObject({ ok: false, notSent: true });
+    reply(500, { message: 'oops' });
+    expect((await send(provider)).notSent).toBeFalsy();
+  });
+
+  it.each(['RESEND', 'BREVO', 'SENDGRID', 'SES', 'SMTP'])('%s: missing configuration is not sent', async (provider) => {
+    expect(await createTransport({ provider } as any).send(envelope)).toMatchObject({ ok: false, notSent: true });
+  });
+
+  it('SMTP: a rejection reply is not sent, a timeout is unknown', async () => {
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('535 bad login'), { responseCode: 535 }));
+    expect(await send('SMTP')).toMatchObject({ ok: false, notSent: true });
+    sendMail.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
+    expect((await send('SMTP')).notSent).toBeFalsy();
   });
 });

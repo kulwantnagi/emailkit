@@ -23,6 +23,9 @@ import {
 export default function FormsPage() {
   const [forms, setForms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [canRelease, setCanRelease] = useState(false);
+  const [releasing, setReleasing] = useState<string | null>(null);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [embedModalOpen, setEmbedModalOpen] = useState(false);
   const [selectedForm, setSelectedForm] = useState<any | null>(null);
@@ -38,6 +41,7 @@ export default function FormsPage() {
       const data = await res.json();
       if (data.success && data.data) {
         setForms(data.data);
+        setCanRelease(Boolean(data.canRelease));
       }
     } catch (err) {
       console.error('Failed to load forms:', err);
@@ -61,6 +65,28 @@ export default function FormsPage() {
     }
   };
 
+  const handleRelease = async (id: string) => {
+    const ok = await askConfirm({
+      title: 'Release this form?',
+      description: 'Confirmation emails that were held will be sent over the next few minutes.',
+      confirmLabel: 'Release',
+    });
+    if (!ok) return;
+    setReleasing(id);
+    setReleaseError(null);
+    try {
+      const res = await fetch(`/api/forms/${id}/release`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      await fetchForms();
+    } catch (err) {
+      console.error('Failed to release form:', err);
+      setReleaseError('The form could not be released. Try again.');
+    } finally {
+      setReleasing(null);
+    }
+  };
+
   const totalForms = forms.length;
   const totalViews = forms.reduce((acc, f) => acc + (f.viewsCount || 0), 0);
   const totalSubmissions = forms.reduce((acc, f) => acc + (f.submissionsCount || 0), 0);
@@ -71,6 +97,34 @@ export default function FormsPage() {
       <Header title="Forms & Pages" subtitle="Create high-converting embeddable signup forms to grow your subscriber list" />
 
       <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
+        {forms
+          .filter((f) => f.emailsHeldAt)
+          .map((f) => (
+            <div
+              key={f.id}
+              role="alert"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl text-sm bg-rose-50 text-rose-800 border border-rose-200"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">Confirmation emails for &ldquo;{f.name}&rdquo; are on hold</p>
+                <p className="text-xs mt-0.5">
+                  {f.emailsHeldReason} New signups are saved.{' '}
+                  {canRelease ? 'Check the form for bot signups, then release it.' : 'Ask an admin to release it.'}
+                </p>
+              </div>
+              {canRelease && (
+                <button
+                  onClick={() => handleRelease(f.id)}
+                  disabled={releasing === f.id}
+                  className="px-4 py-2 rounded-xl text-xs font-medium bg-[#1A1A1A] hover:bg-black text-white disabled:opacity-50 self-start sm:self-auto shrink-0 cursor-pointer"
+                >
+                  {releasing === f.id ? 'Releasing...' : 'Release'}
+                </button>
+              )}
+            </div>
+          ))}
+        {releaseError && <p className="text-xs text-rose-600">{releaseError}</p>}
+
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

@@ -9,7 +9,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/db', () => ({ db }));
 const touch = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@/lib/engagement', () => ({ touchContactEngagement: touch }));
+vi.mock('@/lib/engagement', () => ({ touchContactEngagement: touch, wakeContact: vi.fn(async () => {}) }));
 
 import { recordClick, recordOpen } from './outbound';
 

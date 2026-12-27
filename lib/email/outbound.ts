@@ -45,6 +45,8 @@ export interface DeliveryResult {
   error?: string;
   /** The provider throttled this send; it was not accepted and may be tried again. */
   retryable?: boolean;
+  /** The email definitely did not go out. */
+  notSent?: boolean;
 }
 
 /** Persistence for one delivery attempt. The trackingId it returns is what the open pixel reports. */
@@ -103,6 +105,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         baseUrl: options.baseUrl,
         recipientEmail: recipient.email,
         trackingId,
+        contactId: recipient.contactId,
       });
 
       // Lets Gmail, Yahoo and others show their own Unsubscribe button (RFC 8058).
@@ -286,8 +289,9 @@ export async function recordOpen(trackingId: string, signal?: EventSignal): Prom
   }
 
   if (contactId) {
-    const { touchContactEngagement } = await import('@/lib/engagement');
+    const { touchContactEngagement, wakeContact } = await import('@/lib/engagement');
     await touchContactEngagement(contactId);
+    await wakeContact(contactId);
   }
 }
 
@@ -373,7 +377,8 @@ export async function recordClick(trackingId: string, url?: string, signal?: Eve
   }
 
   if (log.contactId) {
-    const { touchContactEngagement } = await import('@/lib/engagement');
+    const { touchContactEngagement, wakeContact } = await import('@/lib/engagement');
     await touchContactEngagement(log.contactId);
+    await wakeContact(log.contactId);
   }
 }

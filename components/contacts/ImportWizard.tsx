@@ -44,11 +44,28 @@ interface Totals {
   invalidAddresses: number;
   rejected: number;
   tagsCreated: string[];
+  leftOut: Record<string, number>;
 }
 
 const BATCH_SIZE = 200;
 const EMPTY_TOTALS: Totals = {
-  created: 0, updated: 0, unchanged: 0, unsubscribed: 0, bounced: 0, invalidAddresses: 0, rejected: 0, tagsCreated: [],
+  created: 0, updated: 0, unchanged: 0, unsubscribed: 0, bounced: 0, invalidAddresses: 0, rejected: 0, tagsCreated: [], leftOut: {},
+};
+
+const LEFT_OUT_REASONS: Record<string, string> = {
+  syntax: 'not a valid address',
+  typo: 'mistyped domain',
+  trap: 'spam trap',
+  no_mx: 'domain cannot receive email',
+  verifier: 'failed your file’s validation',
+  role: 'role address like info@',
+  disposable: 'throwaway address',
+};
+
+const addCounts = (a: Record<string, number>, b: Record<string, number> = {}) => {
+  const sum = { ...a };
+  for (const [key, n] of Object.entries(b)) sum[key] = (sum[key] ?? 0) + n;
+  return sum;
 };
 
 const GROUPS = [...new Set(IMPORT_FIELDS.map((f) => f.group))];
@@ -71,6 +88,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
   const [sourceName, setSourceName] = useState('');
   const [extraTag, setExtraTag] = useState('');
   const [updateExisting, setUpdateExisting] = useState(true);
+  const [includeRisky, setIncludeRisky] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -90,6 +108,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
     setSourceName('');
     setExtraTag('');
     setUpdateExisting(true);
+    setIncludeRisky(false);
     setParseError(null);
     setProgress(0);
     setTotals(EMPTY_TOTALS);
@@ -194,7 +213,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
           const res = await fetch('/api/contacts/import', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ records: batch, extraTags, updateExisting }),
+            body: JSON.stringify({ records: batch, extraTags, updateExisting, includeRisky }),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.success) {
@@ -212,6 +231,7 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
             invalidAddresses: t.invalidAddresses + data.invalidAddresses,
             rejected: t.rejected + data.rejected,
             tagsCreated: [...new Set([...t.tagsCreated, ...(data.tagsCreated || [])])],
+            leftOut: addCounts(t.leftOut, data.leftOut),
           }));
         } catch {
           lastError = 'The connection dropped.';
@@ -454,11 +474,23 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
 
               {(summary.invalidAddresses > 0 || summary.riskyAddresses > 0) && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                  <b>{summary.invalidAddresses.toLocaleString()}</b> addresses failed validation and will never be emailed.{' '}
+                  <b>{summary.invalidAddresses.toLocaleString()}</b> addresses failed validation. New ones are left out.{' '}
                   <b>{summary.riskyAddresses.toLocaleString()}</b> are risky (unverifiable, disposable or role addresses like info@).
-                  They are still emailed, and you can filter them on the subscribers page.
                 </div>
               )}
+
+              <label className="flex items-start gap-2 text-xs text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={includeRisky}
+                  onChange={(e) => setIncludeRisky(e.target.checked)}
+                  className="mt-0.5 rounded border-stone-300"
+                />
+                <span>
+                  <b>Include role and throwaway addresses anyway.</b> New addresses like info@ or from disposable inbox
+                  services are left out otherwise. Mistyped and dead addresses are always left out.
+                </span>
+              </label>
 
               {summary.skippedReasons.length > 0 && (
                 <p className="text-xs text-stone-500">
@@ -552,6 +584,15 @@ export function ImportWizard({ isOpen, onClose, onImported, existingTags }: Impo
                 <Stat label="Unsubscribed" value={totals.unsubscribed + totals.bounced} />
                 <Stat label="Never emailed (invalid)" value={totals.invalidAddresses} />
               </div>
+              {Object.keys(totals.leftOut).length > 0 && (
+                <p className="text-xs text-stone-500">
+                  <b className="text-stone-700">Left out:</b>{' '}
+                  {Object.entries(totals.leftOut)
+                    .map(([reason, n]) => `${n.toLocaleString()} × ${LEFT_OUT_REASONS[reason] || reason}`)
+                    .join(', ')}
+                  .
+                </p>
+              )}
               {totals.unchanged > 0 && (
                 <p className="text-xs text-stone-500">{totals.unchanged.toLocaleString()} existing subscribers were left unchanged.</p>
               )}

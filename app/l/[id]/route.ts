@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { contactIntake } from '@/lib/contacts/intake';
 import { APP_URL } from '@/lib/config/app';
 import { isLikelyMachine } from '@/lib/deliverability/machine';
+import { verifyLink } from '@/lib/email/links';
 
 export async function GET(
   req: NextRequest,
@@ -14,6 +15,11 @@ export async function GET(
 
     const contactIdentifier = searchParams.get('c'); // contact id or email
     const recipientId = searchParams.get('r'); // broadcast recipient id
+    const emailId = searchParams.get('m'); // the email a signed link was sent in
+    // Only a link signed for this contact when their email was rendered proves who clicked.
+    const verified =
+      !!contactIdentifier &&
+      verifyLink(searchParams.get('s'), 'trigger', triggerId, contactIdentifier.trim().toLowerCase(), emailId || '');
 
     const trigger = await db.linkTrigger.findUnique({
       where: { id: triggerId },
@@ -24,10 +30,12 @@ export async function GET(
     }
 
     // A scanner or preview fetch is sent on to the page like anyone else, but counts for nothing.
-    // The timing rule needs the campaign email this recipient got; without it only the user agent decides.
-    const sentLog = recipientId
+    // The timing rule needs the email this recipient got; without it only the user agent decides.
+    const sentWhere =
+      verified && emailId ? { id: emailId } : recipientId ? { origin: 'CAMPAIGN', originId: recipientId } : null;
+    const sentLog = sentWhere
       ? await db.emailLog.findFirst({
-          where: { origin: 'CAMPAIGN', originId: recipientId },
+          where: sentWhere,
           orderBy: { createdAt: 'desc' },
           select: { createdAt: true, deliveredAt: true },
         }).catch(() => null)
@@ -65,8 +73,11 @@ export async function GET(
             }
 
             // Update engagement & trigger event rules
-            const { touchContactEngagement } = await import('@/lib/engagement');
-            await touchContactEngagement(contact.id);
+            if (verified) {
+              const { touchContactEngagement, wakeContact } = await import('@/lib/engagement');
+              await touchContactEngagement(contact.id);
+              await wakeContact(contact.id);
+            }
 
             const { dispatchAutomationEvent } = await import('@/lib/rules-engine');
             await dispatchAutomationEvent({

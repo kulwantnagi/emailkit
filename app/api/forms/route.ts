@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { route } from '@/lib/http/route';
+import { route, type RouteUser } from '@/lib/http/route';
+import { can } from '@/lib/auth/roles';
 
-async function handleGET() {
+async function handleGET(_req: NextRequest, _ctx: unknown, user: RouteUser) {
   const forms = await db.form.findMany({
     orderBy: { createdAt: 'desc' },
     include: {
@@ -28,7 +29,8 @@ async function handleGET() {
         : '0.0',
   }));
 
-  return NextResponse.json({ success: true, data: enriched });
+  // canRelease tells the page whether to show the Release button; the route still enforces it.
+  return NextResponse.json({ success: true, data: enriched, canRelease: can(user.role, 'campaigns:send') });
 }
 
 async function handlePOST(req: NextRequest) {

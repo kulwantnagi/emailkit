@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Contact } from '@prisma/client';
-import { createContactIntake, type ContactEvent, type EventCause, type IntakeStore } from './intake';
+import { checkAddress } from '@/lib/deliverability/address-check';
+import { createContactIntake, type ContactEvent, type EventCause, type IntakeStore, type CheckAddress } from './intake';
 
-function memoryIntake(suppressed: Record<string, string> = {}) {
+vi.mock('@/lib/db', () => ({ db: {} }));
+
+function memoryIntake(suppressed: Record<string, string> = {}, check?: CheckAddress) {
   const suppression = new Map(Object.entries(suppressed));
   const contacts = new Map<string, Contact>();
   const tags = new Map<string, { id: string; name: string }>([['t-vip', { id: 't-vip', name: 'vip' }]]);
@@ -56,7 +59,7 @@ function memoryIntake(suppressed: Record<string, string> = {}) {
 
   const intake = createContactIntake(store, async (event, cause) => {
     events.push({ event, cause });
-  });
+  }, check);
   return { intake, events, suppression };
 }
 
@@ -147,5 +150,50 @@ describe('Contact Intake module', () => {
   it('rejects invalid emails', async () => {
     const { intake } = memoryIntake();
     await expect(intake.capture({ email: 'nope' }, { kind: 'API' })).rejects.toThrow('valid email');
+  });
+});
+
+describe('address check at intake', () => {
+  const check: CheckAddress = (email) => checkAddress(email, { lookupMx: async (domain) => (domain === 'down.com' ? null : true) });
+
+  it('form signup with a typo is refused with the suggestion', async () => {
+    const { intake, events } = memoryIntake({}, check);
+    await expect(intake.capture({ email: 'jane@gmial.com' }, { kind: 'FORM', formId: 'f1' })).rejects.toMatchObject({
+      reason: 'typo',
+      suggestion: 'jane@gmail.com',
+      message: 'That email address looks mistyped. Did you mean jane@gmail.com?',
+    });
+    await expect(intake.capture({ email: 'jane@gmial.com' }, { kind: 'API' })).rejects.toMatchObject({ reason: 'typo' });
+    expect(events).toEqual([]);
+  });
+
+  it('webhooks, workflows, rules and links store the verdict without rejecting', async () => {
+    const { intake } = memoryIntake({}, check);
+    const sources = [
+      { kind: 'WEBHOOK', workflowId: 'w' },
+      { kind: 'WORKFLOW', workflowId: 'w' },
+      { kind: 'RULE' },
+      { kind: 'LINK' },
+    ] as const;
+    for (const [i, source] of sources.entries()) {
+      const { contact } = await intake.capture({ email: `jane${i}@gmial.com` }, source);
+      expect(contact.emailValidation).toBe('INVALID');
+    }
+  });
+
+  it('stores risky, valid and unchecked verdicts', async () => {
+    const { intake } = memoryIntake({}, check);
+    const form = { kind: 'FORM', formId: 'f1' } as const;
+    expect((await intake.capture({ email: 'info@acme.com' }, form)).contact.emailValidation).toBe('RISKY');
+    expect((await intake.capture({ email: 'jane@acme.com' }, form)).contact.emailValidation).toBe('VALID');
+    expect((await intake.capture({ email: 'jane@down.com' }, form)).contact.emailValidation).toBe('UNCHECKED');
+  });
+
+  it('does not check an address that is already a contact', async () => {
+    const spy = vi.fn(check);
+    const { intake } = memoryIntake({}, spy);
+    await intake.capture({ email: 'jane@acme.com' }, { kind: 'API' });
+    await intake.capture({ email: 'jane@acme.com' }, { kind: 'API' });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

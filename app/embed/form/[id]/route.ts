@@ -26,6 +26,13 @@ export async function GET(
       data: { viewsCount: { increment: 1 } },
     }).catch(console.error);
 
+    const keys = await db.emailSetting.findUnique({
+      where: { id: 'default' },
+      select: { turnstileSiteKey: true, turnstileSecret: true },
+    });
+    // Both keys, matching the submit route: a widget without a check (or the reverse) helps nobody.
+    const siteKey = keys?.turnstileSecret ? keys.turnstileSiteKey || '' : '';
+
     const baseUrl = APP_URL;
     const formType = form.type || 'INLINE';
     const title = form.title.replace(/"/g, '\\"');
@@ -40,6 +47,7 @@ export async function GET(
   var submitUrl = "${baseUrl}/api/forms/${form.id}/submit";
   var type = "${formType}";
   var redirectUrl = "${redirectUrl}";
+  var siteKey = ${JSON.stringify(siteKey).replace(/</g, '\\u003c')};
 
   var containerId = "lw-form-" + formId;
   if (document.getElementById(containerId)) return; // already rendered
@@ -174,6 +182,16 @@ export async function GET(
       border: 1px solid #BBF7D0;
       font-weight: 600;
     }
+    .lw-suggestion {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-weight: 700;
+      color: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
     .lw-feedback.lw-error {
       display: block;
       background: #FEF2F2;
@@ -198,6 +216,7 @@ export async function GET(
         <div style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;" aria-hidden="true">
           <label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
         </div>
+        <div class="lw-turnstile"></div>
         <button type="submit" class="lw-submit-btn">
           <span>${buttonText}</span>
         </button>
@@ -238,8 +257,54 @@ export async function GET(
   var submitBtn = wrapper.querySelector(".lw-submit-btn");
   var feedback = wrapper.querySelector(".lw-feedback");
 
+  // Cloudflare's script is loaded only when a site key is set, once per page.
+  var widgetId = null;
+  var checkBroken = false;
+  // A blocked or failed script leaves no widget, so say what to do.
+  var checkFailed = function() {
+    checkBroken = true;
+    var note = wrapper.querySelector(".lw-feedback");
+    note.className = "lw-feedback lw-error";
+    note.textContent = "The security check could not load. Turn off any blocker for this page, then reload and try again.";
+    note.style.display = "block";
+  };
+  if (siteKey) {
+    var renderCheck = function() {
+      if (!window.turnstile) {
+        checkFailed();
+      } else if (widgetId === null) {
+        widgetId = window.turnstile.render(wrapper.querySelector(".lw-turnstile"), { sitekey: siteKey });
+      }
+    };
+    if (window.turnstile) {
+      renderCheck();
+    } else {
+      var api = document.getElementById("lw-turnstile-api");
+      if (!api) {
+        api = document.createElement("script");
+        api.id = "lw-turnstile-api";
+        api.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        api.async = true;
+        document.head.appendChild(api);
+      }
+      // An earlier form on this page may already have seen the script fail.
+      if (api.lwFailed) checkFailed();
+      api.addEventListener("load", renderCheck);
+      api.addEventListener("error", function() { api.lwFailed = true; });
+      api.addEventListener("error", checkFailed);
+    }
+  }
+  // A token works once, so the check starts again after every answer.
+  function resetCheck() {
+    if (widgetId !== null) window.turnstile.reset(widgetId);
+  }
+
   formElem.addEventListener("submit", function(e) {
     e.preventDefault();
+    if (checkBroken) {
+      checkFailed();
+      return;
+    }
     submitBtn.disabled = true;
     feedback.className = "lw-feedback";
     feedback.style.display = "none";
@@ -250,10 +315,11 @@ export async function GET(
     fetch(submitUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName: firstName, email: email, website: formElem.querySelector('input[name="website"]').value })
+      body: JSON.stringify({ firstName: firstName, email: email, website: formElem.querySelector('input[name="website"]').value, turnstileToken: widgetId !== null ? window.turnstile.getResponse(widgetId) : undefined })
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
+      resetCheck();
       if (data.success) {
         if (data.redirectUrl) {
           window.location.href = data.redirectUrl;
@@ -267,10 +333,25 @@ export async function GET(
         submitBtn.disabled = false;
         feedback.className = "lw-feedback lw-error";
         feedback.textContent = data.error || "Submission failed. Please check your email.";
+        if (data.suggestion) {
+          feedback.textContent = "Did you mean ";
+          var fix = document.createElement("button");
+          fix.type = "button";
+          fix.className = "lw-suggestion";
+          fix.textContent = data.suggestion;
+          fix.addEventListener("click", function() {
+            formElem.querySelector('input[name="email"]').value = data.suggestion;
+            feedback.className = "lw-feedback";
+            feedback.style.display = "none";
+          });
+          feedback.appendChild(fix);
+          feedback.appendChild(document.createTextNode("?"));
+        }
         feedback.style.display = "block";
       }
     })
     .catch(function(err) {
+      resetCheck();
       submitBtn.disabled = false;
       feedback.className = "lw-feedback lw-error";
       feedback.textContent = "Network error. Please try again later.";

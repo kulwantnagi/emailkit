@@ -46,8 +46,8 @@ export async function resubscribeAddress(email: string): Promise<boolean> {
   const { liftForOptIn } = await import('@/lib/contacts/suppression');
   if (!(await liftForOptIn(email))) return false;
   const changed = await db.contact.updateMany({
-    where: { email, status: 'UNSUBSCRIBED' },
-    data: { status: 'SUBSCRIBED' },
+    where: { email, status: { in: ['UNSUBSCRIBED', 'DORMANT'] } },
+    data: { status: 'SUBSCRIBED', lastChanceSentAt: null, formSignupAt: new Date() },
   });
   return changed.count > 0;
 }

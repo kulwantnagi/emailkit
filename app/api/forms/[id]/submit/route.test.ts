@@ -10,6 +10,9 @@ vi.mock('@/lib/db', () => ({
     formSubmission: {
       create: vi.fn(),
     },
+    emailSetting: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
     rateLimit: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findUnique: vi.fn().mockResolvedValue(null),
@@ -32,9 +35,14 @@ vi.mock('@/lib/contacts/opt-in', () => ({
   startDoubleOptIn: vi.fn().mockResolvedValue('pending'),
 }));
 
+vi.mock('@/lib/deliverability/turnstile', () => ({ verifyTurnstile: vi.fn() }));
+
 import { POST } from './route';
+import { verifyTurnstile } from '@/lib/deliverability/turnstile';
+import { startDoubleOptIn } from '@/lib/contacts/opt-in';
 import { db } from '@/lib/db';
 import { contactIntake } from '@/lib/contacts/intake';
+import { AddressRejectedError } from '@/lib/deliverability/address-check';
 
 describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
   beforeEach(() => {
@@ -127,5 +135,83 @@ describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
       }),
       { kind: 'FORM', formId: 'form-1' }
     );
+  });
+
+  it('answers 422 with the suggestion when the address is refused', async () => {
+    (db.form.findUnique as any).mockResolvedValue({ id: 'form-1', title: 'T', status: 'ACTIVE', doubleOptIn: false });
+    (contactIntake.capture as any).mockRejectedValueOnce(new AddressRejectedError('typo', 'jane@gmail.com'));
+    const req = new NextRequest('http://localhost/api/forms/form-1/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'jane@gmial.com' }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: 'form-1' }) });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      success: false,
+      error: 'That email address looks mistyped. Did you mean jane@gmail.com?',
+      suggestion: 'jane@gmail.com',
+    });
+    expect(db.formSubmission.create).not.toHaveBeenCalled();
+  });
+
+  const submit = (body: object) =>
+    POST(
+      new NextRequest('http://localhost/api/forms/form-1/submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7' },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: 'form-1' }) }
+    );
+  const openForm = (doubleOptIn = false) =>
+    (db.form.findUnique as any).mockResolvedValue({ id: 'form-1', title: 'T', status: 'ACTIVE', doubleOptIn });
+  const turnstileOn = () =>
+    (db.emailSetting.findUnique as any).mockResolvedValueOnce({ turnstileSiteKey: 'site', turnstileSecret: 'sek' });
+
+  it('honeypot filled stores nothing and answers 200', async () => {
+    const res = await submit({ email: 'bot@example.com', website: 'x' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, message: 'Thank you for subscribing!', redirectUrl: null, awaitingConfirmation: false });
+    expect(contactIntake.capture).not.toHaveBeenCalled();
+    expect(startDoubleOptIn).not.toHaveBeenCalled();
+    expect(db.formSubmission.create).not.toHaveBeenCalled();
+    expect(db.form.update).not.toHaveBeenCalled();
+  });
+
+  it('Turnstile fail is 403', async () => {
+    openForm();
+    turnstileOn();
+    (verifyTurnstile as any).mockResolvedValue('fail');
+    const res = await submit({ email: 'a@acme.com', turnstileToken: 'tok' });
+    expect(res.status).toBe(403);
+    expect(verifyTurnstile).toHaveBeenCalledWith('tok', '203.0.113.7', 'sek');
+    expect(contactIntake.capture).not.toHaveBeenCalled();
+    expect(db.formSubmission.create).not.toHaveBeenCalled();
+  });
+
+  it('Turnstile error lets the signup through', async () => {
+    openForm();
+    turnstileOn();
+    (verifyTurnstile as any).mockResolvedValue('error');
+    const res = await submit({ email: 'a@acme.com' });
+    expect(res.status).toBe(200);
+    expect(contactIntake.capture).toHaveBeenCalled();
+  });
+
+  it('skips the check unless both keys are saved', async () => {
+    openForm();
+    (db.emailSetting.findUnique as any).mockResolvedValueOnce({ turnstileSiteKey: null, turnstileSecret: 'sek' });
+    expect((await submit({ email: 'a@acme.com' })).status).toBe(200);
+    expect(verifyTurnstile).not.toHaveBeenCalled();
+  });
+
+  it('answers a held signup like any pending one', async () => {
+    openForm(true);
+    (startDoubleOptIn as any).mockResolvedValueOnce('held');
+    const json = await (await submit({ email: 'a@acme.com' })).json();
+    expect(json.awaitingConfirmation).toBe(true);
+    expect(json.message).toMatch(/Check your inbox/);
   });
 });

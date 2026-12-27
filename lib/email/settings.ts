@@ -1,3 +1,5 @@
+import { CLEANUP_DEFAULTS } from '@/lib/deliverability/limits';
+
 /**
  * What the Settings page can change, and the rules a saved configuration must meet.
  * Shared by the page (to show what is missing) and the API (to refuse a broken save).
@@ -33,6 +35,11 @@ export interface EmailSettingsForm {
   optInHeading: string;
   optInMessage: string;
   optInButtonText: string;
+  turnstileSiteKey: string;
+  turnstileSecret: string;
+  cleanupEnabled: boolean;
+  cleanupIssues: number;
+  cleanupDays: number;
 }
 
 export type SettingsField = keyof EmailSettingsForm;
@@ -60,6 +67,11 @@ export const EMPTY_SETTINGS: EmailSettingsForm = {
   optInHeading: '',
   optInMessage: '',
   optInButtonText: '',
+  turnstileSiteKey: '',
+  turnstileSecret: '',
+  cleanupEnabled: true,
+  cleanupIssues: CLEANUP_DEFAULTS.issues,
+  cleanupDays: CLEANUP_DEFAULTS.days,
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -70,6 +82,10 @@ export function isProviderId(value: unknown): value is ProviderId {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** A number typed into a form; an empty or unreadable one stays 0 so validation can say so. */
+const wholeNumber = (value: unknown, fallback: number): number =>
+  value === undefined || value === null ? fallback : Math.floor(Number(value)) || 0;
 
 /** Builds a clean form from a database row or a request body; unknown or missing values become defaults. */
 export function toSettingsForm(source: unknown): EmailSettingsForm {
@@ -98,11 +114,16 @@ export function toSettingsForm(source: unknown): EmailSettingsForm {
     optInHeading: text(data.optInHeading),
     optInMessage: text(data.optInMessage),
     optInButtonText: text(data.optInButtonText),
+    turnstileSiteKey: text(data.turnstileSiteKey),
+    turnstileSecret: text(data.turnstileSecret),
+    cleanupEnabled: data.cleanupEnabled !== false,
+    cleanupIssues: wholeNumber(data.cleanupIssues, EMPTY_SETTINGS.cleanupIssues),
+    cleanupDays: wholeNumber(data.cleanupDays, EMPTY_SETTINGS.cleanupDays),
   };
 }
 
 /** Credentials that are never sent back to the browser once saved. */
-export const SECRET_FIELDS = ['resendApiKey', 'resendWebhookSecret', 'brevoApiKey', 'sesSecretAccessKey'] as const;
+export const SECRET_FIELDS = ['resendApiKey', 'resendWebhookSecret', 'brevoApiKey', 'sesSecretAccessKey', 'turnstileSecret'] as const;
 export type SecretField = (typeof SECRET_FIELDS)[number];
 /** Which secrets already have a saved value, and the last characters of each to recognise it by. */
 export type SavedSecrets = Partial<Record<SecretField, string>>;
@@ -138,8 +159,18 @@ export function validateSettings(form: EmailSettingsForm, saved: SavedSecrets = 
     errors.resendWebhookSecret = 'A Resend signing secret starts with whsec_.';
   }
 
+  // The bot check needs both keys. Clearing the site key turns it off.
+  if (form.turnstileSiteKey && !has('turnstileSecret')) errors.turnstileSecret = 'Enter the secret key too.';
+  if (form.turnstileSecret && !form.turnstileSiteKey) errors.turnstileSiteKey = 'Enter the site key too.';
+  if (form.turnstileSiteKey && !/^[A-Za-z0-9_.-]{1,100}$/.test(form.turnstileSiteKey)) {
+    errors.turnstileSiteKey = 'This is not a Turnstile site key.';
+  }
+
   // 0 is Automatic, sized from the Amazon SES limits. Other providers treat it as 40.
   if (form.sendBatchSize < 0 || form.sendBatchSize > 500) errors.sendBatchSize = 'Choose Automatic or a number from 1 to 500.';
+
+  if (form.cleanupIssues < 1 || form.cleanupIssues > 100) errors.cleanupIssues = 'Enter a number from 1 to 100.';
+  if (form.cleanupDays < 30 || form.cleanupDays > 3650) errors.cleanupDays = 'Enter a number of days from 30 to 3650.';
 
   if (form.companyName.length > 120) errors.companyName = 'Keep this under 120 characters.';
   if (form.companyAddress.length > 300) errors.companyAddress = 'Keep this under 300 characters.';

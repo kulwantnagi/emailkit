@@ -1,5 +1,12 @@
 import type { Contact } from '@prisma/client';
 import { db } from '@/lib/db';
+import {
+  AddressRejectedError,
+  cachedMxLookup,
+  checkAddress,
+  validationFor,
+  type AddressVerdict,
+} from '@/lib/deliverability/address-check';
 
 /**
  * Contact Intake module: the one place contacts are created, updated and tagged.
@@ -47,6 +54,10 @@ export interface CaptureResult {
 type ContactFields = Pick<Contact, 'email' | 'firstName' | 'lastName' | 'phone' | 'status'> & {
   customFields: Record<string, any>;
   source?: string | null;
+  emailValidation?: string;
+  formSignupAt?: Date;
+  lastChanceSentAt?: null;
+  lastEngagedAt?: Date;
 };
 
 /** Persistence used by the module. Prisma in production, in-memory in tests. */
@@ -73,6 +84,8 @@ export interface CaptureOptions {
 
 export type EmitContactEvent = (event: ContactEvent, cause: EventCause) => Promise<void>;
 
+export type CheckAddress = (email: string) => Promise<AddressVerdict>;
+
 export interface ContactIntake {
   capture(input: ContactInput, source: IntakeSource, opts?: CaptureOptions): Promise<CaptureResult>;
   tag(contactId: string, tag: { id: string } | { name: string }, source: IntakeSource): Promise<{ tagId: string; added: boolean } | null>;
@@ -97,6 +110,17 @@ const RESUBSCRIBES: Record<IntakeSource['kind'], boolean> = {
   LINK: false,
 };
 
+/** A person is there to fix the address, so a bad one is refused. Other sources keep the verdict. */
+const REJECTS_INVALID: Record<IntakeSource['kind'], boolean> = {
+  API: true,
+  IMPORT: false,
+  FORM: true,
+  WEBHOOK: false,
+  WORKFLOW: false,
+  RULE: false,
+  LINK: false,
+};
+
 /** Recorded on new contacts, so reports can say where people came from. */
 const SOURCE_LABEL: Record<IntakeSource['kind'], string> = {
   API: 'Added manually',
@@ -112,7 +136,8 @@ function causeOf(source: IntakeSource): EventCause {
   return source.kind === 'WORKFLOW' || source.kind === 'WEBHOOK' ? { workflowId: source.workflowId } : {};
 }
 
-export function createContactIntake(store: IntakeStore, emit: EmitContactEvent): ContactIntake {
+/** `check` runs on new addresses only; without it nothing is checked. */
+export function createContactIntake(store: IntakeStore, emit: EmitContactEvent, check?: CheckAddress): ContactIntake {
   const intake: ContactIntake = {
     async capture(input, source, opts = {}) {
       const email = normalizeEmail(input.email);
@@ -124,6 +149,11 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent):
       let becameSubscribed: boolean;
 
       if (!existing) {
+        const verdict = await check?.(email);
+        if (verdict?.verdict === 'invalid' && REJECTS_INVALID[source.kind]) {
+          throw new AddressRejectedError(verdict.reason, verdict.suggestion);
+        }
+
         // A deleted contact who unsubscribed, bounced or complained must not come back
         // as subscribed. Only their own opt-in through a form lifts an unsubscribe.
         let forcedStatus: string | null = null;
@@ -146,10 +176,12 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent):
           status: forcedStatus || input.status || 'SUBSCRIBED',
           customFields: input.customFields || {},
           source: SOURCE_LABEL[source.kind],
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
+          ...(verdict ? { emailValidation: validationFor(verdict) } : {}),
         });
         becameSubscribed = contact.status === 'SUBSCRIBED';
       } else {
-        // A form brings back someone who unsubscribed or never confirmed, but not a bounced address.
+        // A form brings back someone who unsubscribed, went dormant or never confirmed, but not a bounced address.
         const resubscribe = RESUBSCRIBES[source.kind] && existing.status !== 'BOUNCED';
         const status = input.status || (resubscribe ? 'SUBSCRIBED' : existing.status);
         const update: Partial<ContactFields> = {
@@ -157,6 +189,13 @@ export function createContactIntake(store: IntakeStore, emit: EmitContactEvent):
           lastName: blankToNull(input.lastName) ?? existing.lastName,
           phone: blankToNull(input.phone) ?? existing.phone,
           status,
+          ...(source.kind === 'FORM' ? { formSignupAt: new Date() } : {}),
+          // A new signup, or any change back to subscribed, ends an unanswered cleanup question.
+          ...(source.kind === 'FORM' || (status === 'SUBSCRIBED' && existing.status !== 'SUBSCRIBED')
+            ? { lastChanceSentAt: null }
+            : {}),
+          // Waking a dormant contact restarts the cleanup clock, or the next run would undo it.
+          ...(existing.status === 'DORMANT' && status === 'SUBSCRIBED' ? { lastEngagedAt: new Date() } : {}),
         };
         if (input.customFields && Object.keys(input.customFields).length > 0) {
           update.customFields = { ...((existing.customFields as Record<string, any>) || {}), ...input.customFields };
@@ -282,4 +321,6 @@ export const emitContactEvent: EmitContactEvent = async (event, cause) => {
   }
 };
 
-export const contactIntake = createContactIntake(prismaIntakeStore, emitContactEvent);
+export const contactIntake = createContactIntake(prismaIntakeStore, emitContactEvent, (email) =>
+  checkAddress(email, { lookupMx: cachedMxLookup })
+);

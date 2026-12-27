@@ -44,7 +44,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'Delivery provider',
         description: 'The service that sends your email, and a test send to check it works.',
         icon: Server,
-        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey', 'sendBatchSize'],
+        fields: ['provider', 'sesAccessKeyId', 'sesSecretAccessKey', 'sesRegion', 'sesConfigurationSet', 'resendApiKey', 'brevoApiKey', 'sendBatchSize', 'cleanupEnabled', 'cleanupIssues', 'cleanupDays'],
       },
       {
         slug: 'sender',
@@ -113,9 +113,9 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         slug: 'integrations',
         label: 'Integrations',
-        description: 'Add subscribers from Zapier, Pabbly, Make and other tools.',
+        description: 'Add subscribers from Zapier, Pabbly, Make and other tools, and protect signup forms.',
         icon: Webhook,
-        fields: [],
+        fields: ['turnstileSiteKey', 'turnstileSecret'],
       },
       {
         slug: 'system',

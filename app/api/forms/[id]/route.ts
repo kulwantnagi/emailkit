@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { route } from '@/lib/http/route';
+import { resolveAlert } from '@/lib/deliverability/alerts';
 
 async function handleGET(
   req: NextRequest,
@@ -74,6 +75,9 @@ async function handlePUT(
     },
   });
 
+  // Forms without double opt-in are no longer checked, so their alert would stay open.
+  if (doubleOptIn !== undefined && !doubleOptIn) await resolveAlert(`confirmation_rate:${id}`);
+
   return NextResponse.json({ success: true, data: updated });
 }
 
@@ -83,6 +87,8 @@ async function handleDELETE(
 ) {
   const { id } = await params;
   await db.form.delete({ where: { id } });
+  await resolveAlert(`signup_hold:${id}`);
+  await resolveAlert(`confirmation_rate:${id}`);
   return NextResponse.json({ success: true, message: 'Form deleted' });
 }
 

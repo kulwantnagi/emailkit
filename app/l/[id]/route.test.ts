@@ -12,11 +12,15 @@ vi.mock('@/lib/db', () => ({ db }));
 const intake = vi.hoisted(() => ({ tag: vi.fn(async () => {}), untag: vi.fn(async () => {}) }));
 vi.mock('@/lib/contacts/intake', () => ({ contactIntake: intake }));
 const touch = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@/lib/engagement', () => ({ touchContactEngagement: touch }));
+const wake = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/lib/engagement', () => ({ touchContactEngagement: touch, wakeContact: wake }));
 const dispatch = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/lib/rules-engine', () => ({ dispatchAutomationEvent: dispatch }));
 
 import { GET } from './route';
+import { signLink, signUnsubscribeLinks } from '@/lib/email/links';
+
+process.env.AUTH_SECRET = 'test-secret';
 
 const SENT = new Date('2026-12-01T10:00:00Z');
 const CHROME = 'Mozilla/5.0 Chrome/120';
@@ -40,6 +44,7 @@ const nothingCounted = () => {
   expect(intake.tag).not.toHaveBeenCalled();
   expect(intake.untag).not.toHaveBeenCalled();
   expect(touch).not.toHaveBeenCalled();
+  expect(wake).not.toHaveBeenCalled();
   expect(dispatch).not.toHaveBeenCalled();
   expect(db.broadcast.update).not.toHaveBeenCalled();
   expect(db.broadcastRecipient.update).not.toHaveBeenCalled();
@@ -81,5 +86,33 @@ describe('GET /l/[id]', () => {
     expect(res.status).toBe(302);
     expect(db.emailLog.findFirst).not.toHaveBeenCalled();
     expect(db.linkTrigger.update).toHaveBeenCalled();
+  });
+
+  it('an unsigned or badly signed link tags, but neither touches nor wakes the contact', async () => {
+    const otherTrigger = signLink('trigger', 't2', 'c1', '');
+    for (const query of ['c=c1', 'c=c1&s=nope', `c=c1&s=${otherTrigger}`]) await call(CHROME, query);
+    expect(intake.tag).toHaveBeenCalledTimes(3);
+    expect(touch).not.toHaveBeenCalled();
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  it('the link signed into an email touches and wakes, unless a machine fetched it', async () => {
+    const html = signUnsubscribeLinks('<a href="https://mail.test/l/t1?c=a+b@x.co">go</a>', {
+      baseUrl: 'https://mail.test',
+      recipientEmail: 'a+b@x.co',
+      trackingId: 'log1',
+    });
+    const query = new URL(html.match(/href="([^"]+)"/)![1].replace(/&amp;/g, '&')).search.slice(1);
+    await call('Mozilla/5.0 Microsoft Office Safelinks', query);
+    expect(wake).not.toHaveBeenCalled();
+    await call(CHROME, query);
+    expect(db.emailLog.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: 'log1' } }));
+    expect(touch).toHaveBeenCalledWith('c1');
+    expect(wake).toHaveBeenCalledWith('c1');
+  });
+
+  it("a link for somebody else's address is not signed", () => {
+    const link = '<a href="https://mail.test/l/t1?c=other@x.co">go</a>';
+    expect(signUnsubscribeLinks(link, { baseUrl: 'https://mail.test', recipientEmail: 'a@x.co' })).toBe(link);
   });
 });
