@@ -179,7 +179,7 @@ async function handlePOST(
   } catch (error: any) {
     if (error instanceof AddressRejectedError) {
       return NextResponse.json(
-        { success: false, error: error.message, suggestion: error.suggestion },
+        { success: false, error: error.message, suggestion: error.suggestion, hint: error.hint },
         { status: 422, headers: CORS_HEADERS }
       );
     }

@@ -150,8 +150,9 @@ describe('Form Submission API (Route Protection & DPDPA Consent)', () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({
       success: false,
-      error: 'That email address looks mistyped. Did you mean jane@gmail.com?',
+      error: 'That looks like a mistyped Gmail address. Did you mean jane@gmail.com?',
       suggestion: 'jane@gmail.com',
+      hint: 'That looks like a mistyped Gmail address.',
     });
     expect(db.formSubmission.create).not.toHaveBeenCalled();
   });

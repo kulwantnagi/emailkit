@@ -8,6 +8,7 @@ import type { EmailValidation } from '@/lib/contacts/import-mapping';
 import { DISPOSABLE_DOMAINS } from './data/disposable-domains';
 import { ROLE_LOCALS } from './data/role-locals';
 import { TYPOS } from './data/typos';
+import { suggestGmail } from './gmail-typo';
 import { LIMITS } from './limits';
 
 export type AddressReason = 'syntax' | 'typo' | 'role' | 'disposable' | 'trap' | 'no_mx';
@@ -50,6 +51,9 @@ export async function checkAddress(
   const address = email.trim().toLowerCase();
   const parts = address.split('@');
   const [local, domain] = parts;
+  // A mistyped gmail.com is caught first, even when the typo breaks the domain ("gmail,com").
+  const gmail = parts.length === 2 && local.length <= 64 && LOCAL.test(local) ? suggestGmail(domain) : null;
+  if (gmail) return verdict('invalid', 'typo', `${local}@${gmail}`);
   if (
     address.length > 254 ||
     parts.length !== 2 ||
@@ -93,9 +97,19 @@ export class AddressRejectedError extends Error {
     public readonly reason: AddressReason | null,
     public readonly suggestion: string | null
   ) {
-    const message = (reason && MESSAGES[reason]) || 'Enter a valid email address.';
+    const hint = AddressRejectedError.hintFor(reason, suggestion);
+    const message = hint ?? ((reason && MESSAGES[reason]) || 'Enter a valid email address.');
     super(suggestion ? `${message} Did you mean ${suggestion}?` : message);
     this.name = 'AddressRejectedError';
+    this.hint = hint;
+  }
+
+  /** The sentence shown before "Did you mean …?", when the mistake has a name of its own. */
+  public readonly hint: string | null;
+
+  private static hintFor(reason: AddressReason | null, suggestion: string | null): string | null {
+    if (reason === 'typo' && suggestion?.endsWith('@gmail.com')) return 'That looks like a mistyped Gmail address.';
+    return null;
   }
 }
 

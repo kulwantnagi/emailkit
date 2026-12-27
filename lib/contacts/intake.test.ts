@@ -161,7 +161,7 @@ describe('address check at intake', () => {
     await expect(intake.capture({ email: 'jane@gmial.com' }, { kind: 'FORM', formId: 'f1' })).rejects.toMatchObject({
       reason: 'typo',
       suggestion: 'jane@gmail.com',
-      message: 'That email address looks mistyped. Did you mean jane@gmail.com?',
+      message: 'That looks like a mistyped Gmail address. Did you mean jane@gmail.com?',
     });
     await expect(intake.capture({ email: 'jane@gmial.com' }, { kind: 'API' })).rejects.toMatchObject({ reason: 'typo' });
     expect(events).toEqual([]);

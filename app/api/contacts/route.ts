@@ -151,7 +151,7 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ success: true, data: contact });
   } catch (error) {
     if (!(error instanceof AddressRejectedError)) throw error;
-    return NextResponse.json({ success: false, error: error.message, suggestion: error.suggestion }, { status: 422 });
+    return NextResponse.json({ success: false, error: error.message, suggestion: error.suggestion, hint: error.hint }, { status: 422 });
   }
 }
 

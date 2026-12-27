@@ -363,7 +363,7 @@ export async function GET(
         feedback.className = "lw-feedback lw-error";
         feedback.textContent = data.error || "Submission failed. Please check your email.";
         if (data.suggestion) {
-          feedback.textContent = "Did you mean ";
+          feedback.textContent = (data.hint ? data.hint + " " : "") + "Did you mean ";
           var fix = document.createElement("button");
           fix.type = "button";
           fix.className = "lw-suggestion";
