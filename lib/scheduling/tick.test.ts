@@ -95,8 +95,8 @@ describe('runScheduledWork and dead mailboxes', () => {
 
 describe('runScheduledWork order', () => {
   it('applies both stops before the list-quality sends, with dead mailboxes last', async () => {
-    await runScheduledWork(new Date(2026, 11, 26, 14, 10));
-    // 14:10 local is outside UTC hour 06 in the zones this runs in, so the stored figure is enforced.
+    await runScheduledWork(new Date('2026-12-26T14:10:00Z'));
+    // 14:10 UTC is outside UTC hour 06 in every zone, so the stored figure is enforced.
     const order = [stop, enforce, cleanup, held, sweep, recheck].map((f) => f.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

@@ -328,7 +328,7 @@ Apply all four before starting the new version: without their columns, contacts,
 
 **Release note: some signups are now refused.** Forms and `POST /api/contacts` refuse addresses with a typo, a spam-trap name or no mail server, and imports leave such rows out (and role and throwaway rows, unless you include them). Existing contacts are not touched.
 
-**Release note: list cleanup is on by default.** From 03:00 UTC on the first day after the upgrade, people who stopped reading long ago are sent the last-chance email, and those who don't respond become dormant 14 days later. It asks at most the daily cap per day (2% of your subscribers, from 20 to 500), and it doesn't run unless open or click tracking is on. To review the numbers first, or to switch it off, open Settings → Delivery → List cleanup. Apple Mail Privacy Protection readers who never click are treated as cold and must click or press the button to stay.
+**Release note: list cleanup is on by default.** From the first scheduled run at or after 03:00 UTC (which can be the day you upgrade), people who stopped reading long ago are sent the last-chance email, and those who don't respond become dormant 14 days later. It asks at most the daily cap per day (2% of your subscribers, from 20 to 500), and it doesn't run unless open or click tracking is on. To review the numbers first, or to switch it off, open Settings → Delivery → List cleanup. Apple Mail Privacy Protection readers who never click are treated as cold and must click or press the button to stay.
 
 **Release note: abandoned mailboxes are retired at once.** A bounce saying the mailbox is inactive, disabled or abandoned now marks the contact bounced and suppresses the address immediately, without retries.
 
